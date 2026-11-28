@@ -1569,6 +1569,9 @@
           <button type="button" onclick="nlgExportCardPng(nlgCardSide, true)" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] border border-slate-700">
             📐 w/ Cutlines
           </button>
+          <button type="button" onclick="nlgExportCardSvg(nlgCardSide)" title="Exact die-cut outline as vector SVG (current side &amp; format)" class="px-3 py-2 rounded-lg bg-fuchsia-700 hover:bg-fuchsia-600 text-white font-bold text-[11px] border border-fuchsia-500/50">
+            ✂ Outline SVG
+          </button>
           <button type="button" onclick="toggleModal('cardModal')" class="ml-1 px-2.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white font-bold text-xs border border-slate-800">✕ Close</button>
         </div>
       </div>
@@ -13641,6 +13644,53 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (fmt === 'mainline') nlgHotWheelsMainlinePath(ctx, w, h);
       else nlgHotWheelsPremiumPath(ctx, w, h);
       ctx.restore();
+    }
+
+    // Records the exact die-cut path (same functions that draw/clip the card) as SVG path data.
+    function nlgCardOutlineSvg(fmt, side) {
+      const spec = NLG_FORMATS[fmt];
+      const mirror = side === 'back';
+      const W = spec.w, H = spec.h;
+      const d = [];
+      let cx = 0, cy = 0;
+      const f = (n) => +n.toFixed(3);
+      const X = (x) => (mirror ? W - x : x);
+      const rec = {
+        beginPath() {},
+        moveTo(x, y) { d.push(`M ${f(X(x))} ${f(y)}`); cx = x; cy = y; },
+        lineTo(x, y) { d.push(`L ${f(X(x))} ${f(y)}`); cx = x; cy = y; },
+        arc(ax, ay, r, a0, a1, ccw) {
+          const sx = ax + r * Math.cos(a0), sy = ay + r * Math.sin(a0);
+          const ex = ax + r * Math.cos(a1), ey = ay + r * Math.sin(a1);
+          if (!d.length) d.push(`M ${f(X(sx))} ${f(sy)}`);
+          else if (Math.hypot(sx - cx, sy - cy) > 1e-6) d.push(`L ${f(X(sx))} ${f(sy)}`);
+          let delta = a1 - a0;
+          if (!ccw && delta < 0) delta += 2 * Math.PI;
+          if (ccw && delta > 0) delta -= 2 * Math.PI;
+          const large = Math.abs(delta) > Math.PI + 1e-9 ? 1 : 0;
+          let sweep = ccw ? 0 : 1;
+          if (mirror) sweep = 1 - sweep;
+          d.push(`A ${f(r)} ${f(r)} 0 ${large} ${sweep} ${f(X(ex))} ${f(ey)}`);
+          cx = ex; cy = ey;
+        },
+        closePath() { d.push('Z'); }
+      };
+      if (fmt === 'mainline') nlgHotWheelsMainlinePath(rec, W, H);
+      else nlgHotWheelsPremiumPath(rec, W, H);
+      const inW = (W / 300).toFixed(2), inH = (H / 300).toFixed(2);
+      return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${inW}in" height="${inH}in" viewBox="0 0 ${W} ${H}">\n  <path id="die-cut" d="${d.join(' ')}" fill="none" stroke="#ff00ff" stroke-width="1"/>\n</svg>\n`;
+    }
+
+    function nlgExportCardSvg(side) {
+      const s = side || nlgCardSide;
+      const svg = nlgCardOutlineSvg(nlgCardFormat, s);
+      const blob = new Blob([svg], { type: 'image/svg+xml' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `NeonLlama_card_outline_${nlgCardFormat}_${s}_300dpi.svg`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
     }
 
     function nlgDrawRealQRCode(ctx, x, y, totalH) {
