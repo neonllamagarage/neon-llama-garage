@@ -1604,9 +1604,13 @@
               <input type="checkbox" id="nlgChkBlister" checked onchange="nlgDrawCard()" class="accent-cyan-400" />
               <span>Blister Safe-Zone</span>
             </label>
-            <label class="flex items-center gap-1.5 cursor-pointer" title="Extends artwork & background 0.125 inch (38px @ 300 DPI) past all trim edges & J-hook for clean cutting">
-              <input type="checkbox" id="nlgChkBleed" checked onchange="nlgDrawCard()" class="accent-emerald-400" />
-              <span class="text-emerald-300 font-bold">🖨️ 0.125" Print Bleed</span>
+            <label class="flex items-center gap-1.5 cursor-pointer" title="Artwork &amp; background extend past the trim line so a slightly shifted print still looks solid. Layout stays WYSIWYG; the die-cut guide shows where it trims.">
+              <input type="checkbox" id="nlgChkBleed" checked onchange="nlgUpdateBleedLabel();nlgDrawCard()" class="accent-emerald-400" />
+              <span class="text-emerald-300 font-bold">🖨️ Print Bleed</span>
+            </label>
+            <label class="flex items-center gap-1.5 text-emerald-200">
+              <input type="range" id="nlgBleedPct" min="1" max="10" step="0.5" value="5" oninput="nlgUpdateBleedLabel();nlgDrawCard()" class="w-28 accent-emerald-400" />
+              <span id="nlgBleedLbl" class="font-mono text-[10px]"></span>
             </label>
             <button type="button" onclick="nlgShuffleGarageDrops()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-cyan-300">
               🔀 Shuffle Back Drops (<span id="nlgAlbumDropCount">0</span>)
@@ -1690,7 +1694,64 @@
             </div>
           </div>
 
+<!-- 1.5 LAYERS: free-form images / logos / text -->
+          <div class="bg-slate-950/80 border border-cyan-500/30 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-[11px] font-orbitron font-black tracking-wider text-cyan-300">🧩 LAYERS — <span id="nlgLayerSideLbl">FRONT</span> SIDE</h3>
+              <span class="text-[10px] text-slate-500 font-mono">drag on card · corner dot = resize · wheel = zoom</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <label class="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white font-bold text-[11px] cursor-pointer">＋ Image / Logo(s)
+                <input type="file" accept="image/*" multiple class="hidden" onchange="nlgAddImageFiles(this)" />
+              </label>
+              <button type="button" onclick="nlgAddTextLayer()" class="px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-white font-bold text-[11px]">＋ Text</button>
+              <button type="button" onclick="nlgAddBrandLogoLayer()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-[11px]">＋ Neon Llama logo</button>
+              <button type="button" onclick="nlgAddWordmarkLayer()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-[11px]">＋ Wordmark</button>
+            </div>
+            <label class="flex items-center gap-2 text-[11px] text-slate-300 flex-wrap">
+              <input type="checkbox" id="nlgChkBlankBase" onchange="nlgDrawCard()" class="accent-cyan-400" />
+              <span>Blank canvas (hide auto layout — build everything from layers)</span>
+              <input type="color" id="nlgBlankColor" value="#0b0f19" oninput="nlgDrawCard()" class="w-7 h-6 bg-transparent border border-slate-700 rounded" title="Background colour" />
+            </label>
+            <div id="nlgLayerList" class="space-y-1 max-h-40 overflow-y-auto pr-1"></div>
+
+            <div id="nlgLayerProps" class="hidden space-y-2.5 border-t border-slate-800 pt-3">
+              <div class="grid grid-cols-2 gap-2.5 text-[11px] text-slate-400">
+                <label>X <input type="range" id="nlgLpX" min="-400" max="2000" oninput="nlgLayerSet('x', this.value)" class="w-full accent-cyan-400" /></label>
+                <label>Y <input type="range" id="nlgLpY" min="-400" max="2400" oninput="nlgLayerSet('y', this.value)" class="w-full accent-cyan-400" /></label>
+                <label>Size <span id="nlgLpSVal" class="font-mono text-white">100%</span> <input type="range" id="nlgLpS" min="3" max="500" oninput="nlgLayerSet('s', this.value)" class="w-full accent-pink-500" /></label>
+                <label>Rotate <input type="range" id="nlgLpRot" min="-180" max="180" oninput="nlgLayerSet('rot', this.value)" class="w-full accent-pink-500" /></label>
+                <label>Opacity <input type="range" id="nlgLpOp" min="0" max="100" oninput="nlgLayerSet('op', this.value)" class="w-full accent-pink-500" /></label>
+              </div>
+              <div id="nlgLpTextBlock" class="hidden space-y-2 text-[11px] text-slate-400">
+                <textarea id="nlgLpText" rows="2" oninput="nlgLayerSet('text', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white text-xs outline-none focus:border-pink-500"></textarea>
+                <div class="grid grid-cols-2 gap-2">
+                  <select id="nlgLpFont" onchange="nlgLayerSet('font', this.value)" class="bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-white text-xs"></select>
+                  <label>Font px <input type="number" id="nlgLpSize" min="8" max="900" oninput="nlgLayerSet('size', this.value)" class="w-20 bg-slate-900 border border-slate-700 rounded p-1 text-white text-xs" /></label>
+                  <label class="flex items-center gap-2">Fill <input type="color" id="nlgLpColor" oninput="nlgLayerSet('color', this.value)" class="w-8 h-6 bg-transparent" /></label>
+                  <label class="flex items-center gap-2">Outline <input type="color" id="nlgLpStroke" oninput="nlgLayerSet('stroke', this.value)" class="w-8 h-6 bg-transparent" />
+                    <input type="range" id="nlgLpStrokeW" min="0" max="40" oninput="nlgLayerSet('strokeW', this.value)" class="flex-1 accent-pink-500" /></label>
+                  <label class="flex items-center gap-2">Glow <input type="color" id="nlgLpGlowColor" oninput="nlgLayerSet('glowColor', this.value)" class="w-8 h-6 bg-transparent" />
+                    <input type="range" id="nlgLpGlow" min="0" max="120" oninput="nlgLayerSet('glow', this.value)" class="flex-1 accent-pink-500" /></label>
+                  <div class="flex items-center gap-3">
+                    <label class="flex items-center gap-1"><input type="checkbox" id="nlgLpBold" onchange="nlgLayerSet('bold', this.checked)" /> Bold</label>
+                    <label class="flex items-center gap-1"><input type="checkbox" id="nlgLpItalic" onchange="nlgLayerSet('italic', this.checked)" /> Italic</label>
+                  </div>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="nlgLayerAction('ch')" class="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-[10px] text-slate-200">↔ Center H</button>
+                <button type="button" onclick="nlgLayerAction('cv')" class="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-[10px] text-slate-200">↕ Center V</button>
+                <button type="button" onclick="nlgLayerAction('up')" class="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-[10px] text-slate-200">▲ Forward</button>
+                <button type="button" onclick="nlgLayerAction('down')" class="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-[10px] text-slate-200">▼ Back</button>
+                <button type="button" onclick="nlgLayerAction('dup')" class="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-[10px] text-slate-200">⧉ Duplicate</button>
+                <button type="button" onclick="nlgLayerAction('del')" class="px-2 py-1 rounded bg-red-900/60 border border-red-500/50 text-[10px] text-red-200">🗑 Delete</button>
+              </div>
+            </div>
+          </div>
+
           <!-- 2. LOCKED TYPOGRAPHY & BACK SPECS -->
+
           <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-3">
             <h3 class="text-[11px] font-orbitron font-black tracking-wider text-purple-300">2. CARD METADATA & LAYOUT RULES</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -13403,6 +13464,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
     function nlgSetCardFormat(fmt) {
       nlgCardFormat = fmt;
+      nlgUpdateBleedLabel();
       const p = document.getElementById('nlgBtnFmtPremium');
       const m = document.getElementById('nlgBtnFmtMainline');
       if (p && m) {
@@ -13420,6 +13482,8 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         f.className = side === 'front' ? 'px-3 py-1.5 rounded-lg bg-pink-600 text-white font-orbitron font-black text-[11px]' : 'px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 font-orbitron font-black text-[11px]';
         b.className = side === 'back' ? 'px-3 py-1.5 rounded-lg bg-pink-600 text-white font-orbitron font-black text-[11px]' : 'px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 font-orbitron font-black text-[11px]';
       }
+      nlgSelLayerId = null;
+      nlgRefreshLayerUI();
       nlgDrawCard();
     }
 
@@ -13773,11 +13837,300 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       ctx.restore();
     }
 
-    function nlgRenderCardToCanvas(canvas, showGuides, showBlister, sideOverride) {
+    // =====================================================================
+    // CARD EDITOR SUPERPOWERS: bleed + free-form layers (images / logos / text)
+    // =====================================================================
+    function nlgGetBleedPx() {
+      if (!document.getElementById('nlgChkBleed')?.checked) return 0;
+      const pct = Number(document.getElementById('nlgBleedPct')?.value || 5);
+      const spec = NLG_FORMATS[nlgCardFormat];
+      return Math.round(spec.w * pct / 100);
+    }
+
+    function nlgUpdateBleedLabel() {
+      const pct = Number(document.getElementById('nlgBleedPct')?.value || 5);
+      const px = Math.round(NLG_FORMATS[nlgCardFormat].w * pct / 100);
+      const el = document.getElementById('nlgBleedLbl');
+      if (el) el.innerText = `${pct}% / side · ${(px / 300).toFixed(2)}" · card ${(pct * 2).toFixed(0)}% oversize`;
+    }
+
+    // Clip to the die-cut (no bleed) or to the full bleed rectangle (bleed on)
+    function nlgClipCard(ctx, spec, mirrored, B) {
+      if (B > 0) { ctx.beginPath(); ctx.rect(-B, -B, spec.w + B * 2, spec.h + B * 2); ctx.clip(); }
+      else { nlgCardPath(ctx, spec.w, spec.h, nlgCardFormat, mirrored); ctx.clip(); }
+    }
+
+    const NLG_FONTS = [
+      ['Arial Black', '"Arial Black", Impact, sans-serif'],
+      ['Impact', 'Impact, "Arial Narrow Bold", sans-serif'],
+      ['Orbitron', 'Orbitron, "Arial Black", sans-serif'],
+      ['Helvetica', 'Helvetica, Arial, sans-serif'],
+      ['Georgia', 'Georgia, serif'],
+      ['Courier', '"Courier New", monospace']
+    ];
+    let nlgLayers = { front: [], back: [] };
+    let nlgSelLayerId = null;
+    let nlgLayerSeq = 1;
+    let nlgLayersKey = null;
+    const _nlgMeasure = document.createElement('canvas').getContext('2d');
+
+    function nlgLayersStoreKey() { return 'nlg_card_layers_v1_' + (currentActiveBatchId || 'default'); }
+    function nlgEnsureLayersLoaded() {
+      const key = nlgLayersStoreKey();
+      if (nlgLayersKey === key) return;
+      nlgLayersKey = key; nlgSelLayerId = null;
+      nlgLayers = { front: [], back: [] };
+      try {
+        const raw = JSON.parse(localStorage.getItem(key) || 'null');
+        if (raw) ['front', 'back'].forEach(sd => (raw[sd] || []).forEach(L => {
+          if (L.type === 'image' && L.src) { L._img = new Image(); L._img.onload = () => nlgDrawCard(); L._img.src = L.src; }
+          nlgLayerSeq = Math.max(nlgLayerSeq, (L.id || 0) + 1);
+          nlgLayers[sd].push(L);
+        }));
+      } catch (e) {}
+    }
+    let _nlgLayerSaveT = null;
+    function nlgSaveLayers() {
+      clearTimeout(_nlgLayerSaveT);
+      _nlgLayerSaveT = setTimeout(() => {
+        try {
+          const out = {};
+          ['front', 'back'].forEach(sd => out[sd] = nlgLayers[sd].map(L => { const c = Object.assign({}, L); delete c._img; return c; }));
+          localStorage.setItem(nlgLayersKey || nlgLayersStoreKey(), JSON.stringify(out));
+        } catch (e) { console.warn('Layer autosave skipped (storage full?)'); }
+      }, 400);
+    }
+    function nlgCurLayers() { nlgEnsureLayersLoaded(); return nlgLayers[nlgCardSide]; }
+    function nlgSelLayer() { return nlgCurLayers().find(L => L.id === nlgSelLayerId) || null; }
+
+    function nlgBaseLayer(type) {
+      const spec = NLG_FORMATS[nlgCardFormat];
+      return { id: nlgLayerSeq++, type, x: spec.w / 2, y: spec.h / 2, s: 1, rot: 0, op: 1, hidden: false };
+    }
+    function nlgAddImageLayer(img, name, src) {
+      const spec = NLG_FORMATS[nlgCardFormat];
+      const L = nlgBaseLayer('image');
+      L.name = name || 'Image'; L.src = src || img.src; L._img = img;
+      L.bw = Math.min(img.naturalWidth || img.width, spec.w * 0.6);
+      nlgCurLayers().push(L); nlgSelLayerId = L.id;
+      nlgRefreshLayerUI(); nlgDrawCard(); nlgSaveLayers();
+    }
+    function nlgAddImageFiles(input) {
+      nlgEnsureLayersLoaded();
+      Array.from(input.files || []).forEach(file => {
+        const fr = new FileReader();
+        fr.onload = () => { const img = new Image(); img.onload = () => nlgAddImageLayer(img, file.name.replace(/\.[^.]+$/, ''), fr.result); img.src = fr.result; };
+        fr.readAsDataURL(file);
+      });
+      input.value = '';
+    }
+    function nlgAddBrandLogoLayer() {
+      if (!nlgBrandLogoImg) { alert('Brand logo is still loading — try again in a second.'); return; }
+      nlgAddImageLayer(nlgBrandLogoImg, 'Neon Llama logo', nlgBrandLogoImg.src);
+    }
+    function nlgAddWordmarkLayer() {
+      if (!nlgTitleLogoImg) { alert('No AI wordmark generated yet.'); return; }
+      nlgAddImageLayer(nlgTitleLogoImg, 'Wordmark', nlgTitleLogoImg.src);
+    }
+    function nlgAddTextLayer() {
+      const L = nlgBaseLayer('text');
+      Object.assign(L, { name: 'Text', text: 'YOUR TEXT', font: NLG_FONTS[0][1], size: 140, color: '#ffffff', stroke: '#05070e', strokeW: 8, glow: 24, glowColor: document.getElementById('nlgInpColor1')?.value || '#ff0099', bold: true, italic: true });
+      nlgCurLayers().push(L); nlgSelLayerId = L.id;
+      nlgRefreshLayerUI(); nlgDrawCard(); nlgSaveLayers();
+    }
+
+    function nlgTextFont(L) { return `${L.italic ? 'italic ' : ''}${L.bold ? '900 ' : '400 '}${Math.max(1, Math.round(L.size * L.s))}px ${L.font}`; }
+    function nlgLayerBox(L) {
+      if (L.type === 'image') {
+        const im = L._img; const w = L.bw * L.s;
+        const h = im && im.naturalWidth ? w * im.naturalHeight / im.naturalWidth : w;
+        return { w, h };
+      }
+      const lines = String(L.text || ' ').split('\n');
+      _nlgMeasure.font = nlgTextFont(L);
+      const fs = L.size * L.s;
+      const w = Math.max(...lines.map(t => _nlgMeasure.measureText(t || ' ').width)) + L.strokeW * L.s * 2;
+      return { w, h: lines.length * fs * 1.1 + L.strokeW * L.s };
+    }
+    function nlgDrawTextLayer(ctx, L) {
+      const lines = String(L.text || '').split('\n');
+      const fs = L.size * L.s, lh = fs * 1.1, y0 = -(lines.length - 1) * lh / 2;
+      ctx.font = nlgTextFont(L); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      lines.forEach((ln, i) => {
+        const y = y0 + i * lh;
+        if (L.glow > 0) { ctx.shadowColor = L.glowColor; ctx.shadowBlur = L.glow * L.s; }
+        if (L.strokeW > 0) { ctx.lineWidth = L.strokeW * L.s * 2; ctx.strokeStyle = L.stroke; ctx.strokeText(ln, 0, y); ctx.shadowBlur = 0; }
+        ctx.fillStyle = L.color; ctx.fillText(ln, 0, y); ctx.shadowBlur = 0;
+      });
+    }
+    function nlgDrawLayers(ctx, spec, side) {
+      nlgEnsureLayersLoaded();
+      (nlgLayers[side] || []).forEach(L => {
+        if (L.hidden) return;
+        ctx.save();
+        ctx.globalAlpha = L.op;
+        ctx.translate(L.x, L.y); ctx.rotate(L.rot * Math.PI / 180);
+        if (L.type === 'image') {
+          const im = L._img;
+          if (im && im.complete && im.naturalWidth) { const b = nlgLayerBox(L); ctx.drawImage(im, -b.w / 2, -b.h / 2, b.w, b.h); }
+        } else nlgDrawTextLayer(ctx, L);
+        ctx.restore();
+      });
+    }
+    function nlgDrawSelection(ctx) {
+      const L = nlgSelLayer(); if (!L || L.hidden) return;
+      const b = nlgLayerBox(L);
+      ctx.save();
+      ctx.translate(L.x, L.y); ctx.rotate(L.rot * Math.PI / 180);
+      ctx.strokeStyle = '#00f0ff'; ctx.lineWidth = 4; ctx.setLineDash([16, 10]);
+      ctx.strokeRect(-b.w / 2, -b.h / 2, b.w, b.h); ctx.setLineDash([]);
+      ctx.fillStyle = '#00f0ff'; ctx.beginPath(); ctx.arc(b.w / 2, b.h / 2, 18, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    // ----- canvas interaction: drag to move, corner dot to resize, wheel to zoom -----
+    let nlgDrag = null;
+    function nlgCanvasPt(e) {
+      const c = document.getElementById('nlgCardCanvas'); const r = c.getBoundingClientRect();
+      const B = (c.width - NLG_FORMATS[nlgCardFormat].w) / 2;
+      return { x: (e.clientX - r.left) * c.width / r.width - B, y: (e.clientY - r.top) * c.height / r.height - B };
+    }
+    function nlgHit(L, p) {
+      const b = nlgLayerBox(L), a = -L.rot * Math.PI / 180;
+      const dx = p.x - L.x, dy = p.y - L.y;
+      const rx = dx * Math.cos(a) - dy * Math.sin(a), ry = dx * Math.sin(a) + dy * Math.cos(a);
+      return Math.abs(rx) <= b.w / 2 && Math.abs(ry) <= b.h / 2;
+    }
+    function nlgOnCanvasDown(e) {
+      const layers = nlgCurLayers(); const p = nlgCanvasPt(e);
+      const sel = nlgSelLayer();
+      if (sel && !sel.hidden) {
+        const b = nlgLayerBox(sel), a = sel.rot * Math.PI / 180;
+        const hx = sel.x + (b.w / 2) * Math.cos(a) - (b.h / 2) * Math.sin(a), hy = sel.y + (b.w / 2) * Math.sin(a) + (b.h / 2) * Math.cos(a);
+        if (Math.hypot(p.x - hx, p.y - hy) < 34) {
+          nlgDrag = { mode: 'scale', id: sel.id, d0: Math.hypot(p.x - sel.x, p.y - sel.y) || 1, s0: sel.s };
+          e.currentTarget.setPointerCapture(e.pointerId); e.preventDefault(); return;
+        }
+      }
+      for (let i = layers.length - 1; i >= 0; i--) {
+        if (!layers[i].hidden && nlgHit(layers[i], p)) {
+          nlgSelLayerId = layers[i].id;
+          nlgDrag = { mode: 'move', id: layers[i].id, ox: p.x - layers[i].x, oy: p.y - layers[i].y };
+          e.currentTarget.setPointerCapture(e.pointerId); e.preventDefault();
+          nlgRefreshLayerUI(); nlgDrawCard(); return;
+        }
+      }
+      nlgDrag = { mode: 'bg', sx: e.clientX, sy: e.clientY, had: !!nlgSelLayerId, n: layers.length };
+      if (nlgSelLayerId) { nlgSelLayerId = null; nlgRefreshLayerUI(); nlgDrawCard(); }
+    }
+    function nlgOnCanvasMove(e) {
+      if (!nlgDrag || nlgDrag.mode === 'bg') return;
+      const L = nlgCurLayers().find(x => x.id === nlgDrag.id); if (!L) return;
+      const p = nlgCanvasPt(e);
+      if (nlgDrag.mode === 'move') { L.x = p.x - nlgDrag.ox; L.y = p.y - nlgDrag.oy; }
+      else { L.s = Math.min(8, Math.max(0.03, nlgDrag.s0 * (Math.hypot(p.x - L.x, p.y - L.y) / nlgDrag.d0))); }
+      nlgDrag.moved = true;
+      nlgSyncLayerInputs(); nlgDrawCard();
+    }
+    function nlgOnCanvasUp(e) {
+      const d = nlgDrag; nlgDrag = null;
+      if (!d) return;
+      if (d.mode === 'bg') { if (!d.had && d.n === 0 && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 5) nlgZoomCardPreview(); return; }
+      if (d.moved) nlgSaveLayers();
+    }
+    function nlgOnCanvasWheel(e) {
+      const L = nlgSelLayer(); if (!L) return;
+      if (!nlgHit(L, nlgCanvasPt(e))) return;
+      e.preventDefault();
+      L.s = Math.min(8, Math.max(0.03, L.s * (e.deltaY < 0 ? 1.06 : 1 / 1.06)));
+      nlgSyncLayerInputs(); nlgDrawCard(); nlgSaveLayers();
+    }
+    function nlgBindCanvasEvents() {
+      const c = document.getElementById('nlgCardCanvas');
+      if (!c || c._nlgBound) return; c._nlgBound = true;
+      c.removeAttribute('onclick'); c.style.touchAction = 'none'; c.style.cursor = 'crosshair';
+      c.addEventListener('pointerdown', nlgOnCanvasDown);
+      c.addEventListener('pointermove', nlgOnCanvasMove);
+      c.addEventListener('pointerup', nlgOnCanvasUp);
+      c.addEventListener('pointercancel', () => { nlgDrag = null; });
+      c.addEventListener('wheel', nlgOnCanvasWheel, { passive: false });
+    }
+
+    // ----- layer panel -----
+    function nlgLayerSet(prop, val) {
+      const L = nlgSelLayer(); if (!L) return;
+      if (['x', 'y', 'rot', 'size', 'strokeW', 'glow'].includes(prop)) val = Number(val);
+      else if (prop === 's') val = Number(val) / 100;
+      else if (prop === 'op') val = Number(val) / 100;
+      else if (['bold', 'italic', 'hidden'].includes(prop)) val = !!val;
+      L[prop] = val;
+      if (prop === 'text' || prop === 'hidden') nlgRenderLayerList();
+      nlgSyncLayerInputs(prop); nlgDrawCard(); nlgSaveLayers();
+    }
+    function nlgLayerAction(act) {
+      const arr = nlgCurLayers(); const i = arr.findIndex(L => L.id === nlgSelLayerId); if (i < 0) return;
+      const spec = NLG_FORMATS[nlgCardFormat], L = arr[i];
+      if (act === 'del') { arr.splice(i, 1); nlgSelLayerId = null; }
+      else if (act === 'dup') { const c = Object.assign({}, L, { id: nlgLayerSeq++, x: L.x + 40, y: L.y + 40, name: (L.name || 'Layer') + ' copy' }); arr.push(c); nlgSelLayerId = c.id; }
+      else if (act === 'up' && i < arr.length - 1) { [arr[i], arr[i + 1]] = [arr[i + 1], arr[i]]; }
+      else if (act === 'down' && i > 0) { [arr[i], arr[i - 1]] = [arr[i - 1], arr[i]]; }
+      else if (act === 'ch') L.x = spec.w / 2;
+      else if (act === 'cv') L.y = spec.h / 2;
+      nlgRefreshLayerUI(); nlgDrawCard(); nlgSaveLayers();
+    }
+    function nlgSelectLayerFromList(id) { nlgSelLayerId = id; nlgRefreshLayerUI(); nlgDrawCard(); }
+    function nlgRenderLayerList() {
+      const el = document.getElementById('nlgLayerList'); if (!el) return;
+      const arr = nlgCurLayers();
+      if (!arr.length) { el.innerHTML = '<div class="text-[10px] text-slate-500 font-mono p-2">No layers on this side yet. Add an image/logo or text, then drag it on the card.</div>'; return; }
+      el.innerHTML = arr.slice().reverse().map(L => {
+        const label = L.type === 'text' ? ('T  ' + String(L.text || '').split('\n')[0].slice(0, 24)) : ('🖼  ' + (L.name || 'Image'));
+        const on = L.id === nlgSelLayerId;
+        return `<div class="flex items-center gap-1.5 px-2 py-1 rounded-lg cursor-pointer text-[11px] ${on ? 'bg-cyan-900/50 border border-cyan-400' : 'bg-slate-900 border border-slate-800'}" onclick="nlgSelectLayerFromList(${L.id})"><input type="checkbox" ${L.hidden ? '' : 'checked'} title="Visible" onclick="event.stopPropagation()" onchange="nlgSelLayerId=${L.id};nlgLayerSet('hidden', !this.checked)"><span class="truncate ${L.hidden ? 'text-slate-600' : 'text-slate-200'}">${label.replace(/</g, '&lt;')}</span></div>`;
+      }).join('');
+    }
+    function nlgSyncLayerInputs(except) {
+      const L = nlgSelLayer(); if (!L) return;
+      const spec = NLG_FORMATS[nlgCardFormat];
+      const set = (id, v) => { const e = document.getElementById(id); if (e && document.activeElement !== e) e.value = v; };
+      set('nlgLpX', Math.round(L.x)); set('nlgLpY', Math.round(L.y));
+      set('nlgLpS', Math.round(L.s * 100)); set('nlgLpRot', Math.round(L.rot)); set('nlgLpOp', Math.round(L.op * 100));
+      const xs = document.getElementById('nlgLpX'), ys = document.getElementById('nlgLpY');
+      if (xs) { xs.min = -spec.w * 0.25; xs.max = spec.w * 1.25; }
+      if (ys) { ys.min = -spec.h * 0.25; ys.max = spec.h * 1.25; }
+      const sv = document.getElementById('nlgLpSVal'); if (sv) sv.innerText = Math.round(L.s * 100) + '%';
+    }
+    function nlgRefreshLayerUI() {
+      nlgBindCanvasEvents();
+      const side = document.getElementById('nlgLayerSideLbl'); if (side) side.innerText = nlgCardSide.toUpperCase();
+      nlgRenderLayerList();
+      const L = nlgSelLayer();
+      const props = document.getElementById('nlgLayerProps'); if (!props) return;
+      props.classList.toggle('hidden', !L);
+      if (!L) return;
+      document.getElementById('nlgLpTextBlock').classList.toggle('hidden', L.type !== 'text');
+      if (L.type === 'text') {
+        const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+        set('nlgLpText', L.text); set('nlgLpFont', L.font); set('nlgLpSize', L.size); set('nlgLpColor', L.color);
+        set('nlgLpStroke', L.stroke); set('nlgLpStrokeW', L.strokeW); set('nlgLpGlow', L.glow); set('nlgLpGlowColor', L.glowColor);
+        document.getElementById('nlgLpBold').checked = !!L.bold; document.getElementById('nlgLpItalic').checked = !!L.italic;
+      }
+      nlgSyncLayerInputs();
+    }
+    function nlgInitLayerPanel() {
+      const f = document.getElementById('nlgLpFont');
+      if (f && !f.options.length) f.innerHTML = NLG_FONTS.map(([n, v]) => `<option value='${v}'>${n}</option>`).join('');
+      nlgBindCanvasEvents(); nlgUpdateBleedLabel(); nlgRefreshLayerUI();
+    }
+
+    function nlgRenderCardToCanvas(canvas, showGuides, showBlister, sideOverride, bleedOverride) {
       const side = sideOverride || nlgCardSide;
       const spec = NLG_FORMATS[nlgCardFormat];
-      canvas.width = spec.w; canvas.height = spec.h;
+      // Bleed: canvas is (card + bleed on every side). Origin is translated so card coords (0..w, 0..h) stay unchanged.
+      const B = (bleedOverride === undefined) ? nlgGetBleedPx() : bleedOverride;
+      canvas.width = spec.w + B * 2; canvas.height = spec.h + B * 2;
       const ctx = canvas.getContext('2d');
+      ctx.setTransform(1, 0, 0, 1, B, B);
 
       const theme = (document.getElementById('nlgInpTheme')?.value || 'CUSTOM SERIES').toUpperCase();
       const casting = (document.getElementById('nlgInpCasting')?.value || "CUSTOM DIECAST").toUpperCase();
@@ -13796,25 +14149,40 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const tEl = document.getElementById('nlgTitleOffsetVal'); if (tEl) tEl.innerText = titleOffsetY + 'px';
       const dEl = document.getElementById('nlgDimReadout'); if (dEl) dEl.innerText = spec.label;
 
+      if (document.getElementById('nlgChkBlankBase')?.checked) {
+        // BLANK CANVAS MODE: only your own layers on a solid colour (full-bleed)
+        ctx.save();
+        nlgClipCard(ctx, spec, side === 'back', B);
+        ctx.fillStyle = document.getElementById('nlgBlankColor')?.value || '#0b0f19';
+        ctx.fillRect(-B, -B, spec.w + B * 2, spec.h + B * 2);
+        nlgDrawLayers(ctx, spec, side);
+        ctx.restore();
+        ctx.save();
+        nlgCardPath(ctx, spec.w, spec.h, nlgCardFormat, side === 'back');
+        if (showGuides) { ctx.strokeStyle = '#ff0055'; ctx.lineWidth = 7; ctx.setLineDash([22, 14]); ctx.stroke(); ctx.setLineDash([]); }
+        else { ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 3; ctx.stroke(); }
+        ctx.restore();
+        return;
+      }
+
       if (side === 'back') {
         const isLight = document.getElementById('nlgChkLightBack')?.checked;
         const pad = isMainline ? 64 : 84;
-        ctx.clearRect(0, 0, spec.w, spec.h);
+        ctx.clearRect(-B, -B, spec.w + B * 2, spec.h + B * 2);
         ctx.save();
-        nlgCardPath(ctx, spec.w, spec.h, nlgCardFormat, true);
-        ctx.clip();
+        nlgClipCard(ctx, spec, true, B);
 
         const bg = ctx.createLinearGradient(0, 0, 0, spec.h);
         bg.addColorStop(0, isLight ? '#f1f3f7' : '#090c14');
         bg.addColorStop(0.5, isLight ? '#e8ecf3' : '#101524');
         bg.addColorStop(1, isLight ? '#e2e6ee' : '#070a11');
-        ctx.fillStyle = bg; ctx.fillRect(0, 0, spec.w, spec.h);
+        ctx.fillStyle = bg; ctx.fillRect(-B, -B, spec.w + B * 2, spec.h + B * 2);
 
         ctx.save();
         ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.03)' : 'rgba(255,255,255,0.022)';
         ctx.lineWidth = 2;
         for (let i = -spec.h; i < spec.w + spec.h; i += 44) {
-          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + spec.h * 0.35, spec.h); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(i, -B); ctx.lineTo(i + spec.h * 0.35, spec.h + B); ctx.stroke();
         }
         ctx.restore();
 
@@ -13977,6 +14345,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         ctx.restore();
 
         nlgDrawRealQRCode(ctx, qrX, botY, footerBoxH);
+        nlgDrawLayers(ctx, spec, 'back');
         ctx.restore();
 
         ctx.save();
@@ -13991,35 +14360,34 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       }
 
       // FRONT OF CARD
-      ctx.clearRect(0, 0, spec.w, spec.h);
+      ctx.clearRect(-B, -B, spec.w + B * 2, spec.h + B * 2);
       ctx.save();
-      nlgCardPath(ctx, spec.w, spec.h, nlgCardFormat, false);
-      ctx.clip();
+      nlgClipCard(ctx, spec, false, B);
 
       if (nlgCardArtImg) {
         // Seamless oversized blurred backdrop underneath so zooming out or panning NEVER exposes black bars!
         ctx.save();
-        const coverSc = Math.max(spec.w / nlgCardArtImg.width, spec.h / nlgCardArtImg.height) * 1.15;
+        const coverSc = Math.max((spec.w + B * 2) / nlgCardArtImg.width, (spec.h + B * 2) / nlgCardArtImg.height) * 1.15;
         const bw = nlgCardArtImg.width * coverSc, bh = nlgCardArtImg.height * coverSc;
         ctx.filter = 'blur(34px) brightness(0.75)';
         ctx.drawImage(nlgCardArtImg, (spec.w - bw) / 2, (spec.h - bh) / 2, bw, bh);
         ctx.restore();
 
         // Crisp main illustration layer
-        const sc = Math.max(spec.w / nlgCardArtImg.width, spec.h / nlgCardArtImg.height) * zoom;
+        const sc = Math.max((spec.w + B * 2) / nlgCardArtImg.width, (spec.h + B * 2) / nlgCardArtImg.height) * zoom;
         const dw = nlgCardArtImg.width * sc, dh = nlgCardArtImg.height * sc;
         ctx.drawImage(nlgCardArtImg, (spec.w - dw) / 2, (spec.h - dh) / 2 + offsetY, dw, dh);
       } else {
         const bgGrad = ctx.createLinearGradient(0, 0, spec.w, spec.h);
         bgGrad.addColorStop(0, '#090d1a'); bgGrad.addColorStop(0.5, c1 + '44'); bgGrad.addColorStop(1, '#060812');
-        ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, spec.w, spec.h);
+        ctx.fillStyle = bgGrad; ctx.fillRect(-B, -B, spec.w + B * 2, spec.h + B * 2);
         ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.font = 'bold 36px sans-serif'; ctx.textAlign = 'center';
         ctx.fillText('UPLOAD HERO PHOTO & CLICK GENERATE ART', spec.w / 2, 840);
       }
 
       const topVig = ctx.createLinearGradient(0, 0, 0, 360);
       topVig.addColorStop(0, 'rgba(5,8,18,0.82)'); topVig.addColorStop(1, 'rgba(5,8,18,0)');
-      ctx.fillStyle = topVig; ctx.fillRect(0, 0, spec.w, 340);
+      ctx.fillStyle = topVig; ctx.fillRect(-B, -B, spec.w + B * 2, 340 + B);
 
       const brandGrad = ctx.createLinearGradient(0, 0, spec.w, 0);
       brandGrad.addColorStop(0, c1); brandGrad.addColorStop(1, c2);
@@ -14066,7 +14434,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const footerH = 155, footerY = spec.h - footerH;
       const preFoot = ctx.createLinearGradient(0, footerY - 200, 0, footerY);
       preFoot.addColorStop(0, 'rgba(8,10,16,0)'); preFoot.addColorStop(1, 'rgba(8,10,16,0.92)');
-      ctx.fillStyle = preFoot; ctx.fillRect(0, footerY - 200, spec.w, 200);
+      ctx.fillStyle = preFoot; ctx.fillRect(-B, footerY - 200, spec.w + B * 2, 200);
 
       if (document.getElementById('nlgChkShowSerial')?.checked) {
         ctx.save(); ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(255,255,255,0.92)';
@@ -14075,11 +14443,13 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         ctx.fillText(serial.replace(/\s+/g, ''), 54, footerY - 34); ctx.restore();
       }
 
-      ctx.fillStyle = '#090b10'; ctx.fillRect(0, footerY, spec.w, footerH);
-      ctx.fillStyle = brandGrad; ctx.fillRect(0, footerY, spec.w, 6);
+      ctx.fillStyle = '#090b10'; ctx.fillRect(-B, footerY, spec.w + B * 2, footerH + B);
+      ctx.fillStyle = brandGrad; ctx.fillRect(-B, footerY, spec.w + B * 2, 6);
       ctx.save(); ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff';
       ctx.font = 'italic 900 66px "Arial Black", Impact, sans-serif';
       ctx.fillText(casting, spec.w / 2, footerY + 102); ctx.restore();
+
+      nlgDrawLayers(ctx, spec, 'front');
 
       if (showBlister) {
         const bx = (spec.w - spec.blisterW) / 2, by = footerY - 34 - spec.blisterH;
@@ -14101,68 +14471,43 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       ctx.restore();
     }
 
+    let _nlgPanelInit = false;
     function nlgDrawCard() {
       const canvas = document.getElementById('nlgCardCanvas');
       if (!canvas) return;
+      if (!_nlgPanelInit) { _nlgPanelInit = true; nlgInitLayerPanel(); }
       nlgRenderCardToCanvas(canvas, !!document.getElementById('nlgChkGuides')?.checked, !!document.getElementById('nlgChkBlister')?.checked, nlgCardSide);
+      const B = (canvas.width - NLG_FORMATS[nlgCardFormat].w) / 2;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(1, 0, 0, 1, B, B);
+      nlgDrawSelection(ctx); // editor-only handles (never exported)
     }
 
     function nlgExportCardPng(side, includeGuides) {
       const targetSide = side || nlgCardSide;
-      const includeBleed = !!document.getElementById('nlgChkBleed')?.checked;
       const spec = NLG_FORMATS[nlgCardFormat];
-      const bleedPx = includeBleed ? 38 : 0; // Exact 0.125" (1/8 inch) bleed at 300 DPI!
+      const includeBleed = !!document.getElementById('nlgChkBleed')?.checked;
+      const bleedPx = includeBleed ? nlgGetBleedPx() : 0;
 
-      const cardOff = document.createElement('canvas');
-      nlgRenderCardToCanvas(cardOff, false, false, targetSide);
-
+      // Whole card (art + layers) is rendered directly onto the oversized canvas, so artwork
+      // continues naturally into the bleed instead of being smeared/cut at the trim line.
       const off = document.createElement('canvas');
-      off.width = spec.w + bleedPx * 2;
-      off.height = spec.h + bleedPx * 2;
+      nlgRenderCardToCanvas(off, false, false, targetSide, bleedPx);
       const octx = off.getContext('2d');
+      octx.setTransform(1, 0, 0, 1, bleedPx, bleedPx);
 
-      if (includeBleed) {
-        // Fill full bleed canvas with seamless edge-extended artwork/background so ZERO white edge can ever appear after cutting!
-        if (targetSide === 'front' && nlgCardArtImg) {
-          octx.save();
-          const sc = Math.max(off.width / nlgCardArtImg.width, off.height / nlgCardArtImg.height) * 1.15;
-          const bw = nlgCardArtImg.width * sc, bh = nlgCardArtImg.height * sc;
-          octx.filter = 'blur(26px) brightness(0.82)';
-          octx.drawImage(nlgCardArtImg, (off.width - bw) / 2, (off.height - bh) / 2, bw, bh);
-          octx.restore();
-          // Extend matte-black footer seamlessly into the bottom 0.125" bleed!
-          octx.fillStyle = '#090b10';
-          octx.fillRect(0, bleedPx + spec.h - 155, off.width, 155 + bleedPx);
-        } else {
-          const isLight = !!document.getElementById('nlgChkLightBack')?.checked;
-          const bg = octx.createLinearGradient(0, 0, 0, off.height);
-          bg.addColorStop(0, isLight ? '#f1f3f7' : '#090c14');
-          bg.addColorStop(0.5, isLight ? '#e8ecf3' : '#101524');
-          bg.addColorStop(1, isLight ? '#e2e6ee' : '#070a11');
-          octx.fillStyle = bg;
-          octx.fillRect(0, 0, off.width, off.height);
-        }
-      }
-
-      // Draw crisp card centered inside the 0.125" bleed margin
-      octx.drawImage(cardOff, bleedPx, bleedPx);
-
-      // Optional die-cut guides + corner trim marks when exporting w/ Cutlines
       if (includeGuides) {
         octx.save();
-        octx.translate(bleedPx, bleedPx);
         nlgCardPath(octx, spec.w, spec.h, nlgCardFormat, targetSide === 'back');
         octx.strokeStyle = '#ff0055';
         octx.lineWidth = 6;
         octx.setLineDash([22, 14]);
         octx.stroke();
         octx.setLineDash([]);
-        // Corner trim crop marks inside bleed margin
         if (includeBleed) {
           octx.strokeStyle = '#ff0055';
           octx.lineWidth = 3;
-          const m = 28;
-          // Top-left, top-right, bottom-left, bottom-right trim ticks
+          const m = Math.min(28, bleedPx - 4);
           [[0,0,-1,-1],[spec.w,0,1,-1],[0,spec.h,-1,1],[spec.w,spec.h,1,1]].forEach(([cx,cy,dx,dy]) => {
             octx.beginPath(); octx.moveTo(cx + dx*6, cy); octx.lineTo(cx + dx*m, cy); octx.stroke();
             octx.beginPath(); octx.moveTo(cx, cy + dy*6); octx.lineTo(cx, cy + dy*m); octx.stroke();
@@ -14173,8 +14518,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
       const a = document.createElement('a');
       const name = (document.getElementById('nlgInpTheme')?.value || 'custom_card').toLowerCase().replace(/[^a-z0-9]+/g, '_');
-      const pngUrl = off.toDataURL('image/png');
-      a.href = pngUrl;
+      a.href = off.toDataURL('image/png');
       a.download = `${name}_${nlgCardFormat}_${targetSide}_300dpi${includeBleed ? '_bleed' : ''}${includeGuides ? '_with_guides' : ''}.png`;
       a.click();
     }
