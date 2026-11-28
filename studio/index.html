@@ -1705,13 +1705,18 @@
                 <input type="file" accept="image/*" multiple class="hidden" onchange="nlgAddImageFiles(this)" />
               </label>
               <button type="button" onclick="nlgAddTextLayer()" class="px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-white font-bold text-[11px]">＋ Text</button>
+              <button type="button" onclick="nlgAddShapeLayer()" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-[11px]">＋ Shape / Bar</button>
+              <button type="button" onclick="nlgApplyCollectorTemplate()" class="px-3 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 text-white font-bold text-[11px]">⚡ Start from collector-card template</button>
               <button type="button" onclick="nlgAddBrandLogoLayer()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-[11px]">＋ Neon Llama logo</button>
               <button type="button" onclick="nlgAddWordmarkLayer()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-[11px]">＋ Wordmark</button>
             </div>
             <label class="flex items-center gap-2 text-[11px] text-slate-300 flex-wrap">
               <input type="checkbox" id="nlgChkBlankBase" onchange="nlgDrawCard()" class="accent-cyan-400" />
               <span>Blank canvas (hide auto layout — build everything from layers)</span>
-              <input type="color" id="nlgBlankColor" value="#0b0f19" oninput="nlgDrawCard()" class="w-7 h-6 bg-transparent border border-slate-700 rounded" title="Background colour" />
+              <input type="color" id="nlgBlankColor" value="#0b0f19" oninput="nlgDrawCard()" class="w-7 h-6 bg-transparent border border-slate-700 rounded" title="Background colour (top)" />
+              <label class="flex items-center gap-1"><input type="checkbox" id="nlgBlankGrad" onchange="nlgDrawCard()" /> gradient to</label>
+              <input type="color" id="nlgBlankColor2" value="#ff7a00" oninput="nlgDrawCard()" class="w-7 h-6 bg-transparent border border-slate-700 rounded" title="Background colour (bottom)" />
+              <label class="flex items-center gap-1"><input type="checkbox" id="nlgChkKeepArt" onchange="nlgDrawCard()" /> keep AI card art (front)</label>
             </label>
             <div id="nlgLayerList" class="space-y-1 max-h-40 overflow-y-auto pr-1"></div>
 
@@ -1738,6 +1743,15 @@
                     <label class="flex items-center gap-1"><input type="checkbox" id="nlgLpItalic" onchange="nlgLayerSet('italic', this.checked)" /> Italic</label>
                   </div>
                 </div>
+              </div>
+              <div id="nlgLpShapeBlock" class="hidden grid grid-cols-2 gap-2 text-[11px] text-slate-400">
+                <select id="nlgLpShape" onchange="nlgLayerSet('shape', this.value)" class="bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-white text-xs"><option value="rect">Rectangle</option><option value="round">Rounded</option><option value="ellipse">Ellipse</option></select>
+                <label>Corner <input type="range" id="nlgLpRadius" min="0" max="400" oninput="nlgLayerSet('radius', this.value)" class="w-full accent-amber-400" /></label>
+                <label>Width <input type="range" id="nlgLpBw" min="4" max="2400" oninput="nlgLayerSet('bw', this.value)" class="w-full accent-amber-400" /></label>
+                <label>Height <input type="range" id="nlgLpBh" min="4" max="2400" oninput="nlgLayerSet('bh', this.value)" class="w-full accent-amber-400" /></label>
+                <label class="flex items-center gap-2">Fill <input type="color" id="nlgLpFill" oninput="nlgLayerSet('fill', this.value)" class="w-8 h-6 bg-transparent" /></label>
+                <label class="flex items-center gap-2"><select id="nlgLpGrad" onchange="nlgLayerSet('grad', this.value)" class="bg-slate-900 border border-slate-700 rounded p-1 text-white text-xs"><option value="none">solid</option><option value="v">↓ gradient</option><option value="h">→ gradient</option></select> to <input type="color" id="nlgLpFill2" oninput="nlgLayerSet('fill2', this.value)" class="w-8 h-6 bg-transparent" /></label>
+                <label class="flex items-center gap-2 col-span-2">Outline <input type="color" id="nlgLpShStroke" oninput="nlgLayerSet('stroke', this.value)" class="w-8 h-6 bg-transparent" /><input type="range" id="nlgLpShStrokeW" min="0" max="40" oninput="nlgLayerSet('strokeW', this.value)" class="flex-1 accent-amber-400" /></label>
               </div>
               <div class="flex flex-wrap gap-1.5">
                 <button type="button" onclick="nlgLayerAction('ch')" class="px-2 py-1 rounded bg-slate-800 border border-slate-700 text-[10px] text-slate-200">↔ Center H</button>
@@ -13939,8 +13953,38 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       nlgRefreshLayerUI(); nlgDrawCard(); nlgSaveLayers();
     }
 
+    // One-click starting layout: every element is an ordinary layer you can restyle, move or delete.
+    function nlgApplyCollectorTemplate() {
+      const spec = NLG_FORMATS[nlgCardFormat], w = spec.w, h = spec.h;
+      const c1 = document.getElementById('nlgInpColor1')?.value || '#ff0099', c2 = document.getElementById('nlgInpColor2')?.value || '#00f0ff';
+      const theme = (document.getElementById('nlgInpTheme')?.value || 'YOUR SERIES').toUpperCase();
+      const casting = (document.getElementById('nlgInpCasting')?.value || 'CUSTOM DIECAST').toUpperCase();
+      const serial = (document.getElementById('nlgInpSerial')?.value || '01 / 10').replace(/\s+/g, '');
+      const hasArt = !!nlgCardArtImg;
+      if (nlgCurLayers().length && !confirm('Add the template on top of your existing layers?')) return;
+      document.getElementById('nlgChkBlankBase').checked = true;
+      document.getElementById('nlgChkKeepArt').checked = hasArt;
+      document.getElementById('nlgBlankGrad').checked = true;
+      document.getElementById('nlgBlankColor').value = '#ffd23f'; document.getElementById('nlgBlankColor2').value = '#ff7a00';
+      const T = (name, text, o) => { const L = nlgBaseLayer('text'); Object.assign(L, { name, text, font: NLG_FONTS[0][1], size: 60, color: '#ffffff', stroke: '#05070e', strokeW: 0, glow: 0, glowColor: c1, bold: true, italic: true }, o); nlgCurLayers().push(L); return L; };
+      nlgAddShapeLayer({ quiet: true, name: 'Footer bar', shape: 'rect', bw: w, bh: 155, x: w / 2, y: h - 77.5, fill: '#090b10' });
+      nlgAddShapeLayer({ quiet: true, name: 'Footer accent', shape: 'rect', bw: w, bh: 6, x: w / 2, y: h - 155, fill: c1, fill2: c2, grad: 'h' });
+      T('Casting name', casting, { x: w / 2, y: h - 62, size: 66 });
+      T('Qty', '1 PCS', { x: 150, y: h - 62, size: 40 });
+      T('Age', '10+', { x: w - 120, y: h - 62, size: 44 });
+      T('Serial', serial, { x: 140, y: h - 195, size: 44, strokeW: 0, glow: 10, glowColor: '#000000' });
+      T('Title', theme, { x: w / 2, y: 470, size: 150, strokeW: 11, stroke: c1, glow: 34, glowColor: c1 });
+      T('Badge', 'LIMITED\nEDITION', { x: w - 300, y: 330, size: 80, rot: -6, color: '#ffe14d', strokeW: 8, stroke: '#7a0010', glow: 0 });
+      if (nlgBrandLogoImg) {
+        const L = nlgBaseLayer('image'); Object.assign(L, { name: 'Neon Llama logo', src: nlgBrandLogoImg.src, _img: nlgBrandLogoImg, bw: 210 * (nlgBrandLogoImg.width / nlgBrandLogoImg.height), x: 200, y: 150 });
+        nlgCurLayers().push(L);
+      }
+      nlgSelLayerId = null; nlgRefreshLayerUI(); nlgDrawCard(); nlgSaveLayers();
+    }
+
     function nlgTextFont(L) { return `${L.italic ? 'italic ' : ''}${L.bold ? '900 ' : '400 '}${Math.max(1, Math.round(L.size * L.s))}px ${L.font}`; }
     function nlgLayerBox(L) {
+      if (L.type === 'shape') return { w: L.bw * L.s, h: L.bh * L.s };
       if (L.type === 'image') {
         const im = L._img; const w = L.bw * L.s;
         const h = im && im.naturalWidth ? w * im.naturalHeight / im.naturalWidth : w;
@@ -13973,9 +14017,30 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         if (L.type === 'image') {
           const im = L._img;
           if (im && im.complete && im.naturalWidth) { const b = nlgLayerBox(L); ctx.drawImage(im, -b.w / 2, -b.h / 2, b.w, b.h); }
-        } else nlgDrawTextLayer(ctx, L);
+        } else if (L.type === 'shape') nlgDrawShapeLayer(ctx, L);
+        else nlgDrawTextLayer(ctx, L);
         ctx.restore();
       });
+    }
+    function nlgDrawShapeLayer(ctx, L) {
+      const w = L.bw * L.s, h = L.bh * L.s;
+      ctx.beginPath();
+      if (L.shape === 'ellipse') ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+      else { const r = L.shape === 'round' ? Math.min(L.radius * L.s, w / 2, h / 2) : 0; nlgRoundRectPath(ctx, -w / 2, -h / 2, w, h, r); }
+      if (L.grad && L.grad !== 'none') {
+        const g = L.grad === 'h' ? ctx.createLinearGradient(-w / 2, 0, w / 2, 0) : ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+        g.addColorStop(0, L.fill); g.addColorStop(1, L.fill2); ctx.fillStyle = g;
+      } else ctx.fillStyle = L.fill;
+      ctx.fill();
+      if (L.strokeW > 0) { ctx.lineWidth = L.strokeW * L.s; ctx.strokeStyle = L.stroke; ctx.stroke(); }
+    }
+    function nlgAddShapeLayer(opts) {
+      const spec = NLG_FORMATS[nlgCardFormat];
+      const L = nlgBaseLayer('shape');
+      Object.assign(L, { name: 'Shape', shape: 'round', bw: 600, bh: 200, radius: 30, fill: '#ff0099', fill2: '#00f0ff', grad: 'none', stroke: '#ffffff', strokeW: 0 }, opts || {});
+      nlgCurLayers().push(L); nlgSelLayerId = L.id;
+      if (!opts || !opts.quiet) { nlgRefreshLayerUI(); nlgDrawCard(); nlgSaveLayers(); }
+      return L;
     }
     function nlgDrawSelection(ctx) {
       const L = nlgSelLayer(); if (!L || L.hidden) return;
@@ -14059,7 +14124,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     // ----- layer panel -----
     function nlgLayerSet(prop, val) {
       const L = nlgSelLayer(); if (!L) return;
-      if (['x', 'y', 'rot', 'size', 'strokeW', 'glow'].includes(prop)) val = Number(val);
+      if (['x', 'y', 'rot', 'size', 'strokeW', 'glow', 'bw', 'bh', 'radius'].includes(prop)) val = Number(val);
       else if (prop === 's') val = Number(val) / 100;
       else if (prop === 'op') val = Number(val) / 100;
       else if (['bold', 'italic', 'hidden'].includes(prop)) val = !!val;
@@ -14084,7 +14149,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const arr = nlgCurLayers();
       if (!arr.length) { el.innerHTML = '<div class="text-[10px] text-slate-500 font-mono p-2">No layers on this side yet. Add an image/logo or text, then drag it on the card.</div>'; return; }
       el.innerHTML = arr.slice().reverse().map(L => {
-        const label = L.type === 'text' ? ('T  ' + String(L.text || '').split('\n')[0].slice(0, 24)) : ('🖼  ' + (L.name || 'Image'));
+        const label = L.type === 'text' ? ('T  ' + String(L.text || '').split('\n')[0].slice(0, 24)) : L.type === 'shape' ? ('▭  ' + (L.name || 'Shape')) : ('🖼  ' + (L.name || 'Image'));
         const on = L.id === nlgSelLayerId;
         return `<div class="flex items-center gap-1.5 px-2 py-1 rounded-lg cursor-pointer text-[11px] ${on ? 'bg-cyan-900/50 border border-cyan-400' : 'bg-slate-900 border border-slate-800'}" onclick="nlgSelectLayerFromList(${L.id})"><input type="checkbox" ${L.hidden ? '' : 'checked'} title="Visible" onclick="event.stopPropagation()" onchange="nlgSelLayerId=${L.id};nlgLayerSet('hidden', !this.checked)"><span class="truncate ${L.hidden ? 'text-slate-600' : 'text-slate-200'}">${label.replace(/</g, '&lt;')}</span></div>`;
       }).join('');
@@ -14109,6 +14174,13 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       props.classList.toggle('hidden', !L);
       if (!L) return;
       document.getElementById('nlgLpTextBlock').classList.toggle('hidden', L.type !== 'text');
+      document.getElementById('nlgLpShapeBlock').classList.toggle('hidden', L.type !== 'shape');
+      if (L.type === 'shape') {
+        const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+        set('nlgLpShape', L.shape); set('nlgLpBw', L.bw); set('nlgLpBh', L.bh); set('nlgLpRadius', L.radius);
+        set('nlgLpFill', L.fill); set('nlgLpFill2', L.fill2); set('nlgLpGrad', L.grad);
+        set('nlgLpShStroke', L.stroke); set('nlgLpShStrokeW', L.strokeW);
+      }
       if (L.type === 'text') {
         const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
         set('nlgLpText', L.text); set('nlgLpFont', L.font); set('nlgLpSize', L.size); set('nlgLpColor', L.color);
@@ -14153,8 +14225,20 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         // BLANK CANVAS MODE: only your own layers on a solid colour (full-bleed)
         ctx.save();
         nlgClipCard(ctx, spec, side === 'back', B);
-        ctx.fillStyle = document.getElementById('nlgBlankColor')?.value || '#0b0f19';
+        const bc1 = document.getElementById('nlgBlankColor')?.value || '#0b0f19';
+        const bc2 = document.getElementById('nlgBlankColor2')?.value || bc1;
+        const bgG = document.getElementById('nlgBlankGrad')?.checked;
+        if (bgG) { const g = ctx.createLinearGradient(0, -B, 0, spec.h + B); g.addColorStop(0, bc1); g.addColorStop(1, bc2); ctx.fillStyle = g; }
+        else ctx.fillStyle = bc1;
         ctx.fillRect(-B, -B, spec.w + B * 2, spec.h + B * 2);
+        if (side === 'front' && nlgCardArtImg && document.getElementById('nlgChkKeepArt')?.checked) {
+          const cs = Math.max((spec.w + B * 2) / nlgCardArtImg.width, (spec.h + B * 2) / nlgCardArtImg.height) * 1.15;
+          ctx.save(); ctx.filter = 'blur(34px) brightness(0.75)';
+          ctx.drawImage(nlgCardArtImg, (spec.w - nlgCardArtImg.width * cs) / 2, (spec.h - nlgCardArtImg.height * cs) / 2, nlgCardArtImg.width * cs, nlgCardArtImg.height * cs); ctx.restore();
+          const sc2 = Math.max((spec.w + B * 2) / nlgCardArtImg.width, (spec.h + B * 2) / nlgCardArtImg.height) * zoom;
+          const dw2 = nlgCardArtImg.width * sc2, dh2 = nlgCardArtImg.height * sc2;
+          ctx.drawImage(nlgCardArtImg, (spec.w - dw2) / 2, (spec.h - dh2) / 2 + offsetY, dw2, dh2);
+        }
         nlgDrawLayers(ctx, spec, side);
         ctx.restore();
         ctx.save();
