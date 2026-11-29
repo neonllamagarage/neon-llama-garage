@@ -8099,7 +8099,8 @@
 
     function saveBatchesToStorage() {
       try {
-        // Strip heavy base64 strings (>50KB) before saving to localStorage to prevent QuotaExceededError
+        // Strip heavy base64 strings (>25KB) before saving to localStorage & KV to prevent QuotaExceededError
+        const trimImg = (v) => (typeof v === 'string' && v.startsWith('data:image/') && v.length > 25000) ? '[stored_in_indexeddb]' : v;
         const sanitized = workshopBatches.map(b => {
           const copy = { ...b };
           if (copy.savedDecals && Array.isArray(copy.savedDecals)) {
@@ -8107,13 +8108,29 @@
               key: d.key,
               label: d.label,
               mode: d.mode,
-              cmykPng: (d.cmykPng && d.cmykPng.length > 50000) ? '[stored_in_indexeddb]' : d.cmykPng,
-              underbasePng: (d.underbasePng && d.underbasePng.length > 50000) ? '[stored_in_indexeddb]' : d.underbasePng
+              cmykPng: (d.cmykPng && d.cmykPng.length > 25000) ? '[stored_in_indexeddb]' : d.cmykPng,
+              underbasePng: (d.underbasePng && d.underbasePng.length > 25000) ? '[stored_in_indexeddb]' : d.underbasePng
             }));
           }
-          if (copy.hero && copy.hero.startsWith('data:image/') && copy.hero.length > 50000) {
-            copy.hero = copy.heroThumbnail || copy.hero.slice(0, 100);
+          if (copy.hero && copy.hero.startsWith('data:image/') && copy.hero.length > 25000) {
+            copy.hero = copy.heroThumbnail || '[stored_in_indexeddb]';
           }
+          if (copy.heroPhoto) copy.heroPhoto = trimImg(copy.heroPhoto);
+          if (copy.cardArtDataUrl) copy.cardArtDataUrl = trimImg(copy.cardArtDataUrl);
+          if (copy.wordmarkDataUrl) copy.wordmarkDataUrl = trimImg(copy.wordmarkDataUrl);
+          if (Array.isArray(copy.images)) {
+            copy.images = copy.images.map(trimImg).filter(u => u && u !== '[stored_in_indexeddb]');
+          }
+          ['pipelineAssets', 'assets'].forEach(mapKey => {
+            if (copy[mapKey] && typeof copy[mapKey] === 'object') {
+              const cleanMap = {};
+              Object.entries(copy[mapKey]).forEach(([k, val]) => {
+                if (Array.isArray(val)) cleanMap[k] = val.map(trimImg);
+                else cleanMap[k] = trimImg(val);
+              });
+              copy[mapKey] = cleanMap;
+            }
+          });
           return copy;
         });
         localStorage.setItem('neon_llama_workshop_fleet_v8', JSON.stringify(sanitized));
@@ -17331,6 +17348,87 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (currentActiveBatchId === b.id) await nlgRenderAssetDrawer(b);
       if (typeof showToast === 'function') showToast(`Assigned album photo to ${b.id} [${slot}]!`, '🚗');
     }
+
+    // Auto-recover any cars saved in IndexedDB (carStates or Card Builder layers) that were dropped by localStorage quota
+    async function nlgRecoverBatchesFromIndexedDB() {
+      if (typeof workshopBatches === 'undefined') return 0;
+      let recovered = 0;
+      try {
+        const db = await nlgOpenStateDB();
+        const states = await new Promise((res) => {
+          const req = db.transaction('carStates', 'readonly').objectStore('carStates').getAll();
+          req.onsuccess = () => res(req.result || []);
+          req.onerror = () => res([]);
+        });
+        for (const st of states) {
+          const id = st?.batchId;
+          if (!id || id === 'default') continue;
+          if (workshopBatches.some(b => b.id === id)) continue;
+          const theme = st.theme || 'Recovered Card';
+          const model = st.casting || 'Custom Casting';
+          const isPkg = /brick\s*shop/i.test(theme) || /brick\s*shop/i.test(model);
+          workshopBatches.unshift({
+            id,
+            theme,
+            model,
+            color: 'Custom Finish',
+            status: 'In Production',
+            section: 'wip',
+            buildMode: isPkg ? 'package' : 'full',
+            currentStep: 2,
+            progress: 40,
+            price: isPkg ? 49.99 : 50,
+            sellCardOnlyVariant: isPkg,
+            cardOnlyPrice: 14.99,
+            qty: '10 Reg • 1 Chase',
+            hero: st.heroPhotoDataUrl || st.cardArtDataUrl || '',
+            completedSteps: [1]
+          });
+          recovered++;
+        }
+        // Also check __layers__nlg_card_layers_v1_* in nlg_assets_v1
+        const allAssets = await nlgAssetTx('readonly', st => st.getAll());
+        for (const rec of (allAssets || [])) {
+          const rid = String(rec?.id || '');
+          if (!rid.startsWith('__layers__nlg_card_layers_v1_')) continue;
+          const id = rid.replace('__layers__nlg_card_layers_v1_', '');
+          if (!id || id === 'default' || workshopBatches.some(b => b.id === id)) continue;
+          const layers = [...(rec.payload?.front || []), ...(rec.payload?.back || [])];
+          const findTxt = (nm) => layers.find(L => L.type === 'text' && L.name === nm)?.text || '';
+          const theme = findTxt('Theme') || findTxt('Title') || 'Recovered Card';
+          const model = findTxt('Casting name') || findTxt('Casting') || 'Custom Casting';
+          const isPkg = /brick\s*shop/i.test(theme) || /brick\s*shop/i.test(model);
+          workshopBatches.unshift({
+            id,
+            theme,
+            model,
+            color: 'Custom Finish',
+            status: 'In Production',
+            section: 'wip',
+            buildMode: isPkg ? 'package' : 'full',
+            currentStep: 2,
+            progress: 40,
+            price: isPkg ? 49.99 : 50,
+            sellCardOnlyVariant: isPkg,
+            cardOnlyPrice: 14.99,
+            qty: '10 Reg • 1 Chase',
+            hero: '',
+            completedSteps: [1]
+          });
+          recovered++;
+        }
+        if (recovered > 0) {
+          saveBatchesToStorage();
+          if (typeof renderFleetRows === 'function') renderFleetRows();
+          if (typeof showToast === 'function') showToast(`Recovered ${recovered} car(s) from IndexedDB!`, '🛟');
+        }
+      } catch (e) {
+        console.warn('IndexedDB batch recovery error:', e);
+      }
+      return recovered;
+    }
+
+    setTimeout(() => { nlgRecoverBatchesFromIndexedDB(); }, 800);
   </script>
 </body>
 </html>
