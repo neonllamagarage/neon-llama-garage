@@ -308,6 +308,9 @@
           <button type="button" onclick="nlgArchiveCurrentCar()" id="btnHeaderArchive" class="px-3 py-1.5 rounded-lg bg-purple-950/80 hover:bg-purple-900 text-purple-300 font-orbitron font-bold text-xs border border-purple-500/50 flex items-center gap-1.5 transition active:scale-95" title="Archive this completed production run to The Vault">
             <span>🏛️</span> ARCHIVE
           </button>
+          <button type="button" onclick="nlgDeleteCurrentCar()" id="btnHeaderDelete" class="px-3 py-1.5 rounded-lg bg-red-950/80 hover:bg-red-900 text-red-300 font-orbitron font-bold text-xs border border-red-500/50 flex items-center gap-1.5 transition active:scale-95" title="Permanently delete this car/batch">
+            <span>🗑</span> DELETE
+          </button>
         </div>
       </div>
 
@@ -1721,13 +1724,21 @@
       <!-- Main Split: Left = Card Canvas, Right = Controls -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 sm:p-5 flex-1 min-h-0 overflow-hidden">
         <!-- LEFT: LIVE 300 DPI CARD CANVAS -->
-        <div class="lg:col-span-6 flex flex-col items-center justify-between bg-slate-950/80 border border-slate-800 rounded-2xl p-4 h-full min-h-0 overflow-y-auto">
-          <div class="w-full flex items-center justify-between gap-2 text-xs">
+        <div class="lg:col-span-6 flex flex-col items-center justify-between bg-slate-950/80 border border-slate-800 rounded-2xl p-4 h-full min-h-0">
+          <div class="w-full flex items-center justify-between gap-2 text-xs flex-wrap">
             <span class="font-orbitron font-bold text-[11px] text-slate-300">LIVE CARD PREVIEW</span>
-            <span id="nlgDimReadout" class="font-mono text-[11px] text-slate-400">5.25" × 6.50" (1575 × 1950 px)</span>
+            <div class="flex items-center gap-1.5">
+              <div class="inline-flex items-center rounded-lg bg-slate-900 border border-slate-700 p-0.5 text-[10px] font-mono">
+                <button type="button" onclick="nlgSetPreviewZoom(-25)" class="px-1.5 py-0.5 text-slate-300 hover:text-white font-bold" title="Zoom out">−</button>
+                <span id="nlgPreviewZoomLbl" class="px-1.5 text-cyan-300 font-bold">Fit</span>
+                <button type="button" onclick="nlgSetPreviewZoom(25)" class="px-1.5 py-0.5 text-slate-300 hover:text-white font-bold" title="Zoom in">+</button>
+                <button type="button" onclick="nlgSetPreviewZoom(0)" class="px-1.5 py-0.5 text-slate-400 hover:text-white border-l border-slate-700" title="Reset to Fit">Fit</button>
+              </div>
+              <span id="nlgDimReadout" class="font-mono text-[11px] text-slate-400">5.25" × 6.50" (1575 × 1950 px)</span>
+            </div>
           </div>
 
-          <div class="w-full flex-1 flex items-center justify-center py-2 min-h-0">
+          <div id="nlgCanvasScrollWrap" class="w-full flex-1 flex items-center justify-center py-2 min-h-0 overflow-auto">
             <canvas id="nlgCardCanvas" class="max-h-[64vh] w-auto cursor-crosshair" style="filter: drop-shadow(0 18px 28px rgba(0,0,0,0.7));"></canvas>
           </div>
 
@@ -1764,12 +1775,19 @@
               <span id="nlgHeroStatus" class="text-[10px] font-mono text-amber-400">No hero loaded</span>
             </div>
 
-            <!-- 4 Background Mode Buttons -->
-            <div class="grid grid-cols-4 gap-1.5">
+            <!-- 4 Front Background Mode Buttons -->
+            <div id="nlgFrontBgTabs" class="grid grid-cols-4 gap-1.5">
               <button type="button" id="nlgBgTabGenerate" onclick="nlgSetBgTab('generate')" class="py-1.5 px-2 rounded-lg bg-purple-600 text-white font-bold text-[11px] transition">✨ Generate</button>
               <button type="button" id="nlgBgTabExisting" onclick="nlgSetBgTab('existing')" class="py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-[11px] transition">🖼️ Existing</button>
               <button type="button" id="nlgBgTabUpload" onclick="nlgSetBgTab('upload')" class="py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-[11px] transition">📤 Upload</button>
               <button type="button" id="nlgBgTabGradient" onclick="nlgSetBgTab('gradient')" class="py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-[11px] transition">🎨 Gradient</button>
+            </div>
+
+            <!-- 3 Rear Background Mode Buttons: Light (Default - No Ink), Dark, Gradient -->
+            <div id="nlgRearBgTabs" class="hidden grid grid-cols-3 gap-1.5">
+              <button type="button" id="nlgRearBgLight" onclick="nlgSetRearBgMode('light')" class="py-1.5 px-2 rounded-lg bg-purple-600 text-white font-bold text-[11px] transition">☀️ Light (No Ink)</button>
+              <button type="button" id="nlgRearBgDark" onclick="nlgSetRearBgMode('dark')" class="py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-[11px] transition">🌑 Dark</button>
+              <button type="button" id="nlgRearBgGrad" onclick="nlgSetRearBgMode('gradient')" class="py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-[11px] transition">🎨 Gradient</button>
             </div>
 
             <!-- Bg Subpanel: Generate (AI) -->
@@ -1872,6 +1890,9 @@
                     <span>🖼️</span> <span>Logo / Image (Upload)</span>
                     <input type="file" accept="image/*" multiple class="hidden" onchange="nlgAddImageFiles(this); nlgToggleAddElementMenu(false)" />
                   </label>
+                  <button type="button" onclick="nlgOpenLogoLibrary(); nlgToggleAddElementMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-emerald-950/70 text-emerald-300 font-bold text-[11px] flex items-center gap-2">
+                    <span>📚</span> <span>Logo Library</span>
+                  </button>
                   <button type="button" onclick="nlgAddBrandLogoLayer(); nlgToggleAddElementMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-cyan-950/70 text-slate-200 font-bold text-[11px] flex items-center gap-2">
                     <span>🦙</span> <span>Neon Llama Logo</span>
                   </button>
@@ -1969,11 +1990,27 @@
               <input type="checkbox" id="nlgChkAiLogo" checked />
               <input type="checkbox" id="nlgChkFrontLogo" />
               <input type="checkbox" id="nlgChkShowSerial" checked />
-              <input type="checkbox" id="nlgChkLightBack" />
+              <input type="checkbox" id="nlgChkLightBack" checked />
             </div>
           </div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2B: LOGO LIBRARY (THUMBNAILS + EDITABLE NAMES) -->
+  <div id="nlgLogoLibraryModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+    <div class="bg-[#0b0f1a] border border-emerald-500/60 rounded-2xl max-w-2xl w-full max-h-[82vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 px-5 py-3 bg-[#080c16]">
+        <div>
+          <h3 class="font-orbitron font-black text-sm text-emerald-300 flex items-center gap-2">
+            <span>📚</span> LOGO &amp; IMAGE LIBRARY
+          </h3>
+          <p class="text-[10px] text-slate-400">Click any thumbnail to add it to your card. Edit names directly.</p>
+        </div>
+        <button type="button" onclick="toggleModal('nlgLogoLibraryModal')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white font-bold text-xs border border-slate-800">✕ Close</button>
+      </div>
+      <div id="nlgLogoLibraryGrid" class="p-4 grid grid-cols-2 sm:grid-cols-3 gap-3 overflow-y-auto flex-1"></div>
     </div>
   </div>
 
@@ -13686,6 +13723,59 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       nlgDrawCard();
     }
 
+    function nlgSyncBgTabsForSide(side) {
+      const isBack = side === 'back';
+      const fTabs = document.getElementById('nlgFrontBgTabs');
+      const rTabs = document.getElementById('nlgRearBgTabs');
+      if (fTabs) fTabs.classList.toggle('hidden', isBack);
+      if (rTabs) rTabs.classList.toggle('hidden', !isBack);
+      if (isBack) {
+        ['Generate', 'Existing', 'Upload'].forEach(p => {
+          const el = document.getElementById('nlgBgPanel' + p);
+          if (el) el.classList.add('hidden');
+        });
+        const cfg = nlgReadBaseUI();
+        const mode = cfg.grad ? 'gradient' : (cfg.c1 && cfg.c1.toLowerCase() === '#ffffff' ? 'light' : 'dark');
+        nlgHighlightRearBgTab(mode);
+        const gp = document.getElementById('nlgBgPanelGradient');
+        if (gp) gp.classList.toggle('hidden', mode !== 'gradient');
+      } else {
+        nlgSetBgTab('generate');
+      }
+    }
+
+    function nlgHighlightRearBgTab(mode) {
+      const map = { light: 'nlgRearBgLight', dark: 'nlgRearBgDark', gradient: 'nlgRearBgGrad' };
+      Object.entries(map).forEach(([k, id]) => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.className = k === mode
+          ? 'py-1.5 px-2 rounded-lg bg-purple-600 text-white font-bold text-[11px] transition'
+          : 'py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-[11px] transition';
+      });
+    }
+
+    function nlgSetRearBgMode(mode) {
+      nlgHighlightRearBgTab(mode);
+      const gp = document.getElementById('nlgBgPanelGradient');
+      if (gp) gp.classList.toggle('hidden', mode !== 'gradient');
+      const chkLight = document.getElementById('nlgChkLightBack');
+      if (mode === 'light') {
+        if (chkLight) chkLight.checked = true;
+        nlgWriteBaseUI({ blank: true, c1: '#ffffff', c2: '#ffffff', grad: false, keepArt: false });
+      } else if (mode === 'dark') {
+        if (chkLight) chkLight.checked = false;
+        nlgWriteBaseUI({ blank: true, c1: '#090c14', c2: '#070a11', grad: false, keepArt: false });
+      } else {
+        if (chkLight) chkLight.checked = false;
+        const cur = nlgReadBaseUI();
+        nlgWriteBaseUI({ blank: true, c1: cur.c1 || '#0b0f19', c2: cur.c2 || '#ff7a00', grad: true, keepArt: false });
+      }
+      nlgBaseStore.back = nlgReadBaseUI();
+      nlgDrawCard();
+      nlgSaveLayers();
+    }
+
     function nlgSetCardSide(side) {
       nlgEnsureLayersLoaded();
       nlgBaseStore[nlgCardSide] = nlgReadBaseUI();
@@ -13699,6 +13789,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       }
       nlgSelLayerId = null;
       nlgEnsureEditableElements(side);
+      nlgSyncBgTabsForSide(side);
       nlgRefreshLayerUI();
       nlgDrawCard();
     }
@@ -13707,7 +13798,18 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (!input.files || !input.files[0]) return;
       const reader = new FileReader();
       reader.onload = (e) => {
-        nlgSetHeroReference(e.target.result, '✓ Uploaded Hero Photo');
+        const dataUrl = e.target.result;
+        nlgSetHeroReference(dataUrl, '✓ Uploaded Hero Photo');
+        const activeBatch = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
+        if (activeBatch) {
+          activeBatch.hero = dataUrl;
+          if (!activeBatch.assets) activeBatch.assets = {};
+          activeBatch.assets.IMG_LOOSE = dataUrl;
+          if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+          if (typeof renderFleetRows === 'function') renderFleetRows();
+        }
+        nlgSaveCarState({ heroPhotoDataUrl: dataUrl });
+        if (typeof showToast === 'function') showToast('Updated project Hero Shot!', '📸');
       };
       reader.readAsDataURL(input.files[0]);
     }
@@ -15707,6 +15809,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           await nlgPreloadDefaultLayoutsCache();
           await nlgPreloadCardLayersCache(currentActiveBatchId);
           nlgEnsureEditableElements(nlgCardSide);
+          nlgSyncBgTabsForSide(nlgCardSide);
           nlgRefreshLayerUI();
           nlgDrawCard();
         }
@@ -16179,6 +16282,90 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       });
       nlgMarkAutoSaved('✓ Saved');
       if (typeof showToast === 'function') showToast('Card saved!', '💾');
+    }
+
+    // Delete Car / Batch
+    async function nlgDeleteCurrentCar() {
+      const id = currentActiveBatchId;
+      if (!id || typeof workshopBatches === 'undefined') return;
+      const b = workshopBatches.find(x => x.id === id);
+      const label = b ? `${b.id} (${b.theme || b.model || 'Car'})` : id;
+      if (!confirm(`Permanently delete ${label}? This cannot be undone.`)) return;
+      const idx = workshopBatches.findIndex(x => x.id === id);
+      if (idx >= 0) workshopBatches.splice(idx, 1);
+      if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+      try { await nlgAssetTx('readwrite', st => st.delete('__layers__nlg_card_layers_v1_' + id)); } catch (e) {}
+      try { localStorage.removeItem('nlg_card_layers_v1_' + id); } catch (e) {}
+      currentActiveBatchId = null;
+      if (typeof showFleetView === 'function') showFleetView();
+      if (typeof renderFleetRows === 'function') renderFleetRows();
+      if (typeof showToast === 'function') showToast(`Deleted ${label}`, '🗑');
+    }
+
+    // Card Preview Zoom
+    let _nlgPreviewZoom = 0; // 0 = Fit
+    function nlgSetPreviewZoom(deltaOrZero) {
+      const c = document.getElementById('nlgCardCanvas');
+      const lbl = document.getElementById('nlgPreviewZoomLbl');
+      if (!c) return;
+      if (deltaOrZero === 0) {
+        _nlgPreviewZoom = 0;
+        c.style.maxHeight = '';
+        c.style.width = '';
+        c.classList.add('max-h-[64vh]', 'w-auto');
+        if (lbl) lbl.innerText = 'Fit';
+        return;
+      }
+      const cur = _nlgPreviewZoom || 100;
+      _nlgPreviewZoom = Math.max(50, Math.min(250, cur + deltaOrZero));
+      c.classList.remove('max-h-[64vh]', 'w-auto');
+      c.style.maxHeight = 'none';
+      c.style.width = _nlgPreviewZoom + '%';
+      if (lbl) lbl.innerText = _nlgPreviewZoom + '%';
+    }
+
+    // Logo Library Modal (Thumbnails + Editable Names)
+    async function nlgOpenLogoLibrary() {
+      await nlgRenderLogoLibrary();
+      toggleModal('nlgLogoLibraryModal');
+    }
+
+    async function nlgRenderLogoLibrary() {
+      const grid = document.getElementById('nlgLogoLibraryGrid');
+      if (!grid) return;
+      const all = (await nlgAssetAll()).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      if (!all.length) {
+        grid.innerHTML = '<div class="col-span-full text-center text-xs text-slate-400 py-8 font-mono">No saved logos or images yet. Upload one via ＋ Element → Logo / Image first!</div>';
+        return;
+      }
+      grid.innerHTML = all.map(a => {
+        const safeName = String(a.name || 'Logo').replace(/"/g, '&quot;');
+        return `<div class="bg-slate-900/90 border border-slate-700 rounded-xl p-2.5 flex flex-col gap-2">
+          <button type="button" onclick="nlgAddImageFromAsset('${a.id}'); toggleModal('nlgLogoLibraryModal')" class="w-full h-24 rounded-lg border border-slate-800 hover:border-emerald-400 overflow-hidden flex items-center justify-center transition" style="background:repeating-conic-gradient(#1e293b 0% 25%,#0f172a 0% 50%) 50%/12px 12px" title="Click to add to card">
+            <img src="${a.dataUrl}" class="max-w-full max-h-full object-contain">
+          </button>
+          <input type="text" value="${safeName}" onchange="nlgRenameAsset('${a.id}', this.value)" class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-400 rounded px-2 py-1 text-[11px] font-bold text-white outline-none" title="Edit logo name" />
+          <div class="flex items-center justify-between gap-1.5">
+            <button type="button" onclick="nlgAddImageFromAsset('${a.id}'); toggleModal('nlgLogoLibraryModal')" class="flex-1 py-1 rounded bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-[10px]">＋ Add</button>
+            <button type="button" onclick="nlgDeleteLibraryAsset('${a.id}')" class="px-2 py-1 rounded bg-red-950/80 hover:bg-red-900 text-red-300 border border-red-500/40 font-bold text-[10px]" title="Remove from library">🗑</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    async function nlgRenameAsset(id, newName) {
+      const a = await nlgAssetGet(id);
+      if (!a) return;
+      a.name = String(newName || '').trim() || 'Logo';
+      await nlgAssetTx('readwrite', st => st.put(a));
+      nlgRenderAssetStrip();
+      if (typeof showToast === 'function') showToast(`Renamed to "${a.name}"`, '✏️');
+    }
+
+    async function nlgDeleteLibraryAsset(id) {
+      if (!confirm('Remove this logo from your library?')) return;
+      await nlgAssetDelete(id);
+      await nlgRenderLogoLibrary();
     }
   </script>
 </body>
