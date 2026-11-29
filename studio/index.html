@@ -14193,12 +14193,27 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (nlgIsBlankSlateNew) return;
       nlgEnsureLayersLoaded();
       const targetSide = side || nlgCardSide;
-      if ((nlgLayers[targetSide] || []).length > 0) return;
+      const base = nlgBaseCfg(targetSide);
+      const existing = nlgLayers[targetSide] || [];
+      // Convert whenever the side is still in legacy hardcoded mode (!base.blank),
+      // even if custom layers (e.g. a logo) were already added on top!
+      if (base.blank && existing.length > 0) return;
+      if (base.blank && existing.length === 0) {
+        // Blank mode with no layers yet: only auto-populate if not explicitly blank
+        // Fall through to populate default editable layout
+      }
       const prevSide = nlgCardSide;
       nlgCardSide = targetSide;
+      const customOnTop = existing.slice();
+      nlgLayers[targetSide] = [];
       if (targetSide === 'back') nlgApplyBackTemplate({ silent: true });
       else nlgApplyFrontTemplate({ silent: true });
+      if (customOnTop.length) {
+        nlgLayers[targetSide] = nlgLayers[targetSide].concat(customOnTop);
+      }
+      nlgBaseStore[targetSide] = nlgReadBaseUI();
       nlgCardSide = prevSide;
+      nlgSaveLayers();
     }
 
     // One-click starting layout: every element is an ordinary layer you can restyle, move or delete.
@@ -14248,13 +14263,19 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const rowY = specY + specH + 62;
       T('Collect heading', 'COLLECT THE GARAGE!  •  SMALL-BATCH CUSTOM DROPS', { x: pad, y: rowY - 12, size: mainline ? 29 : 34, italic: true });
       const slotY = rowY + 26, slotGap = 24, slotW = (w - pad * 2 - slotGap * 2) / 3, slotH = 310;
-      const slotLabels = [[casting.slice(0, 20), 'FEATURED RELEASE'], ['MYSTERY DROP', 'NEON LLAMA ARCHIVE'], ['LIMITED CUSTOM', 'COMING SOON']];
-      slotLabels.forEach((lb, i) => {
+      const drop1 = (typeof nlgGarageDrops !== 'undefined' && nlgGarageDrops[0]) ? nlgGarageDrops[0] : null;
+      const drop2 = (typeof nlgGarageDrops !== 'undefined' && nlgGarageDrops[1]) ? nlgGarageDrops[1] : null;
+      const slotDefs = [
+        { img: nlgCardArtImg, label: casting.slice(0, 20), sub: 'FEATURED RELEASE', imgName: 'Featured art' },
+        { img: drop1?.img || null, label: drop1?.label || 'MYSTERY DROP', sub: drop1?.sub || 'NEON LLAMA ARCHIVE', imgName: drop1?.label || 'Garage drop 2' },
+        { img: drop2?.img || null, label: drop2?.label || 'LIMITED CUSTOM', sub: drop2?.sub || 'COMING SOON', imgName: drop2?.label || 'Garage drop 3' }
+      ];
+      slotDefs.forEach((sd, i) => {
         const sx = pad + i * (slotW + slotGap) + slotW / 2;
         A({ name: 'Slot ' + (i + 1), shape: 'round', bw: slotW, bh: slotH, radius: 20, x: sx, y: slotY + slotH / 2, fill: isLight ? '#0f172a' : '#ffffff', stroke: i === 0 ? c1 : (isLight ? '#0f172a' : '#ffffff'), strokeW: i === 0 ? 4 : 2.5, op: 0.07 });
-        if (i === 0 && nlgCardArtImg) { const L = nlgBaseLayer('image'); Object.assign(L, { name: 'Featured art', src: nlgCardArtImg.src, _img: nlgCardArtImg, bw: slotW - 28, x: sx, y: slotY + (slotH - 96) / 2 + 14 }); nlgCurLayers().push(L); }
-        T('Slot label ' + (i + 1), lb[0], { x: sx, y: slotY + slotH - 46, size: mainline ? 19 : 22, align: 'center' });
-        T('Slot sub ' + (i + 1), lb[1], { x: sx, y: slotY + slotH - 20, size: 17, color: i === 0 ? c2 : (isLight ? '#475569' : '#94a3b8'), font: NLG_FONTS[5][1], align: 'center' });
+        if (sd.img) { const L = nlgBaseLayer('image'); Object.assign(L, { name: sd.imgName, src: sd.img.src, _img: sd.img, bw: slotW - 28, x: sx, y: slotY + (slotH - 96) / 2 + 14 }); nlgCurLayers().push(L); }
+        T('Slot label ' + (i + 1), sd.label, { x: sx, y: slotY + slotH - 46, size: mainline ? 19 : 22, align: 'center' });
+        T('Slot sub ' + (i + 1), sd.sub, { x: sx, y: slotY + slotH - 20, size: 17, color: i === 0 ? c2 : (isLight ? '#475569' : '#94a3b8'), font: NLG_FONTS[5][1], align: 'center' });
       });
       // fine print
       const legalY = slotY + slotH + 46;
@@ -14503,7 +14524,10 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           const label = L.type === 'text' ? (String(L.text || '').split('\n')[0].slice(0, 32) || L.name || 'Text') : L.type === 'qr' ? (L.name || 'QR Code') : (L.name || (L.type === 'shape' ? 'Shape' : 'Image'));
           const on = L.id === nlgSelLayerId;
           return `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg cursor-pointer text-[11px] transition ${on ? 'bg-cyan-900/60 border border-cyan-400 shadow-sm' : 'bg-slate-900/90 border border-slate-800 hover:border-slate-700'}" onclick="nlgSelectLayerFromList(${L.id})">
-            <span class="truncate ${L.hidden ? 'text-slate-500 line-through' : 'text-slate-200 font-medium'}">${label.replace(/</g, '&lt;')}</span>
+            <div class="flex items-center gap-2 min-w-0">
+              <input type="checkbox" ${L.hidden ? '' : 'checked'} title="Show / Hide element" onclick="event.stopPropagation()" onchange="nlgSelLayerId=${L.id};nlgLayerSet('hidden', !this.checked)" class="accent-cyan-400 shrink-0">
+              <span class="truncate ${L.hidden ? 'text-slate-500 line-through' : 'text-slate-200 font-medium'}">${label.replace(/</g, '&lt;')}</span>
+            </div>
             <span class="text-[9px] font-mono ${on ? 'text-cyan-300' : 'text-slate-500'} shrink-0">${on ? 'EDITING' : (L.hidden ? 'HIDDEN' : 'EDIT')}</span>
           </div>`;
         }).join('');
