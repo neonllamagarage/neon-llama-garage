@@ -13626,8 +13626,31 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       }
     }
 
+    function nlgReflowLayersForFormat(oldFmt, newFmt) {
+      const oldW = NLG_FORMATS[oldFmt]?.w;
+      const newW = NLG_FORMATS[newFmt]?.w;
+      if (!oldW || !newW || oldW === newW) return;
+      nlgEnsureLayersLoaded();
+      const rx = newW / oldW;
+      ['front', 'back'].forEach(sd => {
+        (nlgLayers[sd] || []).forEach(L => {
+          L.x = Math.round(L.x * rx * 10) / 10;
+          if (L.type === 'shape' && L.bw > 24 && L.shape !== 'ellipse') {
+            L.bw = Math.round(L.bw * rx);
+          }
+        });
+      });
+      nlgSyncLayerInputs();
+      nlgRefreshLayerUI();
+      nlgSaveLayers();
+    }
+
     function nlgSetCardFormat(fmt) {
+      const oldFmt = nlgCardFormat;
       nlgCardFormat = fmt;
+      if (oldFmt && oldFmt !== fmt) {
+        nlgReflowLayersForFormat(oldFmt, fmt);
+      }
       nlgUpdateBleedLabel();
       const p = document.getElementById('nlgBtnFmtPremium');
       const m = document.getElementById('nlgBtnFmtMainline');
