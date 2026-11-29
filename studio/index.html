@@ -1762,6 +1762,9 @@
             <button type="button" onclick="nlgShuffleGarageDrops()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-cyan-300">
               🔀 Shuffle Back Drops (<span id="nlgAlbumDropCount">0</span>)
             </button>
+            <button type="button" onclick="nlgOpenBackTilePicker()" class="px-2.5 py-1 rounded bg-purple-950/80 hover:bg-purple-800 border border-purple-500/40 text-[10px] font-mono text-purple-200">
+              🖼️ Pick Back Cars
+            </button>
           </div>
         </div>
 
@@ -1784,10 +1787,19 @@
             </div>
 
             <!-- 3 Rear Background Mode Buttons: Light (Default - No Ink), Dark, Gradient -->
-            <div id="nlgRearBgTabs" class="hidden grid grid-cols-3 gap-1.5">
-              <button type="button" id="nlgRearBgLight" onclick="nlgSetRearBgMode('light')" class="py-1.5 px-2 rounded-lg bg-purple-600 text-white font-bold text-[11px] transition">☀️ Light (No Ink)</button>
-              <button type="button" id="nlgRearBgDark" onclick="nlgSetRearBgMode('dark')" class="py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-[11px] transition">🌑 Dark</button>
-              <button type="button" id="nlgRearBgGrad" onclick="nlgSetRearBgMode('gradient')" class="py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-[11px] transition">🎨 Gradient</button>
+            <div id="nlgRearBgTabs" class="hidden space-y-2">
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" id="nlgRearBgLight" onclick="nlgSetRearBgMode('light')" class="py-1.5 px-2 rounded-lg bg-purple-600 text-white font-bold text-[11px] transition">☀️ Light (No Ink)</button>
+                <button type="button" id="nlgRearBgDark" onclick="nlgSetRearBgMode('dark')" class="py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-[11px] transition">🌑 Dark</button>
+                <button type="button" id="nlgRearBgGrad" onclick="nlgSetRearBgMode('gradient')" class="py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-[11px] transition">🎨 Gradient</button>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
+                <span class="text-[10px] font-orbitron font-bold text-slate-400">BACK COPY:</span>
+                <div class="inline-flex rounded-lg bg-slate-900 border border-slate-700 p-0.5">
+                  <button type="button" id="nlgBackCopyFull" onclick="nlgSetBackCopyMode('full')" class="px-2.5 py-1 rounded-md bg-cyan-600 text-white font-bold text-[10px] transition">🏎️ Full Custom</button>
+                  <button type="button" id="nlgBackCopyPkg" onclick="nlgSetBackCopyMode('package')" class="px-2.5 py-1 rounded-md text-slate-300 hover:text-white font-bold text-[10px] transition">📦 Custom Card Only</button>
+                </div>
+              </div>
             </div>
 
             <!-- Bg Subpanel: Generate (AI) -->
@@ -2011,6 +2023,28 @@
         <button type="button" onclick="toggleModal('nlgLogoLibraryModal')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white font-bold text-xs border border-slate-800">✕ Close</button>
       </div>
       <div id="nlgLogoLibraryGrid" class="p-4 grid grid-cols-2 sm:grid-cols-3 gap-3 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 2C: PICK BACK TILE CARS (SLOTS 1, 2, 3) -->
+  <div id="nlgBackTilePickerModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+    <div class="bg-[#0b0f1a] border border-purple-500/60 rounded-2xl max-w-3xl w-full max-h-[84vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 px-5 py-3 bg-[#080c16]">
+        <div>
+          <h3 class="font-orbitron font-black text-sm text-purple-300 flex items-center gap-2">
+            <span>🖼️</span> PICK "COLLECT THE GARAGE" BACK CARS
+          </h3>
+          <p class="text-[10px] text-slate-400">Choose which slot to fill, then click any car below (current car is excluded).</p>
+        </div>
+        <button type="button" onclick="toggleModal('nlgBackTilePickerModal')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white font-bold text-xs border border-slate-800">✕ Close</button>
+      </div>
+      <div class="px-5 py-2.5 bg-slate-950 border-b border-slate-800 flex items-center gap-2">
+        <span class="text-[10px] font-orbitron font-bold text-slate-400">TARGET SLOT:</span>
+        <button type="button" id="nlgTileSlotBtn1" onclick="nlgSelectBackTileSlot(1)" class="px-3 py-1 rounded-lg bg-purple-600 text-white font-bold text-xs">Slot 1 (Left)</button>
+        <button type="button" id="nlgTileSlotBtn2" onclick="nlgSelectBackTileSlot(2)" class="px-3 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs">Slot 2 (Center)</button>
+        <button type="button" id="nlgTileSlotBtn3" onclick="nlgSelectBackTileSlot(3)" class="px-3 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs">Slot 3 (Right)</button>
+      </div>
+      <div id="nlgBackTilePickerGrid" class="p-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 overflow-y-auto flex-1"></div>
     </div>
   </div>
 
@@ -13634,41 +13668,57 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       nlgDrawCard();
     }
 
+    let nlgBackCopyMode = 'full'; // 'full' | 'package'
+
+    async function nlgGetOtherGaragePool() {
+      const albumItems = (typeof getAllAlbumItems === 'function') ? await getAllAlbumItems() : [];
+      const currentCasting = nlgCleanCastingName(document.getElementById('nlgInpCasting')?.value || '').toUpperCase();
+      const currentTheme = (document.getElementById('nlgInpTheme')?.value || '').toUpperCase().trim();
+      const currentSrc = nlgCardArtImg?.src || '';
+
+      const pool = [];
+      const seen = new Set();
+      const pushUnique = (casting, title, image) => {
+        if (!image || image === currentSrc || String(image).startsWith('data:image/svg+xml')) return;
+        const c = nlgCleanCastingName(casting || 'CUSTOM DROP').toUpperCase();
+        const t = String(title || 'NEON LLAMA ARCHIVE').split('//')[0].trim().toUpperCase();
+        if (currentCasting && c === currentCasting && (!currentTheme || t === currentTheme)) return;
+        if (currentCasting && c === currentCasting) return; // Never include current car on the back!
+        const key = c + '|' + t;
+        if (seen.has(key)) return;
+        seen.add(key);
+        pool.push({ casting: c, title: t, image });
+      };
+
+      albumItems
+        .filter(it => it.image && String(it.stage || '').toLowerCase() === 'blister card art')
+        .forEach(it => pushUnique(it.casting, it.title, it.image));
+
+      if (typeof workshopBatches !== 'undefined' && Array.isArray(workshopBatches)) {
+        workshopBatches.forEach(b => {
+          if (b.id === currentActiveBatchId) return;
+          const img = nlgGetBatchHeroSrc(b);
+          if (img) pushUnique(b.model, b.theme, img);
+        });
+      }
+
+      [
+        { casting: "'55 CHEVY GASSER", title: "STAINED GLASS", image: "assets/card_art_stained_glass_gasser.jpg" },
+        { casting: "'83 SILVERADO", title: "STAINED GLASS", image: "assets/card_art_stained_glass_silverado.jpg" },
+        { casting: "DAIRY DELIVERY", title: "BANANA DROP", image: "assets/dairy_delivery_blue_banana_1795649212580.jpg" },
+        { casting: "PORSCHE 935", title: "ACID LLAMA", image: "assets/acid_llama_935.png" }
+      ].forEach(bd => pushUnique(bd.casting, bd.title, bd.image));
+
+      return pool;
+    }
+
     async function nlgShuffleGarageDrops() {
       try {
-        // STRICT CONSISTENCY: Only pull illustrated 'Blister Card Art' drops from Albums so all 3 back thumbnails match!
-        const albumItems = (typeof getAllAlbumItems === 'function') ? await getAllAlbumItems() : [];
-        const currentCasting = nlgCleanCastingName(document.getElementById('nlgInpCasting')?.value || '').toUpperCase();
-        const currentTheme = (document.getElementById('nlgInpTheme')?.value || '').toUpperCase().trim();
-        const currentSrc = nlgCardArtImg?.src || '';
-
-        const cardArts = albumItems
-          .filter(it => it.image && String(it.stage || '').toLowerCase() === 'blister card art')
-          .filter(it => it.image !== currentSrc)
-          .map(it => ({
-            casting: nlgCleanCastingName(it.casting || 'CUSTOM DROP').toUpperCase(),
-            title: String(it.title || 'NEON LLAMA ARCHIVE').split('//')[0].trim().toUpperCase(),
-            image: it.image
-          }));
-
-        // Prefer different casting/theme from current card; supplement with official illustrated Neon Llama Garage archive drops!
-        const builtinIllustratedDrops = [
-          { casting: "'55 CHEVY GASSER", title: "STAINED GLASS", image: "assets/card_art_stained_glass_gasser.jpg" },
-          { casting: "'83 SILVERADO", title: "STAINED GLASS", image: "assets/card_art_stained_glass_silverado.jpg" }
-        ];
-        const distinct = cardArts.filter(it => it.casting !== currentCasting || it.title !== currentTheme);
-        const combined = [...distinct];
-        builtinIllustratedDrops.forEach(bd => {
-          if (bd.casting !== currentCasting && !combined.some(x => x.casting === bd.casting)) {
-            combined.push(bd);
-          }
-        });
-        const pool = combined;
-
+        const pool = await nlgGetOtherGaragePool();
         const countEl = document.getElementById('nlgAlbumDropCount');
         if (countEl) countEl.innerText = pool.length;
 
-        const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 2);
+        const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
         nlgGarageDrops = await Promise.all(shuffled.map(it => new Promise((resolve) => {
           const im = new Image();
           im.onload = () => resolve({ img: im, label: it.casting.toUpperCase(), sub: it.title.split('//')[0].trim().toUpperCase().slice(0, 22) });
@@ -13676,6 +13726,17 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           im.src = it.image;
         })));
         nlgGarageDrops = nlgGarageDrops.filter(Boolean);
+
+        // If back layers are already populated, update the 3 tile slots directly!
+        nlgEnsureLayersLoaded();
+        if ((nlgLayers.back || []).length > 0 && nlgGarageDrops.length > 0) {
+          for (let idx = 0; idx < 3; idx++) {
+            const drop = nlgGarageDrops[idx];
+            if (drop) nlgUpdateBackTileSlotLayer(idx + 1, drop.img, drop.label, drop.sub, true);
+          }
+          nlgRefreshLayerUI();
+          nlgSaveLayers();
+        }
         nlgDrawCard();
       } catch (e) {
         console.warn('Could not load garage drops:', e);
@@ -14582,58 +14643,63 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         T('Age', '14+', { x: pad + 22, y: 90, size: 54, font: NLG_FONTS[0][1] });
         T('Age sub', 'ADULT COLLECTOR\nCUSTOM 1:64 SCALE', { x: pad + 22, y: 148, size: 24, color: subInk, italic: false });
       }
+      const isPkg = nlgBackCopyMode === 'package';
       const trY = mainline ? 235 : 96;
-      A({ name: 'Tagline bar', bw: 7, bh: mainline ? 98 : 110, x: R - 3.5, y: trY + 26, fill: c2 });
-      T('Tagline', 'FOR THE CUSTOM DIECAST COLLECTOR.', { x: R - 20, y: trY - 10, size: mainline ? 23 : 27, align: 'right' });
-      T('Tagline 2', 'DESIGNED & UV-PRINTED IN SMALL BATCHES.', { x: R - 20, y: trY + 24, size: mainline ? 19 : 23, color: subInk, align: 'right' });
-      T('Website', 'NEONLLAMAGARAGE.COM', { x: R - 20, y: trY + 58, size: mainline ? 21 : 25, color: c2, font: NLG_FONTS[5][1], align: 'right' });
+      A({ name: 'Tagline bar', bw: 7, bh: mainline ? 104 : 118, x: R - 3.5, y: trY + 28, fill: c2 });
+      T('Tagline', 'FOR THE CUSTOM DIECAST COLLECTOR.', { x: R - 20, y: trY - 12, size: mainline ? 27 : 31, align: 'right' });
+      T('Tagline 2', isPkg ? 'CUSTOM COLLECTOR PACKAGING BY NEON LLAMA.' : 'DESIGNED & UV-PRINTED IN SMALL BATCHES.', { x: R - 20, y: trY + 26, size: mainline ? 23 : 27, color: subInk, align: 'right' });
+      T('Website', 'NEONLLAMAGARAGE.COM', { x: R - 20, y: trY + 64, size: mainline ? 25 : 29, color: c2, font: NLG_FONTS[5][1], align: 'right' });
       // divider + spec panel
-      const divY = mainline ? 678 : 695, specY = divY + 30, specH = mainline ? 226 : 242;
+      const divY = mainline ? 678 : 695, specY = divY + 30, specH = mainline ? 232 : 248;
       A({ name: 'Divider', bw: w - pad * 2, bh: 6, x: cx, y: divY + 3, fill: c1, fill2: c2, grad: 'h' });
       A({ name: 'Spec panel', shape: 'round', bw: w - pad * 2, bh: specH, radius: 24, x: cx, y: specY + specH / 2, fill: panelFill, stroke: panelStroke, strokeW: 3, op: panelOp });
-      T('Theme', theme, { x: pad + 32, y: specY + specH / 2, size: mainline ? 36 : 46, italic: true });
+      T('Theme', theme, { x: pad + 32, y: specY + specH / 2, size: mainline ? 40 : 50, italic: true });
       const rx = w - pad - 32;
-      T('Spec label', 'CUSTOM EDITION SPEC', { x: rx, y: specY + 42, size: mainline ? 21 : 24, color: c2, font: NLG_FONTS[5][1], align: 'right' });
-      T('Casting', casting, { x: rx, y: specY + 94, size: mainline ? 30 : 38, italic: true, align: 'right' });
-      T('Run', 'RUN: ' + serial.replace(/\s+/g, '') + '  •  UV DIRECT PRINT', { x: rx, y: specY + 144, size: mainline ? 20 : 24, color: subInk, font: NLG_FONTS[5][1], align: 'right' });
-      T('Series', series, { x: rx, y: specY + 186, size: mainline ? 19 : 23, color: c1, font: NLG_FONTS[5][1], align: 'right' });
-      // collect-the-garage row (all 3 images exact same size via cover fit)
+      T('Spec label', isPkg ? 'CUSTOM CARD EDITION' : 'CUSTOM EDITION SPEC', { x: rx, y: specY + 42, size: mainline ? 25 : 28, color: c2, font: NLG_FONTS[5][1], align: 'right' });
+      T('Casting', casting, { x: rx, y: specY + 96, size: mainline ? 34 : 42, italic: true, align: 'right' });
+      T('Run', 'RUN: ' + serial.replace(/\s+/g, '') + (isPkg ? '  •  CUSTOM CARDED' : '  •  UV DIRECT PRINT'), { x: rx, y: specY + 148, size: mainline ? 24 : 28, color: subInk, font: NLG_FONTS[5][1], align: 'right' });
+      T('Series', series, { x: rx, y: specY + 194, size: mainline ? 23 : 27, color: c1, font: NLG_FONTS[5][1], align: 'right' });
+      // collect-the-garage row (3 OTHER cars — never the current car; exact same size via cover fit)
       const rowY = specY + specH + 54;
-      T('Collect heading', 'COLLECT THE GARAGE!  •  SMALL-BATCH CUSTOM DROPS', { x: pad, y: rowY - 12, size: mainline ? 28 : 34, italic: true });
-      const slotY = rowY + 24, slotGap = mainline ? 18 : 24, slotW = (w - pad * 2 - slotGap * 2) / 3, slotH = mainline ? 294 : 314;
+      T('Collect heading', 'COLLECT THE GARAGE!  •  SMALL-BATCH CUSTOM DROPS', { x: pad, y: rowY - 12, size: mainline ? 32 : 38, italic: true });
+      const slotY = rowY + 26, slotGap = mainline ? 18 : 24, slotW = (w - pad * 2 - slotGap * 2) / 3, slotH = mainline ? 298 : 318;
       const drop1 = (typeof nlgGarageDrops !== 'undefined' && nlgGarageDrops[0]) ? nlgGarageDrops[0] : null;
       const drop2 = (typeof nlgGarageDrops !== 'undefined' && nlgGarageDrops[1]) ? nlgGarageDrops[1] : null;
+      const drop3 = (typeof nlgGarageDrops !== 'undefined' && nlgGarageDrops[2]) ? nlgGarageDrops[2] : null;
       const slotDefs = [
-        { img: nlgCardArtImg, label: casting.slice(0, 18), sub: 'FEATURED RELEASE', imgName: 'Featured art' },
-        { img: drop1?.img || null, label: (drop1?.label || 'MYSTERY DROP').slice(0, 18), sub: (drop1?.sub || 'NEON LLAMA ARCHIVE').slice(0, 20), imgName: drop1?.label || 'Garage drop 2' },
-        { img: drop2?.img || null, label: (drop2?.label || 'LIMITED CUSTOM').slice(0, 18), sub: (drop2?.sub || 'COMING SOON').slice(0, 20), imgName: drop2?.label || 'Garage drop 3' }
+        { img: drop1?.img || null, label: (drop1?.label || 'MYSTERY DROP').slice(0, 18), sub: (drop1?.sub || 'NEON LLAMA ARCHIVE').slice(0, 20), imgName: 'Tile 1 art' },
+        { img: drop2?.img || null, label: (drop2?.label || 'ARCHIVE RELEASE').slice(0, 18), sub: (drop2?.sub || 'SMALL BATCH').slice(0, 20), imgName: 'Tile 2 art' },
+        { img: drop3?.img || null, label: (drop3?.label || 'LIMITED CUSTOM').slice(0, 18), sub: (drop3?.sub || 'COMING SOON').slice(0, 20), imgName: 'Tile 3 art' }
       ];
-      const maxImgW = Math.round(slotW - 28), maxImgH = Math.round(slotH - 108);
+      const maxImgW = Math.round(slotW - 28), maxImgH = Math.round(slotH - 110);
       slotDefs.forEach((sd, i) => {
         const sx = pad + i * (slotW + slotGap) + slotW / 2;
-        A({ name: 'Slot ' + (i + 1), shape: 'round', bw: slotW, bh: slotH, radius: 20, x: sx, y: slotY + slotH / 2, fill: panelFill, stroke: i === 0 ? c1 : panelStroke, strokeW: i === 0 ? 4 : 2.5, op: panelOp });
+        A({ name: 'Slot ' + (i + 1), shape: 'round', bw: slotW, bh: slotH, radius: 20, x: sx, y: slotY + slotH / 2, fill: panelFill, stroke: panelStroke, strokeW: 2.5, op: panelOp });
         if (sd.img) {
           const L = nlgBaseLayer('image');
           Object.assign(L, { name: sd.imgName, src: sd.img.src, _img: sd.img, bw: maxImgW, bh: maxImgH, fit: 'cover', x: sx, y: slotY + 14 + maxImgH / 2 });
           nlgCurLayers().push(L);
         }
-        T('Slot label ' + (i + 1), sd.label, { x: sx, y: slotY + slotH - 48, size: mainline ? 20 : 23, align: 'center' });
-        T('Slot sub ' + (i + 1), sd.sub, { x: sx, y: slotY + slotH - 20, size: mainline ? 16 : 18, color: i === 0 ? c2 : subInk, font: NLG_FONTS[5][1], align: 'center' });
+        T('Slot label ' + (i + 1), sd.label, { x: sx, y: slotY + slotH - 50, size: mainline ? 23 : 26, align: 'center' });
+        T('Slot sub ' + (i + 1), sd.sub, { x: sx, y: slotY + slotH - 20, size: mainline ? 19 : 21, color: subInk, font: NLG_FONTS[5][1], align: 'center' });
       });
       // fine print (larger & higher contrast)
-      const legalY = slotY + slotH + 38;
-      T('Fine print', 'Each custom diecast is individually hand-finished and UV-printed in strictly limited runs.\nColors, wheels, and custom graphics may vary slightly between hand-built pieces.\nWARNING: CHOKING HAZARD — Small parts. Adult collector custom (Ages 14+). Not a toy.\nCustom modified collectible by Neon Llama Garage. Independent custom studio artwork;\nnot affiliated with, sponsored by, or endorsed by Mattel, Inc. or vehicle manufacturers.', { x: pad, y: legalY + 66, size: mainline ? 17.5 : 21, color: subInk, bold: false, lh: 1.48 });
+      const legalY = slotY + slotH + 34;
+      const finePrintText = isPkg
+        ? 'Factory diecast vehicle housed in custom-designed collector packaging by Neon Llama Garage.\nCard art and layout are handcrafted in strictly limited small-batch runs.\nWARNING: CHOKING HAZARD — Small parts. Adult collector custom (Ages 14+). Not a toy.\nCustom packaging by Neon Llama Garage. Independent custom studio artwork;\nnot affiliated with, sponsored by, or endorsed by Mattel, Inc. or vehicle manufacturers.'
+        : 'Each custom diecast is individually hand-finished and UV-printed in strictly limited runs.\nColors, wheels, and custom graphics may vary slightly between hand-built pieces.\nWARNING: CHOKING HAZARD — Small parts. Adult collector custom (Ages 14+). Not a toy.\nCustom modified collectible by Neon Llama Garage. Independent custom studio artwork;\nnot affiliated with, sponsored by, or endorsed by Mattel, Inc. or vehicle manufacturers.';
+      T('Fine print', finePrintText, { x: pad, y: legalY + 66, size: mainline ? 20 : 24, color: subInk, bold: false, lh: 1.42 });
       // footer
       const botDivY = h - 314, botY = botDivY + 26, boxH = 220, sealW = mainline ? 490 : 620;
       A({ name: 'Footer rule', bw: w - pad * 2, bh: 2.5, x: cx, y: botDivY, fill: isLight ? '#64748b' : '#ffffff', op: isLight ? 0.5 : 0.15 });
       A({ name: 'Seal box', shape: 'round', bw: sealW, bh: boxH, radius: 20, x: pad + sealW / 2, y: botY + boxH / 2, fill: isLight ? '#0f172a' : '#ffffff', op: isLight ? 1 : 0.06 });
       A({ name: 'Seal accent', bw: 14, bh: boxH, x: pad + 7, y: botY + boxH / 2, fill: c1, fill2: c2, grad: 'v' });
-      T('Seal title', 'NEON LLAMA GARAGE', { x: pad + 34, y: botY + 64, size: mainline ? 32 : 38, italic: true, color: '#ffffff' });
-      T('Seal site', 'NEONLLAMAGARAGE.COM', { x: pad + 34, y: botY + 108, size: mainline ? 22 : 24, color: rawC2, font: NLG_FONTS[5][1] });
-      T('Seal tag', 'HAND-CRAFTED 1:64 CUSTOMS', { x: pad + 34, y: botY + 148, size: mainline ? 19 : 21, color: '#cbd5e1', font: NLG_FONTS[5][1] });
-      T('SKU', 'SKU: ' + ('NLG-' + theme.replace(/[^A-Z0-9]/g, '').slice(0, 4) + '-' + serial.replace(/[^0-9]/g, '').slice(0, 4)), { x: pad + 34, y: botY + 186, size: mainline ? 19 : 21, color: rawC1, font: NLG_FONTS[5][1] });
+      T('Seal title', 'NEON LLAMA GARAGE', { x: pad + 34, y: botY + 62, size: mainline ? 36 : 42, italic: true, color: '#ffffff' });
+      T('Seal site', 'NEONLLAMAGARAGE.COM', { x: pad + 34, y: botY + 108, size: mainline ? 25 : 28, color: rawC2, font: NLG_FONTS[5][1] });
+      T('Seal tag', isPkg ? 'CUSTOM COLLECTOR CARDS' : 'HAND-CRAFTED 1:64 CUSTOMS', { x: pad + 34, y: botY + 148, size: mainline ? 21 : 24, color: '#cbd5e1', font: NLG_FONTS[5][1] });
+      T('SKU', 'SKU: ' + ('NLG-' + theme.replace(/[^A-Z0-9]/g, '').slice(0, 4) + '-' + serial.replace(/[^0-9]/g, '').slice(0, 4)), { x: pad + 34, y: botY + 188, size: mainline ? 21 : 24, color: rawC1, font: NLG_FONTS[5][1] });
       const qrBoxW = boxH - 22, qrX = w - pad - qrBoxW, mid = (pad + sealW + qrX) / 2;
-      T('Age warning', 'AGES 14+', { x: mid, y: botY + 184, size: mainline ? 20 : 22, color: subInk, font: NLG_FONTS[5][1], align: 'center' });
+      T('Age warning', 'AGES 14+', { x: mid, y: botY + 186, size: mainline ? 23 : 25, color: subInk, font: NLG_FONTS[5][1], align: 'center' });
       A({ name: 'No-small-parts ring', shape: 'ellipse', bw: 98, bh: 98, x: mid, y: botY + 92, fill: isLight ? '#ffffff' : '#0b0f19', stroke: '#dc2626', strokeW: 8 });
       T('Warning text', '0-3', { x: mid, y: botY + 92, size: 28, align: 'center', color: ink });
       const q = nlgBaseLayer('qr'); Object.assign(q, { name: 'QR code', isLogo: true, bw: boxH, x: qrX + qrBoxW / 2, y: botY + boxH / 2 }); nlgCurLayers().push(q);
@@ -16431,6 +16497,122 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (!confirm('Remove this logo from your library?')) return;
       await nlgAssetDelete(id);
       await nlgRenderLogoLibrary();
+    }
+
+    // Back Copy Mode: Full Custom vs Custom Card Only (No UV-Print claims)
+    function nlgSetBackCopyMode(mode) {
+      nlgBackCopyMode = mode === 'package' ? 'package' : 'full';
+      const bFull = document.getElementById('nlgBackCopyFull');
+      const bPkg = document.getElementById('nlgBackCopyPkg');
+      if (bFull && bPkg) {
+        bFull.className = nlgBackCopyMode === 'full' ? 'px-2.5 py-1 rounded-md bg-cyan-600 text-white font-bold text-[10px] transition' : 'px-2.5 py-1 rounded-md text-slate-300 hover:text-white font-bold text-[10px] transition';
+        bPkg.className = nlgBackCopyMode === 'package' ? 'px-2.5 py-1 rounded-md bg-cyan-600 text-white font-bold text-[10px] transition' : 'px-2.5 py-1 rounded-md text-slate-300 hover:text-white font-bold text-[10px] transition';
+      }
+      const isPkg = nlgBackCopyMode === 'package';
+      const serial = (document.getElementById('nlgInpSerial')?.value || '01 / 10').toUpperCase().replace(/\s+/g, '');
+      nlgEnsureLayersLoaded();
+      (nlgLayers.back || []).forEach(L => {
+        if (L.type !== 'text') return;
+        if (L.name === 'Tagline 2') L.text = isPkg ? 'CUSTOM COLLECTOR PACKAGING BY NEON LLAMA.' : 'DESIGNED & UV-PRINTED IN SMALL BATCHES.';
+        else if (L.name === 'Spec label') L.text = isPkg ? 'CUSTOM CARD EDITION' : 'CUSTOM EDITION SPEC';
+        else if (L.name === 'Run') L.text = 'RUN: ' + serial + (isPkg ? '  •  CUSTOM CARDED' : '  •  UV DIRECT PRINT');
+        else if (L.name === 'Seal tag') L.text = isPkg ? 'CUSTOM COLLECTOR CARDS' : 'HAND-CRAFTED 1:64 CUSTOMS';
+        else if (L.name === 'Fine print') {
+          L.text = isPkg
+            ? 'Factory diecast vehicle housed in custom-designed collector packaging by Neon Llama Garage.\nCard art and layout are handcrafted in strictly limited small-batch runs.\nWARNING: CHOKING HAZARD — Small parts. Adult collector custom (Ages 14+). Not a toy.\nCustom packaging by Neon Llama Garage. Independent custom studio artwork;\nnot affiliated with, sponsored by, or endorsed by Mattel, Inc. or vehicle manufacturers.'
+            : 'Each custom diecast is individually hand-finished and UV-printed in strictly limited runs.\nColors, wheels, and custom graphics may vary slightly between hand-built pieces.\nWARNING: CHOKING HAZARD — Small parts. Adult collector custom (Ages 14+). Not a toy.\nCustom modified collectible by Neon Llama Garage. Independent custom studio artwork;\nnot affiliated with, sponsored by, or endorsed by Mattel, Inc. or vehicle manufacturers.';
+        }
+      });
+      nlgRefreshLayerUI();
+      nlgDrawCard();
+      nlgSaveLayers();
+    }
+
+    // Back Tile Car Picker (Slots 1, 2, 3)
+    let _nlgTargetBackTileSlot = 1;
+    let _nlgBackTilePool = [];
+
+    function nlgSelectBackTileSlot(slotNum) {
+      _nlgTargetBackTileSlot = slotNum;
+      [1, 2, 3].forEach(n => {
+        const b = document.getElementById('nlgTileSlotBtn' + n);
+        if (b) b.className = n === slotNum ? 'px-3 py-1 rounded-lg bg-purple-600 text-white font-bold text-xs' : 'px-3 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs';
+      });
+    }
+
+    function nlgUpdateBackTileSlotLayer(slotNum, img, label, sub, quiet) {
+      nlgEnsureLayersLoaded();
+      const arr = nlgLayers.back || [];
+      const spec = NLG_FORMATS[nlgCardFormat], w = spec.w, mainline = nlgCardFormat === 'mainline';
+      const pad = mainline ? 56 : 80;
+      const slotGap = mainline ? 18 : 24, slotW = (w - pad * 2 - slotGap * 2) / 3, slotH = mainline ? 298 : 318;
+      const maxImgW = Math.round(slotW - 28), maxImgH = Math.round(slotH - 110);
+      const sx = pad + (slotNum - 1) * (slotW + slotGap) + slotW / 2;
+
+      const slotBox = arr.find(L => L.name === 'Slot ' + slotNum);
+      const tileY = slotBox ? (slotBox.y - slotBox.bh / 2 + 14 + maxImgH / 2) : 1120;
+
+      const tileNames = ['Tile ' + slotNum + ' art', 'Featured art', 'Garage drop ' + slotNum];
+      let imgLayer = arr.find(L => L.type === 'image' && (tileNames.includes(L.name) || Math.abs(L.x - sx) < 40 && Math.abs(L.y - tileY) < 80));
+      if (imgLayer) {
+        imgLayer.name = 'Tile ' + slotNum + ' art';
+        imgLayer.src = img.src;
+        imgLayer._img = img;
+        imgLayer.bw = maxImgW;
+        imgLayer.bh = maxImgH;
+        imgLayer.fit = 'cover';
+        delete imgLayer.assetId;
+      } else {
+        const prev = nlgCardSide; nlgCardSide = 'back';
+        const L = nlgBaseLayer('image');
+        Object.assign(L, { name: 'Tile ' + slotNum + ' art', src: img.src, _img: img, bw: maxImgW, bh: maxImgH, fit: 'cover', x: sx, y: tileY });
+        arr.push(L);
+        nlgCardSide = prev;
+      }
+      const lblL = arr.find(L => L.name === 'Slot label ' + slotNum);
+      if (lblL) lblL.text = String(label || '').slice(0, 18);
+      const subL = arr.find(L => L.name === 'Slot sub ' + slotNum);
+      if (subL) subL.text = String(sub || '').slice(0, 20);
+      if (!quiet) {
+        nlgRefreshLayerUI();
+        nlgDrawCard();
+        nlgSaveLayers();
+      }
+    }
+
+    async function nlgOpenBackTilePicker() {
+      nlgSelectBackTileSlot(1);
+      const grid = document.getElementById('nlgBackTilePickerGrid');
+      if (grid) grid.innerHTML = '<div class="col-span-full text-center text-xs text-slate-400 py-6">Loading garage cars...</div>';
+      toggleModal('nlgBackTilePickerModal');
+      _nlgBackTilePool = await nlgGetOtherGaragePool();
+      if (!grid) return;
+      if (!_nlgBackTilePool.length) {
+        grid.innerHTML = '<div class="col-span-full text-center text-xs text-slate-400 py-8">No other cars found in your garage or albums yet.</div>';
+        return;
+      }
+      grid.innerHTML = _nlgBackTilePool.map((it, idx) => `
+        <button type="button" onclick="nlgPickBackTileCar(${idx})" class="bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-purple-400 rounded-xl p-2 text-left space-y-1.5 transition">
+          <div class="w-full h-24 bg-black rounded-lg overflow-hidden flex items-center justify-center">
+            <img src="${it.image}" class="w-full h-full object-cover">
+          </div>
+          <div class="text-[11px] font-bold text-white truncate">${it.casting.replace(/</g, '&lt;')}</div>
+          <div class="text-[9px] font-mono text-purple-300 truncate">${it.title.replace(/</g, '&lt;')}</div>
+        </button>
+      `).join('');
+    }
+
+    function nlgPickBackTileCar(idx) {
+      const it = _nlgBackTilePool[idx];
+      if (!it) return;
+      const im = new Image();
+      im.onload = () => {
+        nlgUpdateBackTileSlotLayer(_nlgTargetBackTileSlot, im, it.casting, it.title, false);
+        if (typeof showToast === 'function') showToast(`Set Slot ${_nlgTargetBackTileSlot} to ${it.casting}`, '🖼️');
+        if (_nlgTargetBackTileSlot < 3) nlgSelectBackTileSlot(_nlgTargetBackTileSlot + 1);
+        else toggleModal('nlgBackTilePickerModal');
+      };
+      im.src = it.image;
     }
   </script>
 </body>
