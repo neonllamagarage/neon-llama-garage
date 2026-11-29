@@ -1703,6 +1703,10 @@
                 <span>📑 Save as Template</span>
                 <span class="text-[9px] font-mono text-slate-400">Named preset</span>
               </button>
+              <button type="button" onclick="nlgOpenLoadTemplateModal(); nlgToggleSaveExportMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-purple-950/70 text-purple-300 font-orbitron font-bold text-[11px] flex items-center justify-between">
+                <span>📂 Load Template</span>
+                <span class="text-[9px] font-mono text-slate-400">Switch preset</span>
+              </button>
               <button type="button" onclick="nlgResetDefaultLayout(); nlgToggleSaveExportMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 text-slate-300 font-bold text-[11px] flex items-center justify-between">
                 <span>↺ Reset Side Layout</span>
                 <span class="text-[9px] font-mono text-slate-400">Factory layout</span>
@@ -1944,9 +1948,12 @@
                 <label>Opacity <input type="range" id="nlgLpOp" min="0" max="100" oninput="nlgLayerSet('op', this.value)" class="w-full accent-pink-500" /></label>
               </div>
               <div id="nlgLpImageBlock" class="hidden space-y-2 text-[11px] text-slate-400 border-t border-slate-800/80 pt-2">
-                <div class="flex items-center justify-between">
-                  <span class="text-[10px] font-orbitron font-bold text-cyan-300">✂️ CROP IMAGE / LOGO (%)</span>
-                  <button type="button" onclick="nlgResetImageCrop()" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] text-slate-300 hover:text-white">↺ Reset Crop</button>
+                <div class="flex items-center justify-between flex-wrap gap-1.5">
+                  <span class="text-[10px] font-orbitron font-bold text-cyan-300">✂️ CROP &amp; FIT (%)</span>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" id="nlgLpFitBtn" onclick="nlgToggleImageFit()" class="hidden px-2 py-0.5 rounded bg-purple-900/70 border border-purple-500/50 text-[10px] text-purple-200 font-bold">Fit: Contain</button>
+                    <button type="button" onclick="nlgResetImageCrop()" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] text-slate-300 hover:text-white">↺ Reset Crop</button>
+                  </div>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                   <label>Top <span id="nlgLpCropTVal" class="font-mono text-white">0%</span> <input type="range" id="nlgLpCropT" min="0" max="45" value="0" oninput="nlgImageCropSet('t', this.value)" class="w-full accent-cyan-400" /></label>
@@ -2038,13 +2045,36 @@
         </div>
         <button type="button" onclick="toggleModal('nlgBackTilePickerModal')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white font-bold text-xs border border-slate-800">✕ Close</button>
       </div>
-      <div class="px-5 py-2.5 bg-slate-950 border-b border-slate-800 flex items-center gap-2">
-        <span class="text-[10px] font-orbitron font-bold text-slate-400">TARGET SLOT:</span>
-        <button type="button" id="nlgTileSlotBtn1" onclick="nlgSelectBackTileSlot(1)" class="px-3 py-1 rounded-lg bg-purple-600 text-white font-bold text-xs">Slot 1 (Left)</button>
-        <button type="button" id="nlgTileSlotBtn2" onclick="nlgSelectBackTileSlot(2)" class="px-3 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs">Slot 2 (Center)</button>
-        <button type="button" id="nlgTileSlotBtn3" onclick="nlgSelectBackTileSlot(3)" class="px-3 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs">Slot 3 (Right)</button>
+      <div class="px-5 py-2.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between flex-wrap gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] font-orbitron font-bold text-slate-400">TARGET SLOT:</span>
+          <button type="button" id="nlgTileSlotBtn1" onclick="nlgSelectBackTileSlot(1)" class="px-3 py-1 rounded-lg bg-purple-600 text-white font-bold text-xs">Slot 1 (Left)</button>
+          <button type="button" id="nlgTileSlotBtn2" onclick="nlgSelectBackTileSlot(2)" class="px-3 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs">Slot 2 (Center)</button>
+          <button type="button" id="nlgTileSlotBtn3" onclick="nlgSelectBackTileSlot(3)" class="px-3 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs">Slot 3 (Right)</button>
+        </div>
+        <div class="inline-flex rounded-lg bg-slate-900 border border-slate-700 p-0.5 text-[10px] font-bold">
+          <button type="button" id="nlgTileFilterCard" onclick="nlgSetBackTileFilter('card')" class="px-2.5 py-1 rounded-md bg-cyan-600 text-white transition">🎴 Card Shots</button>
+          <button type="button" id="nlgTileFilterLoose" onclick="nlgSetBackTileFilter('loose')" class="px-2.5 py-1 rounded-md text-slate-300 hover:text-white transition">🏎️ Loose Shots</button>
+          <button type="button" id="nlgTileFilterAll" onclick="nlgSetBackTileFilter('all')" class="px-2.5 py-1 rounded-md text-slate-300 hover:text-white transition">All</button>
+        </div>
       </div>
       <div id="nlgBackTilePickerGrid" class="p-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 2D: LOAD TEMPLATE INTO CURRENT CARD -->
+  <div id="nlgLoadTemplateModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+    <div class="bg-[#0b0f1a] border border-purple-500/60 rounded-2xl max-w-lg w-full max-h-[80vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 px-5 py-3 bg-[#080c16]">
+        <div>
+          <h3 class="font-orbitron font-black text-sm text-purple-300 flex items-center gap-2">
+            <span>📂</span> LOAD TEMPLATE
+          </h3>
+          <p class="text-[10px] text-slate-400">Apply a saved template (like Mattel Brick Shop) to this card.</p>
+        </div>
+        <button type="button" onclick="toggleModal('nlgLoadTemplateModal')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white font-bold text-xs border border-slate-800">✕ Close</button>
+      </div>
+      <div id="nlgLoadTemplateList" class="p-4 space-y-2.5 overflow-y-auto flex-1"></div>
     </div>
   </div>
 
@@ -13678,36 +13708,41 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
       const pool = [];
       const seen = new Set();
-      const pushUnique = (casting, title, image) => {
+      const pushUnique = (casting, title, image, kind) => {
         if (!image || image === currentSrc || String(image).startsWith('data:image/svg+xml')) return;
         const c = nlgCleanCastingName(casting || 'CUSTOM DROP').toUpperCase();
         const t = String(title || 'NEON LLAMA ARCHIVE').split('//')[0].trim().toUpperCase();
-        if (currentCasting && c === currentCasting && (!currentTheme || t === currentTheme)) return;
         if (currentCasting && c === currentCasting) return; // Never include current car on the back!
-        const key = c + '|' + t;
+        const key = c + '|' + t + '|' + (kind || 'card');
         if (seen.has(key)) return;
         seen.add(key);
-        pool.push({ casting: c, title: t, image });
+        pool.push({ casting: c, title: t, image, kind: kind || 'card' });
       };
 
-      albumItems
-        .filter(it => it.image && String(it.stage || '').toLowerCase() === 'blister card art')
-        .forEach(it => pushUnique(it.casting, it.title, it.image));
+      albumItems.forEach(it => {
+        if (!it.image) return;
+        const st = String(it.stage || '').toLowerCase();
+        if (st === 'blister card art' || st.includes('card') || st.includes('pkg')) pushUnique(it.casting, it.title, it.image, 'card');
+        else if (st.includes('loose') || st.includes('hero') || st.includes('concept')) pushUnique(it.casting, it.title, it.image, 'loose');
+      });
 
       if (typeof workshopBatches !== 'undefined' && Array.isArray(workshopBatches)) {
         workshopBatches.forEach(b => {
           if (b.id === currentActiveBatchId) return;
-          const img = nlgGetBatchHeroSrc(b);
-          if (img) pushUnique(b.model, b.theme, img);
+          const assets = b.assets || {};
+          const cardImg = assets.IMG_PKG_F || assets.PKG_MASTER_F || assets.ART_CARD || assets.IMG_PKG_WHT;
+          if (cardImg && !String(cardImg).startsWith('data:image/svg+xml')) pushUnique(b.model, b.theme, cardImg, 'card');
+          const looseImg = assets.IMG_LOOSE || b.conceptData?.img || b.hero;
+          if (looseImg && !String(looseImg).startsWith('data:image/svg+xml')) pushUnique(b.model, b.theme, looseImg, 'loose');
         });
       }
 
       [
-        { casting: "'55 CHEVY GASSER", title: "STAINED GLASS", image: "assets/card_art_stained_glass_gasser.jpg" },
-        { casting: "'83 SILVERADO", title: "STAINED GLASS", image: "assets/card_art_stained_glass_silverado.jpg" },
-        { casting: "DAIRY DELIVERY", title: "BANANA DROP", image: "assets/dairy_delivery_blue_banana_1795649212580.jpg" },
-        { casting: "PORSCHE 935", title: "ACID LLAMA", image: "assets/acid_llama_935.png" }
-      ].forEach(bd => pushUnique(bd.casting, bd.title, bd.image));
+        { casting: "'55 CHEVY GASSER", title: "STAINED GLASS", image: "assets/card_art_stained_glass_gasser.jpg", kind: 'card' },
+        { casting: "'83 SILVERADO", title: "STAINED GLASS", image: "assets/card_art_stained_glass_silverado.jpg", kind: 'card' },
+        { casting: "DAIRY DELIVERY", title: "BANANA DROP", image: "assets/dairy_delivery_blue_banana_1795649212580.jpg", kind: 'card' },
+        { casting: "PORSCHE 935", title: "ACID LLAMA", image: "assets/acid_llama_935.png", kind: 'card' }
+      ].forEach(bd => pushUnique(bd.casting, bd.title, bd.image, bd.kind));
 
       return pool;
     }
@@ -14680,7 +14715,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         A({ name: 'Slot ' + (i + 1), shape: 'round', bw: slotW, bh: slotH, radius: 20, x: sx, y: slotY + slotH / 2, fill: panelFill, stroke: panelStroke, strokeW: 2.5, op: panelOp });
         if (sd.img) {
           const L = nlgBaseLayer('image');
-          Object.assign(L, { name: sd.imgName, src: sd.img.src, _img: sd.img, bw: maxImgW, bh: maxImgH, fit: 'cover', x: sx, y: slotY + 14 + maxImgH / 2 });
+          Object.assign(L, { name: sd.imgName, src: sd.img.src, _img: sd.img, bw: maxImgW, bh: maxImgH, fit: 'contain', x: sx, y: slotY + 14 + maxImgH / 2 });
           nlgCurLayers().push(L);
         }
         T('Slot label ' + (i + 1), sd.label, { x: sx, y: slotY + slotH - 50, size: mainline ? 23 : 26, align: 'center' });
@@ -14753,6 +14788,13 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         const fullW = L.bw * L.s;
         if (L.fit === 'cover' && L.bh) {
           const w = fullW, h = L.bh * L.s;
+          return { w, h, ox: -w / 2 };
+        }
+        if (L.fit === 'contain' && L.bh && im && im.naturalWidth) {
+          const boxW = fullW, boxH = L.bh * L.s;
+          const natAr = (im.naturalWidth * fw) / Math.max(1, im.naturalHeight * fh);
+          let w = boxW, h = boxW / natAr;
+          if (h > boxH) { h = boxH; w = boxH * natAr; }
           return { w, h, ox: -w / 2 };
         }
         const fullH = im && im.naturalWidth ? fullW * im.naturalHeight / im.naturalWidth : fullW;
@@ -15014,6 +15056,11 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         setC('b', 'nlgLpCropB', 'nlgLpCropBVal');
         setC('l', 'nlgLpCropL', 'nlgLpCropLVal');
         setC('r', 'nlgLpCropR', 'nlgLpCropRVal');
+        const fitBtn = document.getElementById('nlgLpFitBtn');
+        if (fitBtn) {
+          fitBtn.classList.toggle('hidden', !L.bh);
+          fitBtn.innerText = L.fit === 'cover' ? 'Fit: Fill Crop' : 'Fit: Full Image';
+        }
       }
       if (L.type === 'shape') {
         const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
@@ -16590,12 +16637,13 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         imgLayer._img = img;
         imgLayer.bw = maxImgW;
         imgLayer.bh = maxImgH;
-        imgLayer.fit = 'cover';
+        imgLayer.fit = 'contain';
+        imgLayer.s = 1;
         delete imgLayer.assetId;
       } else {
         const prev = nlgCardSide; nlgCardSide = 'back';
         const L = nlgBaseLayer('image');
-        Object.assign(L, { name: 'Tile ' + slotNum + ' art', src: img.src, _img: img, bw: maxImgW, bh: maxImgH, fit: 'cover', x: sx, y: tileY });
+        Object.assign(L, { name: 'Tile ' + slotNum + ' art', src: img.src, _img: img, bw: maxImgW, bh: maxImgH, fit: 'contain', x: sx, y: tileY });
         arr.push(L);
         nlgCardSide = prev;
       }
@@ -16610,21 +16658,41 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       }
     }
 
-    async function nlgOpenBackTilePicker() {
-      nlgSelectBackTileSlot(1);
+    function nlgToggleImageFit() {
+      const L = nlgSelLayer();
+      if (!L || L.type !== 'image' || !L.bh) return;
+      L.fit = L.fit === 'cover' ? 'contain' : 'cover';
+      nlgRefreshLayerUI();
+      nlgDrawCard();
+      nlgSaveLayers();
+    }
+
+    let _nlgBackTileFilter = 'card';
+    function nlgSetBackTileFilter(filter) {
+      _nlgBackTileFilter = filter;
+      const map = { card: 'nlgTileFilterCard', loose: 'nlgTileFilterLoose', all: 'nlgTileFilterAll' };
+      Object.entries(map).forEach(([k, id]) => {
+        const b = document.getElementById(id);
+        if (b) b.className = k === filter ? 'px-2.5 py-1 rounded-md bg-cyan-600 text-white transition' : 'px-2.5 py-1 rounded-md text-slate-300 hover:text-white transition';
+      });
+      nlgRenderBackTilePickerGrid();
+    }
+
+    function nlgRenderBackTilePickerGrid() {
       const grid = document.getElementById('nlgBackTilePickerGrid');
-      if (grid) grid.innerHTML = '<div class="col-span-full text-center text-xs text-slate-400 py-6">Loading garage cars...</div>';
-      toggleModal('nlgBackTilePickerModal');
-      _nlgBackTilePool = await nlgGetOtherGaragePool();
       if (!grid) return;
-      if (!_nlgBackTilePool.length) {
-        grid.innerHTML = '<div class="col-span-full text-center text-xs text-slate-400 py-8">No other cars found in your garage or albums yet.</div>';
+      const filtered = _nlgBackTilePool
+        .map((it, idx) => ({ it, idx }))
+        .filter(({ it }) => _nlgBackTileFilter === 'all' || it.kind === _nlgBackTileFilter);
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="col-span-full text-center text-xs text-slate-400 py-8">No ${_nlgBackTileFilter === 'card' ? 'card hero shots' : _nlgBackTileFilter === 'loose' ? 'loose hero shots' : 'cars'} found. Try switching the filter above.</div>`;
         return;
       }
-      grid.innerHTML = _nlgBackTilePool.map((it, idx) => `
+      grid.innerHTML = filtered.map(({ it, idx }) => `
         <button type="button" onclick="nlgPickBackTileCar(${idx})" class="bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-purple-400 rounded-xl p-2 text-left space-y-1.5 transition">
-          <div class="w-full h-24 bg-black rounded-lg overflow-hidden flex items-center justify-center">
-            <img src="${it.image}" class="w-full h-full object-cover">
+          <div class="relative w-full h-24 bg-black rounded-lg overflow-hidden flex items-center justify-center">
+            <img src="${it.image}" class="w-full h-full object-contain">
+            <span class="absolute top-1 right-1 px-1.5 py-0.5 rounded bg-black/80 text-[8px] font-mono ${it.kind === 'card' ? 'text-cyan-300' : 'text-amber-300'}">${it.kind === 'card' ? '🎴 CARD' : '🏎️ LOOSE'}</span>
           </div>
           <div class="text-[11px] font-bold text-white truncate">${it.casting.replace(/</g, '&lt;')}</div>
           <div class="text-[9px] font-mono text-purple-300 truncate">${it.title.replace(/</g, '&lt;')}</div>
@@ -16632,18 +16700,137 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       `).join('');
     }
 
+    async function nlgOpenBackTilePicker() {
+      nlgSelectBackTileSlot(1);
+      const grid = document.getElementById('nlgBackTilePickerGrid');
+      if (grid) grid.innerHTML = '<div class="col-span-full text-center text-xs text-slate-400 py-6">Loading garage cars...</div>';
+      toggleModal('nlgBackTilePickerModal');
+      _nlgBackTilePool = await nlgGetOtherGaragePool();
+      const hasCard = _nlgBackTilePool.some(x => x.kind === 'card');
+      nlgSetBackTileFilter(hasCard ? 'card' : 'all');
+    }
+
     function nlgPickBackTileCar(idx) {
       const it = _nlgBackTilePool[idx];
       if (!it) return;
-      const im = new Image();
-      if (it.image && !String(it.image).startsWith('data:')) im.crossOrigin = 'anonymous';
-      im.onload = () => {
-        nlgUpdateBackTileSlotLayer(_nlgTargetBackTileSlot, im, it.casting, it.title, false);
-        if (typeof showToast === 'function') showToast(`Set Slot ${_nlgTargetBackTileSlot} to ${it.casting}`, '🖼️');
-        if (_nlgTargetBackTileSlot < 3) nlgSelectBackTileSlot(_nlgTargetBackTileSlot + 1);
-        else toggleModal('nlgBackTilePickerModal');
+      const loadImg = (useCors) => {
+        const im = new Image();
+        if (useCors && it.image && !String(it.image).startsWith('data:')) im.crossOrigin = 'anonymous';
+        im.onload = () => {
+          nlgUpdateBackTileSlotLayer(_nlgTargetBackTileSlot, im, it.casting, it.title, false);
+          if (typeof showToast === 'function') showToast(`Set Slot ${_nlgTargetBackTileSlot} to ${it.casting}`, '🖼️');
+          if (_nlgTargetBackTileSlot < 3) nlgSelectBackTileSlot(_nlgTargetBackTileSlot + 1);
+          else toggleModal('nlgBackTilePickerModal');
+        };
+        im.onerror = () => {
+          if (useCors) loadImg(false);
+          else if (typeof showToast === 'function') showToast('Could not load that image.', '⚠️');
+        };
+        im.src = it.image;
       };
-      im.src = it.image;
+      loadImg(true);
+    }
+
+    // Load Template Modal (Switch current card to any saved template)
+    async function nlgOpenLoadTemplateModal() {
+      await nlgRenderLoadTemplateModal();
+      toggleModal('nlgLoadTemplateModal');
+    }
+
+    async function nlgRenderLoadTemplateModal() {
+      const list = document.getElementById('nlgLoadTemplateList');
+      if (!list) return;
+      const tpls = await nlgListSavedTemplates();
+      let html = '';
+      if (tpls.length) {
+        html += `<div class="text-[10px] font-orbitron font-bold text-purple-300 px-1">★ YOUR SAVED TEMPLATES</div>`;
+        html += tpls.map(t => `
+          <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-3 flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <div class="text-xs font-bold text-white">${String(t.name || 'Template').replace(/</g, '&lt;')}</div>
+              <div class="text-[10px] font-mono text-slate-400">${String(t.payload?.format || 'premium').toUpperCase()} • Front &amp; Back</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="nlgApplySavedTemplateById('${t.id}', 'both')" class="px-2.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold text-[10px]">Apply Both</button>
+              <button type="button" onclick="nlgApplySavedTemplateById('${t.id}', 'side')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 font-bold text-[10px]">This Side</button>
+              <button type="button" onclick="nlgDeleteSavedTemplateFromModal('${t.id}')" class="px-2 py-1.5 rounded-lg bg-red-950/80 hover:bg-red-900 text-red-300 border border-red-500/40 font-bold text-[10px]">🗑</button>
+            </div>
+          </div>
+        `).join('');
+      } else {
+        html += `<div class="text-xs text-slate-400 bg-slate-900/60 border border-slate-800 rounded-xl p-3 text-center">No custom saved templates yet. Use <b>Save / Export → Save as Template</b> to save one!</div>`;
+      }
+      html += `<div class="text-[10px] font-orbitron font-bold text-slate-400 px-1 pt-2">BUILT-IN FACTORY TEMPLATES</div>
+        <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2">
+          <div class="text-xs font-bold text-slate-200">Built-in Factory Layout (Current Size &amp; Side)</div>
+          <button type="button" onclick="nlgResetDefaultLayout(); toggleModal('nlgLoadTemplateModal')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-bold text-[10px]">Apply Factory</button>
+        </div>`;
+      list.innerHTML = html;
+    }
+
+    async function nlgDeleteSavedTemplateFromModal(tplId) {
+      if (!confirm('Delete this saved template?')) return;
+      try { await nlgAssetTx('readwrite', st => st.delete(tplId)); } catch (e) {}
+      await nlgRenderLoadTemplateModal();
+      if (typeof showToast === 'function') showToast('Template deleted.', '🗑');
+    }
+
+    async function nlgApplySavedTemplateById(tplId, scope) {
+      const rec = await nlgAssetGet(tplId);
+      const p = rec?.payload;
+      if (!p) return;
+      nlgEnsureLayersLoaded();
+      const casting = (document.getElementById('nlgInpCasting')?.value || '').trim().toUpperCase();
+      const theme = (document.getElementById('nlgInpTheme')?.value || '').trim().toUpperCase();
+      const rehydrate = (arr) => (arr || []).map(L => {
+        const c = Object.assign({}, L, { id: nlgLayerSeq++ });
+        if (c.type === 'text') {
+          if ((c.name === 'Casting name' || c.name === 'Casting') && casting) c.text = casting;
+          else if ((c.name === 'Theme' || c.name === 'Title') && theme) c.text = theme;
+        }
+        if (c.type === 'image') {
+          c._img = new Image();
+          if (c.src && !String(c.src).startsWith('data:')) c._img.crossOrigin = 'anonymous';
+          c._img.onload = () => nlgDrawCard();
+          if (c.assetId) nlgAssetGet(c.assetId).then(a => { if (a) { c.src = a.dataUrl; c._img.src = a.dataUrl; } else if (c.src) c._img.src = c.src; });
+          else if (c.src) c._img.src = c.src;
+        }
+        return c;
+      });
+
+      if (p.format && p.format !== nlgCardFormat) {
+        nlgCardFormat = p.format;
+        nlgUpdateBleedLabel();
+        const pm = document.getElementById('nlgBtnFmtPremium');
+        const mn = document.getElementById('nlgBtnFmtMainline');
+        if (pm && mn) {
+          pm.className = p.format === 'premium' ? 'px-3 py-1.5 rounded-lg bg-purple-600 text-white font-orbitron font-bold text-[11px] transition' : 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white font-orbitron font-bold text-[11px] transition';
+          mn.className = p.format === 'mainline' ? 'px-3 py-1.5 rounded-lg bg-purple-600 text-white font-orbitron font-bold text-[11px] transition' : 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white font-orbitron font-bold text-[11px] transition';
+        }
+      }
+
+      if (scope === 'both') {
+        nlgLayers.front = rehydrate(p.layers?.front);
+        nlgLayers.back = rehydrate(p.layers?.back);
+        if (p.base) {
+          nlgBaseStore.front = p.base.front || null;
+          nlgBaseStore.back = p.base.back || null;
+          nlgWriteBaseUI(nlgBaseStore[nlgCardSide]);
+        }
+      } else {
+        nlgLayers[nlgCardSide] = rehydrate(p.layers?.[nlgCardSide]);
+        if (p.base && p.base[nlgCardSide]) {
+          nlgBaseStore[nlgCardSide] = p.base[nlgCardSide];
+          nlgWriteBaseUI(nlgBaseStore[nlgCardSide]);
+        }
+      }
+      nlgSelLayerId = null;
+      nlgSyncBgTabsForSide(nlgCardSide);
+      nlgRefreshLayerUI();
+      nlgDrawCard();
+      await nlgPersistLayersNow();
+      toggleModal('nlgLoadTemplateModal');
+      if (typeof showToast === 'function') showToast(`Applied template "${rec.name}"!`, '📂');
     }
   </script>
 </body>
