@@ -14126,7 +14126,12 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       } catch (e) { console.warn('Asset save failed', e); return null; }
     }
     async function nlgAssetGet(id) { try { return await nlgAssetTx('readonly', st => st.get(id)); } catch (e) { return null; } }
-    async function nlgAssetAll() { try { return (await nlgAssetTx('readonly', st => st.getAll())) || []; } catch (e) { return []; } }
+    async function nlgAssetAll() {
+      try {
+        const all = (await nlgAssetTx('readonly', st => st.getAll())) || [];
+        return all.filter(a => !String(a.id || '').startsWith('__'));
+      } catch (e) { return []; }
+    }
     async function nlgAssetDelete(id) { await nlgAssetTx('readwrite', st => st.delete(id)); nlgRenderAssetStrip(); }
     async function nlgRenderAssetStrip() {
       const el = document.getElementById('nlgAssetStrip'); if (!el) return;
@@ -14148,14 +14153,23 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       return c.toDataURL('image/png');
     }
 
+    const _nlgCardLayersCache = {};
     function nlgLayersStoreKey() { return 'nlg_card_layers_v1_' + (currentActiveBatchId || 'default'); }
+    async function nlgPreloadCardLayersCache(batchId) {
+      const key = 'nlg_card_layers_v1_' + (batchId || currentActiveBatchId || 'default');
+      try {
+        const rec = await nlgAssetGet('__layers__' + key);
+        if (rec && rec.payload) _nlgCardLayersCache[key] = rec.payload;
+      } catch (e) {}
+    }
     function nlgEnsureLayersLoaded() {
       const key = nlgLayersStoreKey();
       if (nlgLayersKey === key) return;
       nlgLayersKey = key; nlgSelLayerId = null;
       nlgLayers = { front: [], back: [] };
       try {
-        const raw = JSON.parse(localStorage.getItem(key) || 'null');
+        const raw = _nlgCardLayersCache[key] || JSON.parse(localStorage.getItem(key) || 'null');
+        if (raw) _nlgCardLayersCache[key] = raw;
         if (raw && raw.base) { nlgBaseStore = { front: raw.base.front || null, back: raw.base.back || null }; nlgWriteBaseUI(nlgBaseStore[nlgCardSide]); }
         else { nlgBaseStore = { front: null, back: null }; nlgWriteBaseUI(null); }
         if (raw) ['front', 'back'].forEach(sd => (raw[sd] || []).forEach(L => {
@@ -14170,16 +14184,36 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       } catch (e) {}
     }
     let _nlgLayerSaveT = null;
+    async function nlgPersistLayersNow() {
+      const key = nlgLayersKey || nlgLayersStoreKey();
+      const out = {};
+      for (const sd of ['front', 'back']) {
+        out[sd] = [];
+        for (const L of (nlgLayers[sd] || [])) {
+          const c = Object.assign({}, L);
+          delete c._img;
+          if (c.type === 'image' && c.src && String(c.src).startsWith('data:') && !c.assetId) {
+            const id = await nlgAssetSave(c.name || 'layer', c.src);
+            if (id) { L.assetId = id; c.assetId = id; }
+          }
+          if (c.assetId) delete c.src;
+          out[sd].push(c);
+        }
+      }
+      out.base = { front: nlgBaseCfg('front'), back: nlgBaseCfg('back') };
+      _nlgCardLayersCache[key] = out;
+      try {
+        await nlgAssetTx('readwrite', st => st.put({ id: '__layers__' + key, name: key, payload: out, ts: Date.now() }));
+        if (typeof nlgMarkAutoSaved === 'function') nlgMarkAutoSaved('☁️ Auto-saved');
+      } catch (e) {
+        if (typeof nlgMarkAutoSaved === 'function') nlgMarkAutoSaved('⚠️ Save failed');
+      }
+      try { localStorage.setItem(key, JSON.stringify(out)); } catch (e) {}
+    }
     function nlgSaveLayers() {
+      if (typeof nlgMarkAutoSaved === 'function') nlgMarkAutoSaved('⏳ Saving...');
       clearTimeout(_nlgLayerSaveT);
-      _nlgLayerSaveT = setTimeout(() => {
-        try {
-          const out = {};
-          ['front', 'back'].forEach(sd => out[sd] = nlgLayers[sd].map(L => { const c = Object.assign({}, L); delete c._img; if (c.assetId) delete c.src; return c; }));
-          out.base = { front: nlgBaseCfg('front'), back: nlgBaseCfg('back') };
-          localStorage.setItem(nlgLayersKey || nlgLayersStoreKey(), JSON.stringify(out));
-        } catch (e) { console.warn('Layer autosave skipped (storage full?)'); }
-      }, 400);
+      _nlgLayerSaveT = setTimeout(() => { nlgPersistLayersNow(); }, 350);
     }
     function nlgCurLayers() { nlgEnsureLayersLoaded(); return nlgLayers[nlgCardSide]; }
     function nlgSelLayer() { return nlgCurLayers().find(L => L.id === nlgSelLayerId) || null; }
@@ -15664,6 +15698,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           nlgRenderSavedWordmarksShelf();
           nlgShuffleGarageDrops();
           await nlgPreloadDefaultLayoutsCache();
+          await nlgPreloadCardLayersCache(currentActiveBatchId);
           nlgEnsureEditableElements(nlgCardSide);
           nlgRefreshLayerUI();
           nlgDrawCard();
@@ -15990,10 +16025,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       nlgMarkAutoSaved('⏳ Saving...');
       try {
         nlgEnsureLayersLoaded();
-        const out = {};
-        ['front', 'back'].forEach(sd => out[sd] = nlgLayers[sd].map(L => { const c = Object.assign({}, L); delete c._img; if (c.assetId) delete c.src; return c; }));
-        out.base = { front: nlgBaseCfg('front'), back: nlgBaseCfg('back') };
-        localStorage.setItem(nlgLayersKey || nlgLayersStoreKey(), JSON.stringify(out));
+        await nlgPersistLayersNow();
       } catch (e) {}
       await nlgSaveCarState({
         format: nlgCardFormat,
