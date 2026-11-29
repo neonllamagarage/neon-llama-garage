@@ -1676,6 +1676,15 @@
               🏁 MAINLINE
             </button>
           </div>
+
+          <div class="inline-flex rounded-xl bg-slate-900 border border-slate-700 p-0.5">
+            <button type="button" id="nlgBackCopyFull" onclick="nlgSetBackCopyMode('full')" class="px-3 py-1.5 rounded-lg bg-cyan-600 text-white font-orbitron font-bold text-[11px] transition">
+              🏎️ FULL CUSTOM
+            </button>
+            <button type="button" id="nlgBackCopyPkg" onclick="nlgSetBackCopyMode('package')" class="px-3 py-1.5 rounded-lg text-slate-300 hover:text-white font-orbitron font-bold text-[11px] transition">
+              📦 CARD ONLY
+            </button>
+          </div>
         </div>
 
         <!-- Single Save / Export Button + Close -->
@@ -1787,19 +1796,10 @@
             </div>
 
             <!-- 3 Rear Background Mode Buttons: Light (Default - No Ink), Dark, Gradient -->
-            <div id="nlgRearBgTabs" class="hidden space-y-2">
-              <div class="grid grid-cols-3 gap-1.5">
-                <button type="button" id="nlgRearBgLight" onclick="nlgSetRearBgMode('light')" class="py-1.5 px-2 rounded-lg bg-purple-600 text-white font-bold text-[11px] transition">☀️ Light (No Ink)</button>
-                <button type="button" id="nlgRearBgDark" onclick="nlgSetRearBgMode('dark')" class="py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-[11px] transition">🌑 Dark</button>
-                <button type="button" id="nlgRearBgGrad" onclick="nlgSetRearBgMode('gradient')" class="py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-[11px] transition">🎨 Gradient</button>
-              </div>
-              <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
-                <span class="text-[10px] font-orbitron font-bold text-slate-400">BACK COPY:</span>
-                <div class="inline-flex rounded-lg bg-slate-900 border border-slate-700 p-0.5">
-                  <button type="button" id="nlgBackCopyFull" onclick="nlgSetBackCopyMode('full')" class="px-2.5 py-1 rounded-md bg-cyan-600 text-white font-bold text-[10px] transition">🏎️ Full Custom</button>
-                  <button type="button" id="nlgBackCopyPkg" onclick="nlgSetBackCopyMode('package')" class="px-2.5 py-1 rounded-md text-slate-300 hover:text-white font-bold text-[10px] transition">📦 Custom Card Only</button>
-                </div>
-              </div>
+            <div id="nlgRearBgTabs" class="hidden grid grid-cols-3 gap-1.5">
+              <button type="button" id="nlgRearBgLight" onclick="nlgSetRearBgMode('light')" class="py-1.5 px-2 rounded-lg bg-purple-600 text-white font-bold text-[11px] transition">☀️ Light (No Ink)</button>
+              <button type="button" id="nlgRearBgDark" onclick="nlgSetRearBgMode('dark')" class="py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-[11px] transition">🌑 Dark</button>
+              <button type="button" id="nlgRearBgGrad" onclick="nlgSetRearBgMode('gradient')" class="py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-[11px] transition">🎨 Gradient</button>
             </div>
 
             <!-- Bg Subpanel: Generate (AI) -->
@@ -13721,6 +13721,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
         nlgGarageDrops = await Promise.all(shuffled.map(it => new Promise((resolve) => {
           const im = new Image();
+          if (it.image && !String(it.image).startsWith('data:')) im.crossOrigin = 'anonymous';
           im.onload = () => resolve({ img: im, label: it.casting.toUpperCase(), sub: it.title.split('//')[0].trim().toUpperCase().slice(0, 22) });
           im.onerror = () => resolve(null);
           im.src = it.image;
@@ -14378,7 +14379,9 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         else { nlgBaseStore = { front: null, back: null }; nlgWriteBaseUI(null); }
         if (raw) ['front', 'back'].forEach(sd => (raw[sd] || []).forEach(L => {
           if (L.type === 'image') {
-            L._img = new Image(); L._img.onload = () => nlgDrawCard();
+            L._img = new Image();
+            if (L.src && !String(L.src).startsWith('data:')) L._img.crossOrigin = 'anonymous';
+            L._img.onload = () => nlgDrawCard();
             if (L.assetId) nlgAssetGet(L.assetId).then(a => { if (a) { L.src = a.dataUrl; L._img.src = a.dataUrl; } });
             else if (L.src) L._img.src = L.src;
           }
@@ -15448,11 +15451,38 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       rctx.rotate(-Math.PI / 2);
       rctx.drawImage(off, 0, 0);
 
-      const a = document.createElement('a');
       const name = (document.getElementById('nlgInpTheme')?.value || 'custom_card').toLowerCase().replace(/[^a-z0-9]+/g, '_');
-      a.href = rot.toDataURL('image/png');
-      a.download = `${name}_${nlgCardFormat}_${targetSide}_300dpi${includeBleed ? '_bleed' : ''}${includeGuides ? '_with_guides' : ''}.png`;
-      a.click();
+      const filename = `${name}_${nlgCardFormat}_${targetSide}_300dpi${includeBleed ? '_bleed' : ''}${includeGuides ? '_with_guides' : ''}.png`;
+      const triggerDownload = (href, revokeLater) => {
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = href;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          a.remove();
+          if (revokeLater) URL.revokeObjectURL(href);
+        }, 500);
+      };
+
+      try {
+        if (rot.toBlob) {
+          rot.toBlob((blob) => {
+            if (!blob) {
+              try { triggerDownload(rot.toDataURL('image/png'), false); } catch (e2) { alert('Export failed: ' + e2.message); }
+              return;
+            }
+            triggerDownload(URL.createObjectURL(blob), true);
+          }, 'image/png');
+        } else {
+          triggerDownload(rot.toDataURL('image/png'), false);
+        }
+      } catch (err) {
+        console.error('Export PNG failed:', err);
+        if (typeof showToast === 'function') showToast('Export failed: ' + err.message, '⚠️');
+        else alert('Export failed: ' + err.message);
+      }
     }
 
     function nlgZoomCardPreview() {
@@ -16505,8 +16535,8 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const bFull = document.getElementById('nlgBackCopyFull');
       const bPkg = document.getElementById('nlgBackCopyPkg');
       if (bFull && bPkg) {
-        bFull.className = nlgBackCopyMode === 'full' ? 'px-2.5 py-1 rounded-md bg-cyan-600 text-white font-bold text-[10px] transition' : 'px-2.5 py-1 rounded-md text-slate-300 hover:text-white font-bold text-[10px] transition';
-        bPkg.className = nlgBackCopyMode === 'package' ? 'px-2.5 py-1 rounded-md bg-cyan-600 text-white font-bold text-[10px] transition' : 'px-2.5 py-1 rounded-md text-slate-300 hover:text-white font-bold text-[10px] transition';
+        bFull.className = nlgBackCopyMode === 'full' ? 'px-3 py-1.5 rounded-lg bg-cyan-600 text-white font-orbitron font-bold text-[11px] transition' : 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white font-orbitron font-bold text-[11px] transition';
+        bPkg.className = nlgBackCopyMode === 'package' ? 'px-3 py-1.5 rounded-lg bg-cyan-600 text-white font-orbitron font-bold text-[11px] transition' : 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white font-orbitron font-bold text-[11px] transition';
       }
       const isPkg = nlgBackCopyMode === 'package';
       const serial = (document.getElementById('nlgInpSerial')?.value || '01 / 10').toUpperCase().replace(/\s+/g, '');
@@ -16606,6 +16636,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const it = _nlgBackTilePool[idx];
       if (!it) return;
       const im = new Image();
+      if (it.image && !String(it.image).startsWith('data:')) im.crossOrigin = 'anonymous';
       im.onload = () => {
         nlgUpdateBackTileSlotLayer(_nlgTargetBackTileSlot, im, it.casting, it.title, false);
         if (typeof showToast === 'function') showToast(`Set Slot ${_nlgTargetBackTileSlot} to ${it.casting}`, '🖼️');
