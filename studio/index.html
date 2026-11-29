@@ -1572,8 +1572,8 @@
           <div class="text-[10px] text-slate-300 mt-0.5">Load a project &amp; its hero shot</div>
         </button>
         <button type="button" id="cbStartTabNew" onclick="nlgSetStartMode('new')" class="p-3 rounded-xl bg-slate-900/80 border border-slate-700 hover:border-cyan-400/60 text-left transition">
-          <div class="font-orbitron font-black text-xs text-cyan-300">✨ NEW</div>
-          <div class="text-[10px] text-slate-400 mt-0.5">Blank slate (Model &amp; Series)</div>
+          <div class="font-orbitron font-black text-xs text-cyan-300">📑 FROM TEMPLATE</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">Create new card from template</div>
         </button>
         <button type="button" id="cbStartTabClone" onclick="nlgSetStartMode('clone')" class="p-3 rounded-xl bg-slate-900/80 border border-slate-700 hover:border-pink-400/60 text-left transition">
           <div class="font-orbitron font-black text-xs text-pink-300">⧉ CLONE</div>
@@ -1591,8 +1591,15 @@
         </button>
       </div>
 
-      <!-- Panel: New -->
+      <!-- Panel: Create from Template -->
       <div id="cbStartPanelNew" class="hidden space-y-3 bg-slate-950/80 border border-slate-800 rounded-xl p-4">
+        <div>
+          <label class="text-[11px] font-orbitron font-bold text-cyan-300 block mb-1">SELECT TEMPLATE</label>
+          <div class="flex items-center gap-2">
+            <select id="cbTemplateSelect" class="flex-1 bg-slate-900 border border-slate-700 focus:border-cyan-400 rounded-lg px-3 py-2.5 text-xs font-bold text-white outline-none"></select>
+            <button type="button" id="cbBtnDeleteTemplate" onclick="nlgDeleteSelectedTemplate()" class="hidden px-2.5 py-2.5 rounded-lg bg-red-950/80 hover:bg-red-900 border border-red-500/40 text-red-300 text-xs font-bold" title="Delete selected custom template">🗑</button>
+          </div>
+        </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="text-[10px] font-bold text-slate-400 block mb-1">MODEL / CASTING *</label>
@@ -1603,9 +1610,9 @@
             <input id="cbNewSeries" type="text" placeholder="e.g. NEON FREEZE" class="w-full bg-slate-900 border border-slate-700 focus:border-cyan-400 rounded-lg px-3 py-2 text-xs font-bold text-white outline-none" />
           </div>
         </div>
-        <p class="text-[10px] text-slate-400">Starts with a completely blank slate and creates a new project entry for your card.</p>
+        <p class="text-[10px] text-slate-400">Creates a new project entry preloaded with your chosen template.</p>
         <button type="button" onclick="nlgLaunchNewCard()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-orbitron font-black text-xs shadow-lg transition">
-          START BLANK CARD →
+          CREATE FROM TEMPLATE →
         </button>
       </div>
 
@@ -1680,12 +1687,12 @@
                 <span>💾 Save Card</span>
                 <span class="text-[9px] font-mono text-slate-400">Auto-save active</span>
               </button>
-              <button type="button" onclick="nlgSaveAsDefaultLayout(); nlgToggleSaveExportMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-amber-950/70 text-amber-300 font-orbitron font-bold text-[11px] flex items-center justify-between">
-                <span>⭐ Save as Default</span>
-                <span class="text-[9px] font-mono text-slate-400">Size + Side</span>
+              <button type="button" onclick="nlgSaveAsTemplate(); nlgToggleSaveExportMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-amber-950/70 text-amber-300 font-orbitron font-bold text-[11px] flex items-center justify-between">
+                <span>📑 Save as Template</span>
+                <span class="text-[9px] font-mono text-slate-400">Named preset</span>
               </button>
               <button type="button" onclick="nlgResetDefaultLayout(); nlgToggleSaveExportMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 text-slate-300 font-bold text-[11px] flex items-center justify-between">
-                <span>↺ Reset Default</span>
+                <span>↺ Reset Side Layout</span>
                 <span class="text-[9px] font-mono text-slate-400">Factory layout</span>
               </button>
               <div class="border-t border-slate-800 my-1"></div>
@@ -15722,8 +15729,9 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       return Boolean(nlgGetBatchHeroSrc(b));
     }
 
-    function openCardBuilderStandalone() {
+    async function openCardBuilderStandalone() {
       nlgPopulateStartDropdowns();
+      await nlgPopulateTemplateDropdown();
       nlgSetStartMode('existing');
       toggleModal('cardBuilderStartModal');
     }
@@ -15825,7 +15833,86 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       return newB;
     }
 
-    function nlgLaunchNewCard() {
+    async function nlgListSavedTemplates() {
+      try {
+        const all = (await nlgAssetTx('readonly', st => st.getAll())) || [];
+        return all.filter(a => String(a.id || '').startsWith('__tpl__')).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      } catch (e) { return []; }
+    }
+
+    async function nlgPopulateTemplateDropdown() {
+      const sel = document.getElementById('cbTemplateSelect');
+      const delBtn = document.getElementById('cbBtnDeleteTemplate');
+      if (!sel) return;
+      const tpls = await nlgListSavedTemplates();
+      let html = '';
+      if (tpls.length) {
+        html += `<optgroup label="★ Saved Templates">${tpls.map(t => `<option value="${t.id}">${String(t.name || 'Template').replace(/</g, '&lt;')} (${String(t.payload?.format || 'premium').toUpperCase()})</option>`).join('')}</optgroup>`;
+      }
+      html += `<optgroup label="Built-in Templates">
+        <option value="__factory_premium">Built-in Premium (5.25" × 6.50")</option>
+        <option value="__factory_mainline">Built-in Mainline (4.25" × 6.50")</option>
+        <option value="__blank">Blank Slate (Empty Canvas)</option>
+      </optgroup>`;
+      sel.innerHTML = html;
+      const syncDel = () => { if (delBtn) delBtn.classList.toggle('hidden', !String(sel.value || '').startsWith('__tpl__')); };
+      sel.onchange = syncDel;
+      syncDel();
+    }
+
+    async function nlgDeleteSelectedTemplate() {
+      const sel = document.getElementById('cbTemplateSelect');
+      const id = sel?.value;
+      if (!id || !id.startsWith('__tpl__')) return;
+      if (!confirm('Delete this saved template?')) return;
+      try { await nlgAssetTx('readwrite', st => st.delete(id)); } catch (e) {}
+      await nlgPopulateTemplateDropdown();
+      if (typeof showToast === 'function') showToast('Template deleted.', '🗑');
+    }
+
+    async function nlgSaveAsTemplate() {
+      nlgEnsureLayersLoaded();
+      nlgBaseStore[nlgCardSide] = nlgReadBaseUI();
+      const suggested = (document.getElementById('nlgInpTheme')?.value || '').trim() || `${nlgCardFormat.toUpperCase()} Template`;
+      const tplName = prompt('Name this Card Template:', suggested);
+      if (!tplName || !tplName.trim()) return;
+      const cleanName = tplName.trim();
+      const id = '__tpl__' + cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + Date.now().toString(36);
+      const layersOut = {};
+      for (const sd of ['front', 'back']) {
+        layersOut[sd] = [];
+        for (const L of (nlgLayers[sd] || [])) {
+          const c = Object.assign({}, L);
+          delete c._img;
+          if (c.type === 'image' && c.src && String(c.src).startsWith('data:') && !c.assetId) {
+            const aid = await nlgAssetSave(c.name || 'tpl_img', c.src);
+            if (aid) { L.assetId = aid; c.assetId = aid; }
+          }
+          if (c.assetId) delete c.src;
+          layersOut[sd].push(c);
+        }
+      }
+      const payload = {
+        format: nlgCardFormat,
+        layers: layersOut,
+        base: { front: nlgBaseCfg('front'), back: nlgBaseCfg('back') },
+        color1: document.getElementById('nlgInpColor1')?.value || '#ff0099',
+        color2: document.getElementById('nlgInpColor2')?.value || '#00f0ff',
+        series: document.getElementById('nlgInpSeries')?.value || '',
+        useAiLogo: !!document.getElementById('nlgChkAiLogo')?.checked,
+        showFrontLogo: !!document.getElementById('nlgChkFrontLogo')?.checked,
+        showSerial: !!document.getElementById('nlgChkShowSerial')?.checked,
+        lightBack: !!document.getElementById('nlgChkLightBack')?.checked
+      };
+      try {
+        await nlgAssetTx('readwrite', st => st.put({ id, name: cleanName, payload, ts: Date.now() }));
+        if (typeof showToast === 'function') showToast(`Saved template "${cleanName}"!`, '📑');
+      } catch (e) {
+        if (typeof showToast === 'function') showToast('Could not save template.', '⚠️');
+      }
+    }
+
+    async function nlgLaunchNewCard() {
       const model = (document.getElementById('cbNewModel')?.value || '').trim();
       const series = (document.getElementById('cbNewSeries')?.value || '').trim();
       if (!model || !series) {
@@ -15833,16 +15920,59 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         else alert('Enter both Model and Series to start a new card.');
         return;
       }
+      const tplId = document.getElementById('cbTemplateSelect')?.value || '__factory_premium';
       const newB = nlgCreateStandaloneBatch(model, series);
-      nlgIsBlankSlateNew = false;
       currentActiveBatchId = newB.id;
       nlgResetCardCanvasMemory();
+
+      if (tplId === '__blank') {
+        nlgIsBlankSlateNew = true;
+        const emptyLayers = { front: [], back: [], base: { front: { blank: true, c1: '#0b0f19', c2: '#ff7a00', grad: false, keepArt: false }, back: { blank: true, c1: '#0b0f19', c2: '#ff7a00', grad: false, keepArt: false } } };
+        const key = 'nlg_card_layers_v1_' + newB.id;
+        _nlgCardLayersCache[key] = emptyLayers;
+        try { await nlgAssetTx('readwrite', st => st.put({ id: '__layers__' + key, name: key, payload: emptyLayers, ts: Date.now() })); } catch (e) {}
+      } else if (tplId.startsWith('__tpl__')) {
+        nlgIsBlankSlateNew = false;
+        const tplRec = await nlgAssetGet(tplId);
+        const p = tplRec?.payload;
+        if (p) {
+          const key = 'nlg_card_layers_v1_' + newB.id;
+          const clonedLayers = { front: JSON.parse(JSON.stringify(p.layers?.front || [])), back: JSON.parse(JSON.stringify(p.layers?.back || [])), base: p.base || { front: null, back: null } };
+          // Update Casting / Theme / Series text layers inside the cloned template to match the new car
+          ['front', 'back'].forEach(sd => (clonedLayers[sd] || []).forEach(L => {
+            if (L.type !== 'text') return;
+            if (L.name === 'Casting name' || L.name === 'Casting') L.text = model.toUpperCase();
+            else if (L.name === 'Theme' || L.name === 'Title') L.text = series.toUpperCase();
+            else if (L.name === 'Series') L.text = series.toUpperCase();
+          }));
+          _nlgCardLayersCache[key] = clonedLayers;
+          try { await nlgAssetTx('readwrite', st => st.put({ id: '__layers__' + key, name: key, payload: clonedLayers, ts: Date.now() })); } catch (e) {}
+          await nlgSaveCarState({
+            batchId: newB.id,
+            format: p.format || 'premium',
+            casting: model,
+            theme: series,
+            color1: p.color1 || '#ff0099',
+            color2: p.color2 || '#00f0ff',
+            series: series.toUpperCase(),
+            useAiLogo: !!p.useAiLogo,
+            showFrontLogo: !!p.showFrontLogo,
+            showSerial: p.showSerial !== false,
+            lightBack: !!p.lightBack
+          });
+        }
+      } else {
+        nlgIsBlankSlateNew = false;
+        const fmt = tplId === '__factory_mainline' ? 'mainline' : 'premium';
+        await nlgSaveCarState({ batchId: newB.id, format: fmt, casting: model, theme: series, series: series.toUpperCase() });
+      }
+
       if (document.getElementById('nlgInpCasting')) document.getElementById('nlgInpCasting').value = model.toUpperCase();
       if (document.getElementById('nlgInpTheme')) document.getElementById('nlgInpTheme').value = series.toUpperCase();
       if (document.getElementById('nlgInpSeries')) document.getElementById('nlgInpSeries').value = series.toUpperCase();
       toggleModal('cardBuilderStartModal');
       openCardModal();
-      if (typeof showToast === 'function') showToast(`Started blank card for ${model} (${series})`, '✨');
+      if (typeof showToast === 'function') showToast(`Created ${model} (${series}) from template!`, '📑');
     }
 
     async function nlgLaunchCloneCard() {
@@ -16025,10 +16155,16 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       nlgMarkAutoSaved('⏳ Saving...');
       try {
         nlgEnsureLayersLoaded();
+        nlgBaseStore[nlgCardSide] = nlgReadBaseUI();
         await nlgPersistLayersNow();
       } catch (e) {}
       await nlgSaveCarState({
         format: nlgCardFormat,
+        theme: document.getElementById('nlgInpTheme')?.value || '',
+        casting: document.getElementById('nlgInpCasting')?.value || '',
+        heroPhotoDataUrl: nlgHeroPhotoDataUrl || null,
+        cardArtDataUrl: nlgCardArtImg?.src || null,
+        wordmarkDataUrl: nlgTitleLogoImg?.src || null,
         zoom: Number(document.getElementById('nlgArtZoom')?.value || 100),
         offsetY: Number(document.getElementById('nlgArtOffsetY')?.value || -120),
         titleOffsetY: Number(document.getElementById('nlgTitleOffsetY')?.value || 0),
