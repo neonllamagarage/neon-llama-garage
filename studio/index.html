@@ -14227,7 +14227,6 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     let nlgIsBlankSlateNew = false;
 
     function nlgEnsureEditableElements(side) {
-      if (nlgIsBlankSlateNew) return;
       nlgEnsureLayersLoaded();
       const targetSide = side || nlgCardSide;
       const base = nlgBaseCfg(targetSide);
@@ -15722,10 +15721,9 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         return;
       }
       const newB = nlgCreateStandaloneBatch(model, series);
-      nlgIsBlankSlateNew = true;
+      nlgIsBlankSlateNew = false;
       currentActiveBatchId = newB.id;
       nlgResetCardCanvasMemory();
-      nlgWriteBaseUI({ blank: true, c1: '#0b0f19', c2: '#ff7a00', grad: false, keepArt: false });
       if (document.getElementById('nlgInpCasting')) document.getElementById('nlgInpCasting').value = model.toUpperCase();
       if (document.getElementById('nlgInpTheme')) document.getElementById('nlgInpTheme').value = series.toUpperCase();
       if (document.getElementById('nlgInpSeries')) document.getElementById('nlgInpSeries').value = series.toUpperCase();
