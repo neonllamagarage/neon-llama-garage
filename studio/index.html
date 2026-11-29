@@ -13627,30 +13627,36 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     }
 
     function nlgReflowLayersForFormat(oldFmt, newFmt) {
-      const oldW = NLG_FORMATS[oldFmt]?.w;
       const newW = NLG_FORMATS[newFmt]?.w;
-      if (!oldW || !newW || oldW === newW) return;
+      if (!newW) return;
       nlgEnsureLayersLoaded();
-      const rx = newW / oldW;
+      let changed = false;
       ['front', 'back'].forEach(sd => {
-        (nlgLayers[sd] || []).forEach(L => {
+        const arr = nlgLayers[sd] || [];
+        if (!arr.length) return;
+        const centerRef = arr.find(L => L.type === 'shape' && ['Divider', 'Spec panel', 'Footer rule', 'Footer bar', 'Footer accent'].includes(L.name));
+        const detectedW = centerRef && centerRef.x > 200 ? Math.round(centerRef.x * 2) : (NLG_FORMATS[oldFmt]?.w || newW);
+        if (!detectedW || Math.abs(detectedW - newW) < 4) return;
+        const rx = newW / detectedW;
+        arr.forEach(L => {
           L.x = Math.round(L.x * rx * 10) / 10;
           if (L.type === 'shape' && L.bw > 24 && L.shape !== 'ellipse') {
             L.bw = Math.round(L.bw * rx);
           }
         });
+        changed = true;
       });
-      nlgSyncLayerInputs();
-      nlgRefreshLayerUI();
-      nlgSaveLayers();
+      if (changed) {
+        nlgSyncLayerInputs();
+        nlgRefreshLayerUI();
+        nlgSaveLayers();
+      }
     }
 
     function nlgSetCardFormat(fmt) {
       const oldFmt = nlgCardFormat;
       nlgCardFormat = fmt;
-      if (oldFmt && oldFmt !== fmt) {
-        nlgReflowLayersForFormat(oldFmt, fmt);
-      }
+      nlgReflowLayersForFormat(oldFmt, fmt);
       nlgUpdateBleedLabel();
       const p = document.getElementById('nlgBtnFmtPremium');
       const m = document.getElementById('nlgBtnFmtMainline');
@@ -14226,7 +14232,10 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const targetSide = side || nlgCardSide;
       const base = nlgBaseCfg(targetSide);
       const existing = nlgLayers[targetSide] || [];
-      if (base.blank && existing.length > 0) return;
+      if (base.blank && existing.length > 0) {
+        nlgReflowLayersForFormat(nlgCardFormat, nlgCardFormat);
+        return;
+      }
       const prevSide = nlgCardSide;
       nlgCardSide = targetSide;
       const customOnTop = existing.slice();
