@@ -1843,36 +1843,50 @@
             </div>
           </div>
 
-          <!-- B. ELEMENTS & LAYERS (GROUPED: LOGOS -> IMAGES -> TEXT -> SHAPES) -->
+          <!-- B. ELEMENTS (+ ELEMENT MENU + CLEAN GROUPED LIST, CLICK TO EDIT) -->
           <div class="bg-slate-950/80 border border-cyan-500/30 rounded-2xl p-4 space-y-3">
-            <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="flex items-center justify-between gap-2">
               <h3 class="text-[11px] font-orbitron font-black tracking-wider text-cyan-300">B. ELEMENTS — <span id="nlgLayerSideLbl">FRONT</span> SIDE</h3>
-              <span class="text-[10px] text-slate-500 font-mono">click element to edit · drag on card</span>
-            </div>
-            <div class="flex flex-wrap gap-1.5">
-              <button type="button" onclick="nlgAddBrandLogoLayer()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-[11px]">＋ Neon Llama Logo</button>
-              <button type="button" onclick="nlgAddWordmarkLayer()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-[11px]">＋ Wordmark</button>
-              <button type="button" onclick="nlgAddQrLayer()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-[11px]">＋ QR</button>
-              <label class="px-2.5 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white font-bold text-[11px] cursor-pointer">＋ Image / Logo
-                <input type="file" accept="image/*" multiple class="hidden" onchange="nlgAddImageFiles(this)" />
-              </label>
-              <button type="button" onclick="nlgAddTextLayer()" class="px-2.5 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-white font-bold text-[11px]">＋ Text</button>
-              <button type="button" onclick="nlgAddShapeLayer()" class="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-[11px]">＋ Shape</button>
-              <button type="button" onclick="nlgApplyCollectorTemplate()" class="px-2.5 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 text-white font-bold text-[11px]">⚡ Collector Template</button>
+              <div class="relative" id="nlgAddElementWrap">
+                <button type="button" onclick="nlgToggleAddElementMenu(event)" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-orbitron font-bold text-[11px] shadow flex items-center gap-1.5 transition active:scale-95">
+                  <span>＋ Element</span>
+                  <span class="text-[9px]">▾</span>
+                </button>
+                <div id="nlgAddElementMenu" class="hidden absolute right-0 mt-1.5 w-52 rounded-xl bg-[#0e1526] border border-cyan-500/50 shadow-2xl p-1.5 z-40 space-y-1">
+                  <label class="w-full text-left px-3 py-2 rounded-lg hover:bg-cyan-950/70 text-cyan-200 font-bold text-[11px] flex items-center gap-2 cursor-pointer">
+                    <span>🖼️</span> <span>Logo / Image (Upload)</span>
+                    <input type="file" accept="image/*" multiple class="hidden" onchange="nlgAddImageFiles(this); nlgToggleAddElementMenu(false)" />
+                  </label>
+                  <button type="button" onclick="nlgAddBrandLogoLayer(); nlgToggleAddElementMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-cyan-950/70 text-slate-200 font-bold text-[11px] flex items-center gap-2">
+                    <span>🦙</span> <span>Neon Llama Logo</span>
+                  </button>
+                  <button type="button" onclick="nlgAddTextLayer(); nlgToggleAddElementMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-pink-950/70 text-pink-300 font-bold text-[11px] flex items-center gap-2">
+                    <span>🔤</span> <span>Text</span>
+                  </button>
+                  <button type="button" onclick="nlgAddShapeLayer(); nlgToggleAddElementMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-amber-950/70 text-amber-300 font-bold text-[11px] flex items-center gap-2">
+                    <span>▭</span> <span>Shape</span>
+                  </button>
+                  <button type="button" onclick="nlgAddQrLayer(); nlgToggleAddElementMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 text-slate-200 font-bold text-[11px] flex items-center gap-2">
+                    <span>▦</span> <span>QR Code</span>
+                  </button>
+                  <button type="button" onclick="nlgAddOrGenWordmarkLayer(); nlgToggleAddElementMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-purple-950/70 text-purple-300 font-bold text-[11px] flex items-center gap-2">
+                    <span>✨</span> <span>AI Wordmark</span>
+                  </button>
+                </div>
+              </div>
             </div>
 
-            <div class="space-y-1">
-              <div class="flex items-center justify-between text-[10px] font-mono text-cyan-300"><span>📚 ASSET LIBRARY (saved on device)</span><span id="nlgAssetCount" class="text-slate-500">0 saved</span></div>
-              <div id="nlgAssetStrip" class="flex items-center gap-2 overflow-x-auto pb-1"></div>
-            </div>
+            <!-- Grouped Element List: Logo/Image, Text, Shape, QR Code, AI Wordmark (click any item to edit) -->
+            <div id="nlgLayerList" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
 
-            <!-- Grouped Layer List: Logos -> Images -> Text -> Shapes -->
-            <div id="nlgLayerList" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
-
-            <!-- Selected Element Editor -->
+            <!-- Selected Element Editor (hidden until an element is clicked) -->
             <div id="nlgLayerProps" class="hidden space-y-2.5 border-t border-slate-800 pt-3">
-              <div class="flex items-center justify-between">
-                <span class="text-[10px] font-orbitron font-bold text-cyan-300">EDITING: <span id="nlgLpSelectedName" class="text-white">ELEMENT</span></span>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-orbitron font-bold text-cyan-300 truncate">EDITING: <span id="nlgLpSelectedName" class="text-white">ELEMENT</span></span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" id="nlgLpVisBtn" onclick="nlgToggleSelectedVisibility()" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] text-slate-200">👁️ Visible</button>
+                  <button type="button" onclick="nlgSelLayerId=null; nlgRefreshLayerUI(); nlgDrawCard();" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] text-slate-300 hover:text-white">Done</button>
+                </div>
               </div>
               <div class="grid grid-cols-2 gap-2.5 text-[11px] text-slate-400">
                 <label>X <input type="range" id="nlgLpX" min="-400" max="2000" oninput="nlgLayerSet('x', this.value)" class="w-full accent-cyan-400" /></label>
@@ -1917,62 +1931,19 @@
               </div>
             </div>
 
-            <!-- Consolidated Card Metadata & Defaults (formerly Section C) -->
-            <details class="border-t border-slate-800 pt-3">
-              <summary class="text-[10px] font-orbitron font-bold tracking-wider text-purple-300 cursor-pointer select-none flex items-center justify-between">
-                <span>⚙️ CARD METADATA &amp; DEFAULTS (THEME, CASTING, SERIES, EDITION, COLORS)</span>
-                <span class="text-[9px] font-mono text-slate-400">click to expand</span>
-              </summary>
-              <div class="pt-3 space-y-3">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label class="text-[10px] font-bold text-slate-400 block mb-1">Theme / Wordmark Title</label>
-                    <input id="nlgInpTheme" type="text" value="" placeholder="e.g. NEON FREEZE" oninput="nlgOnCardMetaEdit()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-bold text-white outline-none focus:border-pink-500" />
-                  </div>
-                  <div>
-                    <label class="text-[10px] font-bold text-slate-400 block mb-1">Casting Name (Footer)</label>
-                    <input id="nlgInpCasting" type="text" value="" placeholder="e.g. DAIRY DELIVERY" oninput="nlgOnCardMetaEdit()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-bold text-white outline-none focus:border-pink-500" />
-                  </div>
-                  <div>
-                    <label class="text-[10px] font-bold text-slate-400 block mb-1">Series / Collection (Back Spec)</label>
-                    <input id="nlgInpSeries" type="text" value="PIKE'S 13 // CUSTOM UV SERIES" oninput="nlgOnCardMetaEdit()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-bold text-white outline-none focus:border-pink-500" />
-                  </div>
-                  <div>
-                    <label class="text-[10px] font-bold text-slate-400 block mb-1">Edition / Run</label>
-                    <input id="nlgInpSerial" type="text" value="01 / 10" oninput="nlgOnCardMetaEdit()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-bold text-white outline-none focus:border-pink-500" />
-                  </div>
-                </div>
-
-                <div class="flex items-center justify-between flex-wrap gap-2 pt-1">
-                  <div class="flex items-center gap-3 text-[11px] text-slate-300">
-                    <label class="flex items-center gap-1.5">
-                      Primary <input type="color" id="nlgInpColor1" value="#ff0099" oninput="nlgDrawCard()" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent" />
-                    </label>
-                    <label class="flex items-center gap-1.5">
-                      Accent <input type="color" id="nlgInpColor2" value="#00f0ff" oninput="nlgDrawCard()" class="w-6 h-6 rounded cursor-pointer border-0 bg-transparent" />
-                    </label>
-                  </div>
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <label class="flex items-center gap-1 text-[11px] font-bold text-slate-200 cursor-pointer px-2 py-1 rounded-lg bg-slate-900 border border-slate-700">
-                      <input type="checkbox" id="nlgChkAiLogo" checked onchange="nlgDrawCard()" class="accent-pink-500" />
-                      <span>✨ AI Wordmark</span>
-                    </label>
-                    <label class="flex items-center gap-1 text-[11px] font-bold text-slate-200 cursor-pointer px-2 py-1 rounded-lg bg-slate-900 border border-slate-700">
-                      <input type="checkbox" id="nlgChkFrontLogo" onchange="nlgDrawCard()" class="accent-pink-500" />
-                      <span>🦙 Front Logo</span>
-                    </label>
-                    <label class="flex items-center gap-1 text-[11px] font-bold text-slate-200 cursor-pointer px-2 py-1 rounded-lg bg-slate-900 border border-slate-700">
-                      <input type="checkbox" id="nlgChkShowSerial" checked onchange="nlgDrawCard()" class="accent-pink-500" />
-                      <span>#️⃣ Edition</span>
-                    </label>
-                    <label class="flex items-center gap-1 text-[11px] font-bold text-slate-200 cursor-pointer px-2 py-1 rounded-lg bg-slate-900 border border-slate-700">
-                      <input type="checkbox" id="nlgChkLightBack" onchange="nlgDrawCard()" class="accent-pink-500" />
-                      <span>☀️ Light Back</span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-            </details>
+            <!-- Hidden backing fields so AI/export/save helpers keep reading current card metadata seamlessly -->
+            <div class="hidden" aria-hidden="true">
+              <input id="nlgInpTheme" type="text" value="" />
+              <input id="nlgInpCasting" type="text" value="" />
+              <input id="nlgInpSeries" type="text" value="PIKE'S 13 // CUSTOM UV SERIES" />
+              <input id="nlgInpSerial" type="text" value="01 / 10" />
+              <input id="nlgInpColor1" type="color" value="#ff0099" />
+              <input id="nlgInpColor2" type="color" value="#00f0ff" />
+              <input type="checkbox" id="nlgChkAiLogo" checked />
+              <input type="checkbox" id="nlgChkFrontLogo" />
+              <input type="checkbox" id="nlgChkShowSerial" checked />
+              <input type="checkbox" id="nlgChkLightBack" />
+            </div>
           </div>
         </div>
       </div>
@@ -14202,6 +14173,8 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     function nlgAddWordmarkLayer() {
       if (!nlgTitleLogoImg) { alert('No AI wordmark generated yet.'); return; }
       nlgAddImageLayer(nlgTitleLogoImg, 'Wordmark', nlgTitleLogoImg.src, null, true);
+      const sel = nlgSelLayer();
+      if (sel) { sel.isWordmark = true; nlgRefreshLayerUI(); nlgSaveLayers(); }
     }
     function nlgAddQrLayer() {
       const L = nlgBaseLayer('qr'); L.name = 'QR code'; L.bw = 224;
@@ -14503,20 +14476,22 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     }
     function nlgSelectLayerFromList(id) { nlgSelLayerId = id; nlgRefreshLayerUI(); nlgDrawCard(); }
     function nlgLayerGroupKey(L) {
-      if (L.type === 'qr' || L.isLogo || (L.type === 'image' && /logo|wordmark|badge|emblem|brand/i.test(L.name || ''))) return 'logos';
-      if (L.type === 'image') return 'images';
+      if (L.isWordmark || (L.type === 'image' && /wordmark/i.test(L.name || ''))) return 'wordmark';
+      if (L.type === 'qr') return 'qr';
+      if (L.type === 'image') return 'logo_image';
       if (L.type === 'text') return 'text';
-      return 'shapes';
+      return 'shape';
     }
     function nlgRenderLayerList() {
       const el = document.getElementById('nlgLayerList'); if (!el) return;
       const arr = nlgCurLayers();
-      if (!arr.length) { el.innerHTML = '<div class="text-[10px] text-slate-500 font-mono p-2">No elements on this side yet. Add a logo, image, text, or shape above.</div>'; return; }
+      if (!arr.length) { el.innerHTML = '<div class="text-[10px] text-slate-500 font-mono p-2">No elements on this side yet. Click ＋ Element above to add one.</div>'; return; }
       const groups = [
-        { key: 'logos', title: '🦙 LOGOS', items: [] },
-        { key: 'images', title: '🖼️ IMAGES', items: [] },
+        { key: 'logo_image', title: '🖼️ LOGO / IMAGE', items: [] },
         { key: 'text', title: '🔤 TEXT', items: [] },
-        { key: 'shapes', title: '▭ SHAPES', items: [] }
+        { key: 'shape', title: '▭ SHAPE', items: [] },
+        { key: 'qr', title: '▦ QR CODE', items: [] },
+        { key: 'wordmark', title: '✨ AI WORDMARK', items: [] }
       ];
       arr.slice().reverse().forEach(L => {
         const gk = nlgLayerGroupKey(L);
@@ -14525,14 +14500,11 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       });
       el.innerHTML = groups.filter(g => g.items.length).map(g => {
         const rows = g.items.map(L => {
-          const label = L.type === 'text' ? (String(L.text || '').split('\n')[0].slice(0, 26) || 'Text') : L.type === 'qr' ? 'QR code' : (L.name || (L.type === 'shape' ? 'Shape' : 'Image'));
+          const label = L.type === 'text' ? (String(L.text || '').split('\n')[0].slice(0, 32) || L.name || 'Text') : L.type === 'qr' ? (L.name || 'QR Code') : (L.name || (L.type === 'shape' ? 'Shape' : 'Image'));
           const on = L.id === nlgSelLayerId;
-          return `<div class="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg cursor-pointer text-[11px] transition ${on ? 'bg-cyan-900/60 border border-cyan-400 shadow-sm' : 'bg-slate-900/90 border border-slate-800 hover:border-slate-700'}" onclick="nlgSelectLayerFromList(${L.id})">
-            <div class="flex items-center gap-1.5 min-w-0">
-              <input type="checkbox" ${L.hidden ? '' : 'checked'} title="Visible" onclick="event.stopPropagation()" onchange="nlgSelLayerId=${L.id};nlgLayerSet('hidden', !this.checked)">
-              <span class="truncate ${L.hidden ? 'text-slate-600 line-through' : 'text-slate-200 font-medium'}">${label.replace(/</g, '&lt;')}</span>
-            </div>
-            <span class="text-[9px] font-mono ${on ? 'text-cyan-300' : 'text-slate-500'} shrink-0">${on ? 'EDITING' : 'EDIT'}</span>
+          return `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg cursor-pointer text-[11px] transition ${on ? 'bg-cyan-900/60 border border-cyan-400 shadow-sm' : 'bg-slate-900/90 border border-slate-800 hover:border-slate-700'}" onclick="nlgSelectLayerFromList(${L.id})">
+            <span class="truncate ${L.hidden ? 'text-slate-500 line-through' : 'text-slate-200 font-medium'}">${label.replace(/</g, '&lt;')}</span>
+            <span class="text-[9px] font-mono ${on ? 'text-cyan-300' : 'text-slate-500'} shrink-0">${on ? 'EDITING' : (L.hidden ? 'HIDDEN' : 'EDIT')}</span>
           </div>`;
         }).join('');
         return `<div class="space-y-1"><div class="text-[9px] font-orbitron font-bold tracking-wider text-slate-400 px-1 pt-1">${g.title} (${g.items.length})</div>${rows}</div>`;
@@ -14559,6 +14531,8 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (!L) return;
       const nmEl = document.getElementById('nlgLpSelectedName');
       if (nmEl) nmEl.innerText = (L.type === 'text' ? (String(L.text || '').split('\n')[0].slice(0, 22) || 'TEXT') : (L.name || L.type)).toUpperCase();
+      const visBtn = document.getElementById('nlgLpVisBtn');
+      if (visBtn) visBtn.innerText = L.hidden ? '🚫 Hidden' : '👁️ Visible';
       document.getElementById('nlgLpTextBlock').classList.toggle('hidden', L.type !== 'text');
       document.getElementById('nlgLpShapeBlock').classList.toggle('hidden', L.type !== 'shape');
       if (L.type === 'shape') {
@@ -15733,11 +15707,43 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       menu.classList.toggle('hidden');
     }
 
+    // + Element Dropdown Menu & Selected Element Visibility Toggle
+    function nlgToggleAddElementMenu(forceOrEvent) {
+      const menu = document.getElementById('nlgAddElementMenu');
+      if (!menu) return;
+      if (typeof forceOrEvent === 'boolean') {
+        menu.classList.toggle('hidden', !forceOrEvent);
+        return;
+      }
+      if (forceOrEvent && forceOrEvent.stopPropagation) forceOrEvent.stopPropagation();
+      menu.classList.toggle('hidden');
+    }
+
+    function nlgAddOrGenWordmarkLayer() {
+      if (nlgTitleLogoImg) {
+        nlgAddWordmarkLayer();
+      } else {
+        nlgGenerateAiWordmark();
+      }
+    }
+
+    function nlgToggleSelectedVisibility() {
+      const L = nlgSelLayer();
+      if (!L) return;
+      nlgLayerSet('hidden', !L.hidden);
+      nlgRefreshLayerUI();
+    }
+
     document.addEventListener('click', (e) => {
       const wrap = document.getElementById('nlgSaveExportWrap');
       const menu = document.getElementById('nlgSaveExportMenu');
       if (menu && !menu.classList.contains('hidden') && wrap && !wrap.contains(e.target)) {
         menu.classList.add('hidden');
+      }
+      const elWrap = document.getElementById('nlgAddElementWrap');
+      const elMenu = document.getElementById('nlgAddElementMenu');
+      if (elMenu && !elMenu.classList.contains('hidden') && elWrap && !elWrap.contains(e.target)) {
+        elMenu.classList.add('hidden');
       }
     });
 
