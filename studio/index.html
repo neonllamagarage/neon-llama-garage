@@ -299,6 +299,10 @@
 
         <!-- RIGHT: LANE INDICATOR, EXPANDABLE ASSETS MENU & ARCHIVE BUTTON ONLY -->
         <div class="flex items-center gap-2 flex-wrap">
+          <div class="inline-flex rounded-lg bg-slate-900 border border-slate-700 p-0.5" title="Switch between Full Custom Build and Package-Only (Custom Card)">
+            <button type="button" id="btnBatchModeFull" onclick="nlgSetBatchBuildMode('full')" class="px-2.5 py-1 rounded-md bg-cyan-600 text-white font-orbitron font-bold text-[10px] transition">🏎️ FULL CUSTOM</button>
+            <button type="button" id="btnBatchModePkg" onclick="nlgSetBatchBuildMode('package')" class="px-2.5 py-1 rounded-md text-slate-300 hover:text-white font-orbitron font-bold text-[10px] transition">📦 PKG ONLY</button>
+          </div>
           <span id="headerLaneBadge" class="px-2.5 py-1 rounded-lg text-xs font-orbitron font-bold bg-cyan-950/80 text-cyan-300 border border-cyan-500/40" title="Lane is automatically driven by checklist">
             ⚡ WIP
           </span>
@@ -339,6 +343,10 @@
             <input type="file" id="directDriveSlotFileInput" accept="image/*,video/*" class="hidden" onchange="nlgHandleDirectDriveSlotFile(event)">
 
             <!-- SYNC STUDIO ASSETS TO GOOGLE DRIVE (DirectMediaUpload) -->
+            <input type="file" id="nlgDirectAssetUploadInput" accept="image/*,video/*" class="hidden" onchange="nlgHandleDirectAssetUpload(this)" />
+            <button type="button" onclick="nlgPromptDirectAssetUpload()" class="px-2.5 py-1 rounded-lg bg-emerald-950/80 hover:bg-emerald-800 text-emerald-300 font-orbitron font-bold text-[10px] border border-emerald-500/50 flex items-center gap-1 transition shadow active:scale-95" title="Upload a photo or asset directly into a slot">
+              <span>＋</span> Upload Asset
+            </button>
             <button type="button" id="btnSyncCarToDrive" onclick="nlgSyncCurrentCarAssetsToDrive()" class="px-2.5 py-1 rounded-lg bg-indigo-950/80 hover:bg-indigo-800 text-indigo-300 font-orbitron font-bold text-[10px] border border-indigo-500/50 flex items-center gap-1 transition shadow active:scale-95" title="Save all local Studio decals, card art & concepts straight to Google Drive (0 Cloudflare cost)">
               <span>☁️</span> Save to Drive
             </button>
@@ -1237,7 +1245,25 @@
           </div>
           <div>
             <label class="text-[10px] font-mono text-slate-400 block uppercase mb-1">MSRP ($)</label>
-            <input type="number" id="deployMsrp" min="1" value="50" class="w-full bg-black/80 border border-slate-800 rounded-lg p-2 text-white font-mono font-bold text-xs text-center outline-none" />
+            <input type="number" id="deployMsrp" min="1" step="0.01" value="49.99" class="w-full bg-black/80 border border-slate-800 rounded-lg p-2 text-white font-mono font-bold text-xs text-center outline-none" />
+          </div>
+        </div>
+
+        <!-- Package-Only / Card-Only Variation Strategy -->
+        <div id="deployPkgStrategyBox" class="hidden bg-cyan-950/30 border border-cyan-500/40 rounded-xl p-3 flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <div class="text-[11px] font-orbitron font-bold text-cyan-300">📦 PACKAGE-ONLY STRATEGY ACTIVE</div>
+            <div class="text-[10px] text-slate-300">Complete packaged car stays at $49.99; also list a Card-Only variation for collectors.</div>
+          </div>
+          <div class="flex items-center gap-3">
+            <label class="flex items-center gap-1.5 text-[11px] font-bold text-white cursor-pointer">
+              <input type="checkbox" id="deploySellCardOnly" checked class="accent-cyan-400" />
+              <span>Sell Card-Only Variation</span>
+            </label>
+            <div class="flex items-center gap-1">
+              <span class="text-[10px] font-mono text-slate-400">$</span>
+              <input type="number" id="deployCardOnlyPrice" min="1" step="0.01" value="14.99" class="w-20 bg-black/80 border border-cyan-500/40 rounded-lg p-1.5 text-cyan-300 font-mono font-bold text-xs text-center outline-none" />
+            </div>
           </div>
         </div>
 
@@ -10110,6 +10136,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
                   </div>
                   <div class="flex items-center gap-1 shrink-0">
                     <button type="button" onclick="nlgSpinOffAlbumItemToWIP(${item.id})" class="px-2.5 py-1 rounded bg-gradient-to-r from-purple-600 to-cyan-600 hover:from-purple-500 hover:to-cyan-500 text-white font-orbitron font-bold text-[9px] shadow-sm flex items-center gap-1 transition" title="Spin off into active WIP production car"><span>⚡</span> TO WIP</button>
+                    <button type="button" onclick="nlgAssignAlbumItemToExistingCar(${item.id})" class="px-2 py-1 rounded bg-amber-950/80 hover:bg-amber-700 text-amber-300 text-[10px] border border-amber-500/40" title="Move/Assign to an Existing Car (Hero or Slot)">🚗</button>
                     <button type="button" onclick="openDecalStudioFromAlbum(${item.id})"  class="px-2 py-1 rounded bg-cyan-950/80 hover:bg-cyan-700 text-cyan-300 text-[10px] border border-cyan-500/40" title="Generate Print-Ready Decals from this Image">🖨️</button>
                     <button type="button" onclick="openBlisterCardFromAlbum(${item.id})" class="px-2 py-1 rounded bg-purple-950/80 hover:bg-purple-700 text-purple-300 text-[10px] border border-purple-500/40" title="Open in Blister Card Builder">📦</button>
                     <a href="${item.image}" download="${(item.casting + '_' + item.title).toLowerCase().replace(/[^a-z0-9]+/g, '_')}.png" class="px-2 py-1 rounded bg-emerald-950/80 hover:bg-emerald-800 text-emerald-300 text-[10px] border border-emerald-500/40" title="Download PNG">⬇</a>
@@ -10725,18 +10752,34 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       document.getElementById('deployPhysicalStock').value = sellable;
       document.getElementById('deployPlanTotal').value = planTotal;
       document.getElementById('deployPlanChase').value = planChase;
-      document.getElementById('deployMsrp').value = b.price || 50;
-      document.getElementById('deploySeriesTitle').value = b.title || `Neon Llama Garage "${b.theme}" ${b.model} Custom 1/64`;
+      const isPkgOnly = b.buildMode === 'package';
+      document.getElementById('deployMsrp').value = b.price || (isPkgOnly ? 49.99 : 50);
+      const pkgBox = document.getElementById('deployPkgStrategyBox');
+      if (pkgBox) pkgBox.classList.toggle('hidden', !isPkgOnly);
+      const chkCardOnly = document.getElementById('deploySellCardOnly');
+      if (chkCardOnly) chkCardOnly.checked = b.sellCardOnlyVariant !== false;
+      const cardOnlyPriceInp = document.getElementById('deployCardOnlyPrice');
+      if (cardOnlyPriceInp) cardOnlyPriceInp.value = b.cardOnlyPrice || 14.99;
+
+      document.getElementById('deploySeriesTitle').value = b.title || (isPkgOnly
+        ? `Neon Llama Garage "${b.theme}" ${b.model} Custom Collector Package`
+        : `Neon Llama Garage "${b.theme}" ${b.model} Custom 1/64`);
       const ebayInp = document.getElementById('deployEbayTitle');
       if (ebayInp) {
-        ebayInp.value = b.ebayTitle || `Custom Hot Wheels ${b.model} "${b.theme}" 1/64 Real Riders Diecast`.slice(0, 80);
+        ebayInp.value = b.ebayTitle || (isPkgOnly
+          ? `Custom Collector Package for ${b.model} "${b.theme}" 1/64 Diecast + Card Option`
+          : `Custom Hot Wheels ${b.model} "${b.theme}" 1/64 Real Riders Diecast`).slice(0, 80);
       }
       document.getElementById('deployStripeLink').value = b.stripeLink || '';
-      document.getElementById('deployTags').value = b.tags || `Neon Llama Garage, custom diecast, ${b.model}, ${b.theme}, 1 64 scale, hot wheels custom, real riders, limited edition`;
+      document.getElementById('deployTags').value = b.tags || (isPkgOnly
+        ? `Neon Llama Garage, custom blister card, ${b.model}, ${b.theme}, custom packaging, 1 64 scale, collector card, limited edition`
+        : `Neon Llama Garage, custom diecast, ${b.model}, ${b.theme}, 1 64 scale, hot wheels custom, real riders, limited edition`);
 
       const descInp = document.getElementById('deployDescription');
       if (descInp) {
-        descInp.value = b.desc || `<p>Handcrafted custom 1/64 ${b.model} "${b.theme}" build from Neon Llama Garage, fitted with Real Rider rubber tires and custom collector packaging. Strictly limited to ${planTotal} handcrafted pieces.</p>`;
+        descInp.value = b.desc || (isPkgOnly
+          ? `<p>Factory 1/64 ${b.model} "${b.theme}" housed in bespoke Neon Llama Garage collector blister packaging, strictly limited to ${planTotal} numbered pieces ($49.99 complete packaged release). Also available as a Card-Only variation ($${Number(b.cardOnlyPrice || 14.99).toFixed(2)}) for collectors who want to card their own.</p>`
+          : `<p>Handcrafted custom 1/64 ${b.model} "${b.theme}" build from Neon Llama Garage, fitted with Real Rider rubber tires and custom collector packaging. Strictly limited to ${planTotal} handcrafted pieces.</p>`);
       }
 
       const localIso = b.launchDate
@@ -10745,8 +10788,42 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       document.getElementById('deployLaunchDate').value = localIso;
       nlgUpdateOmnichannelPhaseDates(localIso);
 
-      // Default or saved 4-phase copy
-      const defaultSc = b.socialCopy || {
+      // Default or saved 4-phase copy (Package-Only vs Full Custom strategies)
+      const defaultSc = b.socialCopy || (isPkgOnly ? {
+        teaser: {
+          ig: `New custom collector card hitting the Neon Llama studio... 👀 Custom "${b.theme}" packaging for the ${b.model}. Strictly ${planTotal} numbered cards (+ Card-Only option at $14.99). #neonllamagarage #customcard #diecastcollector`,
+          fb: `Sneak peek from the Neon Llama studio! Our custom "${b.theme}" collector packaging for the ${b.model} (${planTotal} numbered runs, $49.99 packaged / $14.99 card only) drops soon on neonllamagarage.com.`,
+          tt: `POV: Designing bespoke 1-of-${planTotal} "${b.theme}" collector packaging for the ${b.model} 🔥 #diecastcollector #customcard #neonllamagarage`,
+          x: `Card studio leak 👀 1-of-${planTotal} "${b.theme}" custom packaging for ${b.model} ($49.99 complete / $14.99 card only) → neonllamagarage.com`,
+          ytTitle: `1-of-${planTotal} Custom "${b.theme}" ${b.model} Collector Card Teaser #Shorts`,
+          ytDesc: `Coming soon at https://neonllamagarage.com — custom collector packaging for ${b.model} "${b.theme}" (packaged & card-only options).`
+        },
+        process: {
+          ig: `Behind the card design 🎨 Dialing in the typography, die-cut alignment & blister seal for the 1-of-${planTotal} "${b.theme}" ${b.model} package. #neonllamagarage #custompackaging #diecast`,
+          fb: `Inside the Neon Llama Card Studio: printing, trimming & blister-sealing the "${b.theme}" ${b.model} collector edition (Card-Only option also available for $14.99!).`,
+          tt: `Printing + die-cutting the 1-of-${planTotal} "${b.theme}" ${b.model} collector card 🔥 #customcard #diecast #packagingdesign`,
+          x: `Card Studio check 🎨 Custom 300 DPI "${b.theme}" blister card ready for the ${b.model}.`,
+          ytTitle: `Making the 1-of-${planTotal} "${b.theme}" ${b.model} Custom Card #Shorts`,
+          ytDesc: `Custom collector packaging for ${b.model} "${b.theme}" — VIP list at https://neonllamagarage.com`
+        },
+        reveal: {
+          ig: `FULL REVEAL 🔥 Meet the 1-of-${planTotal} "${b.theme}" ${b.model} sealed in custom collector art! Drops TOMORROW at 7PM CT at neonllamagarage.com ($49.99 packaged • $14.99 card only) 🦙⚡`,
+          fb: `24 HOURS OUT! Full reveal of our "${b.theme}" ${b.model} custom collector package. Available complete ($49.99) or Card-Only ($14.99) tomorrow at 7PM CT on neonllamagarage.com!`,
+          tt: `Full 360 reveal of the "${b.theme}" ${b.model} custom collector package! Complete or card-only tomorrow 7PM CT! #diecastcollector #customcard`,
+          x: `24 HOURS: "${b.theme}" ${b.model} custom collector package opens tomorrow 7PM CT ($49.99 / $14.99 card only) → neonllamagarage.com`,
+          ytTitle: `Full Reveal: "${b.theme}" ${b.model} Custom Collector Package #Shorts`,
+          ytDesc: `Set your alarm for tomorrow 7PM CT at https://neonllamagarage.com`
+        },
+        launch: {
+          ig: `🚨 LIVE IN THE VAULT NOW! Grab the "${b.theme}" ${b.model} complete in custom packaging ($49.99) OR grab the Card-Only variation ($14.99) at neonllamagarage.com! 🏛️🦙`,
+          fb: `🚀 LIVE NOW! Get the "${b.theme}" ${b.model} custom collector package ($49.99) or Card-Only variation ($14.99) at https://neonllamagarage.com!`,
+          tt: `IT'S LIVE! "${b.theme}" ${b.model} custom package & $14.99 card-only option just dropped at neonllamagarage.com! 🏃💨`,
+          x: `LIVE NOW 🚨 "${b.theme}" ${b.model} ($49.99 packaged / $14.99 card only) → https://neonllamagarage.com`,
+          ytTitle: `LIVE NOW: "${b.theme}" ${b.model} Custom Package Drop! #Shorts`,
+          pinTitle: `Custom Collector Package for ${b.model} "${b.theme}" — Neon Llama Garage`,
+          pinDesc: `Bespoke "${b.theme}" collector blister packaging for 1/64 ${b.model} by Neon Llama Garage ($49.99 packaged / $14.99 card only).`
+        }
+      } : {
         teaser: {
           ig: `Something wild is rolling out of the lab... 👀 Custom 1/64 "${b.theme}" ${b.model} on Real Riders. Strictly ${planTotal} units built. #neonllamagarage #hotwheelscustom #diecastcollector`,
           fb: `Sneak peek from the Neon Llama bench! Our custom 1/64 "${b.theme}" ${b.model} (${planTotal} handcrafted units) drops soon on neonllamagarage.com.`,
@@ -10780,7 +10857,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           pinTitle: `Custom 1/64 ${b.model} "${b.theme}" Limited Diecast — Neon Llama Garage`,
           pinDesc: `Handcrafted 1/64 ${b.model} "${b.theme}" custom diecast with Real Riders and collector blister card by Neon Llama Garage.`
         }
-      };
+      });
       nlgPopulateSocialCopyInputs(defaultSc);
       nlgSwitchSocialPhaseTab('teaser');
       nlgRefreshDeployReelBadges(b);
@@ -10816,7 +10893,9 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             totalStock: parseInt(document.getElementById('deployPhysicalStock')?.value || 8, 10),
             plannedTotal: parseInt(document.getElementById('deployPlanTotal')?.value || 8, 10),
             plannedChase: parseInt(document.getElementById('deployPlanChase')?.value || 0, 10),
-            price: parseFloat(document.getElementById('deployMsrp')?.value || 50),
+            price: parseFloat(document.getElementById('deployMsrp')?.value || (b.buildMode === 'package' ? 49.99 : 50)),
+            buildMode: b.buildMode || 'full',
+            cardOnlyPrice: parseFloat(document.getElementById('deployCardOnlyPrice')?.value || 14.99),
             photoUrls: [...new Set(photoUrls)].slice(0, 3)
           })
         });
@@ -10924,7 +11003,9 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         b.totalStock = parseInt(document.getElementById('deployPhysicalStock')?.value || 10, 10);
         b.plannedTotal = parseInt(document.getElementById('deployPlanTotal')?.value || b.totalStock, 10);
         b.plannedChase = parseInt(document.getElementById('deployPlanChase')?.value || 0, 10);
-        b.price = parseFloat(document.getElementById('deployMsrp')?.value || 50);
+        b.price = parseFloat(document.getElementById('deployMsrp')?.value || (b.buildMode === 'package' ? 49.99 : 50));
+        b.sellCardOnlyVariant = !!document.getElementById('deploySellCardOnly')?.checked;
+        b.cardOnlyPrice = parseFloat(document.getElementById('deployCardOnlyPrice')?.value || 14.99);
         b.stripeLink = document.getElementById('deployStripeLink')?.value?.trim() || '';
         const rawDesc = document.getElementById('deployDescription')?.value?.trim() || '';
         b.desc = rawDesc.startsWith('<p>') ? rawDesc : rawDesc.split('\n\n').map(p => `<p>${p.trim()}</p>`).join('');
@@ -11685,9 +11766,10 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
                     <div class="w-full h-16 rounded bg-black/60 overflow-hidden cursor-zoom-in flex items-center justify-center relative" onclick="openImageLightbox('${assetUrl}', '${(b.theme + ' — ' + slot.label + counterLabel).replace(/'/g, "\'")}')" >
                       <img src="${assetUrl}" class="w-full h-full object-contain group-hover:scale-105 transition" onerror="handleImageError(this, '${String(b.theme || '').replace(/'/g, "\'")}', '${String(b.model || '').replace(/'/g, "\'")}', '${String(b.color || '').replace(/'/g, "\'")}')" />
                     </div>
-                    <div class="flex items-center justify-between mt-1 pt-1 border-t border-slate-800 text-[8px] font-mono">
-                      <button type="button" onclick="nlgSelectHeroPreview('${assetUrl.replace(/'/g, "\'")}', '${(slot.label + counterLabel).replace(/'/g, "\'")}')" class="text-slate-400 hover:text-cyan-300 truncate max-w-[72px]" title="Preview in Hero Frame">${slot.tag}</button>
-                      <a href="${assetUrl}" download="${(b.theme + '_' + slot.tag + (mIdx ? '_' + (mIdx + 1) : '')).toLowerCase().replace(/[^a-z0-9]+/g, '_')}.jpg" onclick="event.stopPropagation()" class="text-cyan-400 hover:text-white" title="Download Asset">⬇</a>
+                    <div class="flex items-center justify-between mt-1 pt-1 border-t border-slate-800 text-[9px] font-mono gap-1">
+                      <button type="button" onclick="nlgSetBatchHeroFromAsset('${assetUrl.replace(/'/g, "\\'")}')" class="text-amber-300 hover:text-amber-200" title="Make this the Car Hero Shot">⭐ Hero</button>
+                      <button type="button" onclick="nlgMoveAssetToAlbum('${assetUrl.replace(/'/g, "\\'")}', '${(slot.label + counterLabel).replace(/'/g, "\\'")}')" class="text-purple-300 hover:text-purple-200" title="Send to Casting Albums">🖼️ Album</button>
+                      <button type="button" onclick="nlgDeleteBatchAsset('${slot.tag}', '${assetUrl.replace(/'/g, "\\'")}')" class="text-red-400 hover:text-red-300" title="Delete asset from slot">🗑</button>
                     </div>
                   </div>
                 `;
@@ -12231,6 +12313,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
     function renderMasterChecklist(b) {
       if (!b) return;
+      if (typeof nlgSyncBatchBuildModeUI === 'function') nlgSyncBatchBuildModeUI(b.buildMode || 'full');
       const container = document.getElementById('masterChecklistContainer');
       const toggleBtn = document.getElementById('btnToggleCompletedSteps');
       const laneBadge = document.getElementById('headerLaneBadge');
@@ -17009,6 +17092,140 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       await nlgPersistLayersNow();
       toggleModal('nlgLoadTemplateModal');
       if (typeof showToast === 'function') showToast(`Applied template "${rec.name}"!`, '📂');
+    }
+
+    // Global Full Custom vs Package-Only (Card Only) Mode Sync
+    function nlgSyncBatchBuildModeUI(mode) {
+      const m = mode === 'package' ? 'package' : 'full';
+      const bf = document.getElementById('btnBatchModeFull');
+      const bp = document.getElementById('btnBatchModePkg');
+      if (bf && bp) {
+        bf.className = m === 'full' ? 'px-2.5 py-1 rounded-md bg-cyan-600 text-white font-orbitron font-bold text-[10px] transition' : 'px-2.5 py-1 rounded-md text-slate-300 hover:text-white font-orbitron font-bold text-[10px] transition';
+        bp.className = m === 'package' ? 'px-2.5 py-1 rounded-md bg-purple-600 text-white font-orbitron font-bold text-[10px] transition' : 'px-2.5 py-1 rounded-md text-slate-300 hover:text-white font-orbitron font-bold text-[10px] transition';
+      }
+    }
+
+    function nlgSetBatchBuildMode(mode) {
+      const m = mode === 'package' ? 'package' : 'full';
+      const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
+      if (b) {
+        b.buildMode = m;
+        if (m === 'package') {
+          if (!b.price || b.price === 50) b.price = 49.99;
+          b.sellCardOnlyVariant = true;
+          if (!b.cardOnlyPrice) b.cardOnlyPrice = 14.99;
+        }
+        if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+        if (typeof renderFleetRows === 'function') renderFleetRows();
+      }
+      nlgSyncBatchBuildModeUI(m);
+      if (typeof nlgSetBackCopyMode === 'function') nlgSetBackCopyMode(m);
+      if (typeof showToast === 'function') showToast(m === 'package' ? 'Switched to 📦 Package-Only ($49.99 pkg / $14.99 card)' : 'Switched to 🏎️ Full Custom Build', '⚙️');
+    }
+
+    // Direct Asset Upload, Make Hero, Move to Album, Delete, and Album -> Car
+    let _nlgDirectUploadTag = 'IMG_LOOSE';
+    function nlgPromptDirectAssetUpload() {
+      const tag = prompt('Enter Asset Slot Tag (e.g. IMG_LOOSE, IMG_PKG_F, IMG_PKG_R, ART_CARD, ART_SIDE, DCL_ROOF):', 'IMG_LOOSE');
+      if (!tag || !tag.trim()) return;
+      _nlgDirectUploadTag = tag.trim().toUpperCase();
+      document.getElementById('nlgDirectAssetUploadInput')?.click();
+    }
+
+    function nlgHandleDirectAssetUpload(input) {
+      const file = input.files?.[0];
+      if (!file) return;
+      const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
+      if (!b) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const dataUrl = e.target.result;
+        if (!b.pipelineAssets) b.pipelineAssets = {};
+        if (!b.assets) b.assets = {};
+        b.pipelineAssets[_nlgDirectUploadTag] = dataUrl;
+        b.assets[_nlgDirectUploadTag] = dataUrl;
+        if (_nlgDirectUploadTag === 'IMG_LOOSE' || !b.hero || String(b.hero).startsWith('data:image/svg+xml')) {
+          b.hero = dataUrl;
+          b.heroPhoto = dataUrl;
+          await nlgSaveCarState({ heroPhotoDataUrl: dataUrl });
+        }
+        if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+        if (typeof renderFleetRows === 'function') renderFleetRows();
+        await nlgRenderAssetDrawer(b);
+        if (typeof showToast === 'function') showToast(`Added asset to [${_nlgDirectUploadTag}]!`, '📸');
+      };
+      reader.readAsDataURL(file);
+      input.value = '';
+    }
+
+    async function nlgSetBatchHeroFromAsset(url) {
+      const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
+      if (!b || !url) return;
+      b.hero = url;
+      b.heroPhoto = url;
+      if (!b.assets) b.assets = {};
+      b.assets.IMG_LOOSE = url;
+      await nlgSaveCarState({ heroPhotoDataUrl: url });
+      if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+      if (typeof renderFleetRows === 'function') renderFleetRows();
+      if (typeof nlgSelectHeroPreview === 'function') nlgSelectHeroPreview(url, 'Hero Shot');
+      if (typeof showToast === 'function') showToast('Updated Car Hero Shot!', '⭐');
+    }
+
+    async function nlgMoveAssetToAlbum(url, label) {
+      const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
+      if (!b || !url) return;
+      if (typeof saveToCastingAlbum === 'function') {
+        await saveToCastingAlbum({ casting: b.model || 'Custom', title: `${b.theme || 'Drop'} — ${label || 'Asset'}`, stage: label || 'Studio Shot', image: url });
+      } else if (typeof openCastingAlbumsDB === 'function') {
+        const db = await openCastingAlbumsDB();
+        await new Promise((res, rej) => {
+          const tx = db.transaction('items', 'readwrite');
+          tx.objectStore('items').add({ casting: b.model || 'Custom', title: `${b.theme || 'Drop'} — ${label || 'Asset'}`, stage: label || 'Studio Shot', image: url, createdAt: Date.now() });
+          tx.oncomplete = res; tx.onerror = rej;
+        });
+      }
+      if (typeof updateAlbumsCountBadge === 'function') updateAlbumsCountBadge();
+      if (typeof showToast === 'function') showToast('Saved photo to Casting Albums!', '🖼️');
+    }
+
+    async function nlgDeleteBatchAsset(tag, url) {
+      const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
+      if (!b || !confirm(`Remove this asset from [${tag}]?`)) return;
+      if (b.pipelineAssets && b.pipelineAssets[tag]) {
+        if (Array.isArray(b.pipelineAssets[tag])) b.pipelineAssets[tag] = b.pipelineAssets[tag].filter(u => u !== url);
+        else if (b.pipelineAssets[tag] === url) delete b.pipelineAssets[tag];
+      }
+      if (b.assets && b.assets[tag] === url) delete b.assets[tag];
+      if (Array.isArray(b.images)) b.images = b.images.filter(u => u !== url);
+      if (Array.isArray(b.driveFiles)) b.driveFiles = b.driveFiles.filter(df => df.thumb !== url);
+      if (b.hero === url) b.hero = '';
+      if (b.heroPhoto === url) b.heroPhoto = '';
+      if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+      if (typeof renderFleetRows === 'function') renderFleetRows();
+      await nlgRenderAssetDrawer(b);
+      if (typeof showToast === 'function') showToast(`Removed asset from [${tag}]`, '🗑');
+    }
+
+    async function nlgAssignAlbumItemToExistingCar(itemId) {
+      const items = await getAllAlbumItems();
+      const item = items.find(x => x.id === itemId);
+      if (!item || typeof workshopBatches === 'undefined' || !workshopBatches.length) return;
+      const listTxt = workshopBatches.slice(0, 15).map(b => `${b.id}: ${b.theme} (${b.model})`).join('\n');
+      const targetId = prompt(`Enter target Car Batch ID to assign this photo to:\n\n${listTxt}`, currentActiveBatchId || workshopBatches[0].id);
+      if (!targetId) return;
+      const b = workshopBatches.find(x => x.id.toUpperCase() === targetId.trim().toUpperCase());
+      if (!b) { alert('Batch ID not found.'); return; }
+      const slot = (prompt('Which slot? (IMG_LOOSE = Hero Shot, ART_CARD = Card Art, IMG_PKG_F = Front Card)', 'IMG_LOOSE') || 'IMG_LOOSE').trim().toUpperCase();
+      if (!b.pipelineAssets) b.pipelineAssets = {};
+      if (!b.assets) b.assets = {};
+      b.pipelineAssets[slot] = item.image;
+      b.assets[slot] = item.image;
+      if (slot === 'IMG_LOOSE') { b.hero = item.image; b.heroPhoto = item.image; }
+      if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+      if (typeof renderFleetRows === 'function') renderFleetRows();
+      if (currentActiveBatchId === b.id) await nlgRenderAssetDrawer(b);
+      if (typeof showToast === 'function') showToast(`Assigned album photo to ${b.id} [${slot}]!`, '🚗');
     }
   </script>
 </body>
