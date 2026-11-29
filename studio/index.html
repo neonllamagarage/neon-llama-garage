@@ -1680,6 +1680,14 @@
                 <span>💾 Save Card</span>
                 <span class="text-[9px] font-mono text-slate-400">Auto-save active</span>
               </button>
+              <button type="button" onclick="nlgSaveAsDefaultLayout(); nlgToggleSaveExportMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-amber-950/70 text-amber-300 font-orbitron font-bold text-[11px] flex items-center justify-between">
+                <span>⭐ Save as Default</span>
+                <span class="text-[9px] font-mono text-slate-400">Size + Side</span>
+              </button>
+              <button type="button" onclick="nlgResetDefaultLayout(); nlgToggleSaveExportMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 text-slate-300 font-bold text-[11px] flex items-center justify-between">
+                <span>↺ Reset Default</span>
+                <span class="text-[9px] font-mono text-slate-400">Factory layout</span>
+              </button>
               <div class="border-t border-slate-800 my-1"></div>
               <button type="button" onclick="nlgExportCardPng('front', false); nlgToggleSaveExportMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-pink-950/70 text-pink-300 font-orbitron font-bold text-[11px] flex items-center justify-between">
                 <span>🎴 Export Front</span>
@@ -14195,25 +14203,84 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const targetSide = side || nlgCardSide;
       const base = nlgBaseCfg(targetSide);
       const existing = nlgLayers[targetSide] || [];
-      // Convert whenever the side is still in legacy hardcoded mode (!base.blank),
-      // even if custom layers (e.g. a logo) were already added on top!
       if (base.blank && existing.length > 0) return;
-      if (base.blank && existing.length === 0) {
-        // Blank mode with no layers yet: only auto-populate if not explicitly blank
-        // Fall through to populate default editable layout
-      }
       const prevSide = nlgCardSide;
       nlgCardSide = targetSide;
       const customOnTop = existing.slice();
       nlgLayers[targetSide] = [];
-      if (targetSide === 'back') nlgApplyBackTemplate({ silent: true });
-      else nlgApplyFrontTemplate({ silent: true });
+      if (!nlgLoadSavedDefaultLayout(targetSide, { silent: true })) {
+        if (targetSide === 'back') nlgApplyBackTemplate({ silent: true });
+        else nlgApplyFrontTemplate({ silent: true });
+      }
       if (customOnTop.length) {
         nlgLayers[targetSide] = nlgLayers[targetSide].concat(customOnTop);
       }
       nlgBaseStore[targetSide] = nlgReadBaseUI();
       nlgCardSide = prevSide;
       nlgSaveLayers();
+    }
+
+    function nlgDefaultLayoutKey(fmt, side) {
+      return `nlg_default_layout_v1_${fmt || nlgCardFormat}_${side || nlgCardSide}`;
+    }
+
+    function nlgSaveAsDefaultLayout() {
+      nlgEnsureLayersLoaded();
+      const side = nlgCardSide;
+      const fmt = nlgCardFormat;
+      const layersCopy = (nlgLayers[side] || []).map(L => {
+        const c = Object.assign({}, L);
+        delete c._img;
+        return c;
+      });
+      const payload = {
+        layers: layersCopy,
+        base: nlgReadBaseUI(),
+        savedAt: Date.now()
+      };
+      try {
+        localStorage.setItem(nlgDefaultLayoutKey(fmt, side), JSON.stringify(payload));
+        if (typeof showToast === 'function') showToast(`Saved default layout for ${fmt.toUpperCase()} ${side.toUpperCase()}!`, '⭐');
+      } catch (e) {
+        if (typeof showToast === 'function') showToast('Could not save default layout (storage full).', '⚠️');
+      }
+    }
+
+    function nlgLoadSavedDefaultLayout(side, opts) {
+      const targetSide = side || nlgCardSide;
+      const fmt = nlgCardFormat;
+      try {
+        const raw = JSON.parse(localStorage.getItem(nlgDefaultLayoutKey(fmt, targetSide)) || 'null');
+        if (!raw || !Array.isArray(raw.layers) || !raw.layers.length) return false;
+        nlgWriteBaseUI(raw.base || { blank: true, c1: '#090c14', c2: '#070a11', grad: true, keepArt: targetSide === 'front' });
+        nlgLayers[targetSide] = raw.layers.map(L => {
+          const c = Object.assign({}, L, { id: nlgLayerSeq++ });
+          if (c.type === 'image') {
+            c._img = new Image();
+            c._img.onload = () => nlgDrawCard();
+            if (c.assetId) nlgAssetGet(c.assetId).then(a => { if (a) { c.src = a.dataUrl; c._img.src = a.dataUrl; } else if (c.src) c._img.src = c.src; });
+            else if (c.src) c._img.src = c.src;
+          }
+          return c;
+        });
+        nlgSelLayerId = null;
+        nlgRefreshLayerUI();
+        nlgDrawCard();
+        nlgSaveLayers();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function nlgResetDefaultLayout() {
+      const side = nlgCardSide;
+      const fmt = nlgCardFormat;
+      try { localStorage.removeItem(nlgDefaultLayoutKey(fmt, side)); } catch (e) {}
+      nlgLayers[side] = [];
+      if (side === 'back') nlgApplyBackTemplate({ silent: true });
+      else nlgApplyFrontTemplate({ silent: true });
+      if (typeof showToast === 'function') showToast(`Reset ${fmt.toUpperCase()} ${side.toUpperCase()} to factory default.`, '↺');
     }
 
     // One-click starting layout: every element is an ordinary layer you can restyle, move or delete.
@@ -14224,7 +14291,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     function nlgApplyBackTemplate(opts) {
       const silent = !!(opts && opts.silent);
       const spec = NLG_FORMATS[nlgCardFormat], w = spec.w, h = spec.h, mainline = nlgCardFormat === 'mainline';
-      const pad = mainline ? 64 : 84;
+      const pad = mainline ? 56 : 80;
       const c1 = document.getElementById('nlgInpColor1')?.value || '#ff0099', c2 = document.getElementById('nlgInpColor2')?.value || '#00f0ff';
       const theme = (document.getElementById('nlgInpTheme')?.value || 'CUSTOM SERIES').toUpperCase();
       const casting = (document.getElementById('nlgInpCasting')?.value || 'CUSTOM DIECAST').toUpperCase();
@@ -14236,63 +14303,76 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const A = (o) => nlgAddShapeLayer(Object.assign({ quiet: true, shape: 'rect', x: 0, y: 0 }, o));
       const T = (name, text, o) => { const L = nlgBaseLayer('text'); Object.assign(L, { name, text, font: NLG_FONTS[0][1], size: 24, color: isLight ? '#111827' : '#f8fafc', stroke: '#000000', strokeW: 0, glow: 0, glowColor: c1, bold: true, italic: false, align: 'left' }, o); nlgCurLayers().push(L); return L; };
       const cx = w / 2, R = w - pad;
-      // centerpiece logo
-      if (nlgBrandLogoImg) { const lh = mainline ? 345 : 405; const L = nlgBaseLayer('image'); Object.assign(L, { name: 'Neon Llama logo', isLogo: true, src: nlgBrandLogoImg.src, _img: nlgBrandLogoImg, bw: lh * (nlgBrandLogoImg.width / nlgBrandLogoImg.height), x: cx, y: (mainline ? 305 : 272) + lh / 2 }); nlgCurLayers().push(L); }
+      // centerpiece logo (positioned cleanly below J-hook cutout)
+      if (nlgBrandLogoImg) {
+        const lh = mainline ? 310 : 380;
+        const L = nlgBaseLayer('image');
+        Object.assign(L, { name: 'Neon Llama logo', isLogo: true, src: nlgBrandLogoImg.src, _img: nlgBrandLogoImg, bw: lh * (nlgBrandLogoImg.width / nlgBrandLogoImg.height), x: cx, y: (mainline ? 330 : 285) + lh / 2 });
+        nlgCurLayers().push(L);
+      }
       // header
       if (!mainline) {
-        A({ name: 'Age bar', bw: 7, bh: 118, x: pad + 3.5, y: 121, fill: c1 });
-        T('Age', '14+', { x: pad + 22, y: 90, size: 56, font: NLG_FONTS[0][1] });
-        T('Age sub', 'ADULT COLLECTOR\nCUSTOM 1:64 SCALE', { x: pad + 22, y: 150, size: 24, color: isLight ? '#475569' : '#94a3b8', italic: false });
+        A({ name: 'Age bar', bw: 7, bh: 110, x: pad + 3.5, y: 120, fill: c1 });
+        T('Age', '14+', { x: pad + 22, y: 92, size: 52, font: NLG_FONTS[0][1] });
+        T('Age sub', 'ADULT COLLECTOR\nCUSTOM 1:64 SCALE', { x: pad + 22, y: 148, size: 22, color: isLight ? '#475569' : '#94a3b8', italic: false });
       }
-      const trY = mainline ? 228 : 96;
-      A({ name: 'Tagline bar', bw: 7, bh: 108, x: R - 3.5, y: trY + 24, fill: c2 });
-      T('Tagline', 'FOR THE CUSTOM DIECAST COLLECTOR.', { x: R - 22, y: trY - 10, size: mainline ? 24 : 26, align: 'right' });
-      T('Tagline 2', 'DESIGNED & UV-PRINTED IN SMALL BATCHES.', { x: R - 22, y: trY + 24, size: mainline ? 20 : 22, color: isLight ? '#475569' : '#94a3b8', align: 'right' });
-      T('Website', 'NEONLLAMAGARAGE.COM', { x: R - 22, y: trY + 58, size: mainline ? 21 : 23, color: c2, font: NLG_FONTS[5][1], align: 'right' });
-      // divider + spec panel
-      const divY = mainline ? 682 : 698, specY = divY + 34, specH = 236;
+      const trY = mainline ? 235 : 96;
+      A({ name: 'Tagline bar', bw: 7, bh: mainline ? 92 : 104, x: R - 3.5, y: trY + 24, fill: c2 });
+      T('Tagline', 'FOR THE CUSTOM DIECAST COLLECTOR.', { x: R - 20, y: trY - 8, size: mainline ? 20 : 25, align: 'right' });
+      T('Tagline 2', 'DESIGNED & UV-PRINTED IN SMALL BATCHES.', { x: R - 20, y: trY + 22, size: mainline ? 17 : 21, color: isLight ? '#475569' : '#94a3b8', align: 'right' });
+      T('Website', 'NEONLLAMAGARAGE.COM', { x: R - 20, y: trY + 52, size: mainline ? 18 : 22, color: c2, font: NLG_FONTS[5][1], align: 'right' });
+      // divider + spec panel (non-overlapping left/right columns)
+      const divY = mainline ? 678 : 695, specY = divY + 30, specH = mainline ? 218 : 234;
       A({ name: 'Divider', bw: w - pad * 2, bh: 6, x: cx, y: divY + 3, fill: c1, fill2: c2, grad: 'h' });
       A({ name: 'Spec panel', shape: 'round', bw: w - pad * 2, bh: specH, radius: 24, x: cx, y: specY + specH / 2, fill: isLight ? '#0f172a' : '#ffffff', stroke: isLight ? '#0f172a' : '#ffffff', strokeW: 3, op: 0.07 });
-      T('Theme', theme, { x: pad + 36, y: specY + 118, size: 54, italic: true });
-      const rx = w - pad - 38;
-      T('Spec label', 'CUSTOM EDITION SPEC', { x: rx, y: specY + 46, size: 22, color: c2, font: NLG_FONTS[5][1], align: 'right' });
-      T('Casting', casting, { x: rx, y: specY + 100, size: mainline ? 36 : 44, italic: true, align: 'right' });
-      T('Run', 'RUN: ' + serial.replace(/\s+/g, '') + '  •  UV DIRECT PRINT', { x: rx, y: specY + 148, size: 23, color: isLight ? '#475569' : '#94a3b8', font: NLG_FONTS[5][1], align: 'right' });
-      T('Series', series, { x: rx, y: specY + 188, size: 21, color: c1, font: NLG_FONTS[5][1], align: 'right' });
-      // collect-the-garage row
-      const rowY = specY + specH + 62;
-      T('Collect heading', 'COLLECT THE GARAGE!  •  SMALL-BATCH CUSTOM DROPS', { x: pad, y: rowY - 12, size: mainline ? 29 : 34, italic: true });
-      const slotY = rowY + 26, slotGap = 24, slotW = (w - pad * 2 - slotGap * 2) / 3, slotH = 310;
+      T('Theme', theme, { x: pad + 32, y: specY + specH / 2, size: mainline ? 34 : 44, italic: true });
+      const rx = w - pad - 32;
+      T('Spec label', 'CUSTOM EDITION SPEC', { x: rx, y: specY + 42, size: mainline ? 18 : 21, color: c2, font: NLG_FONTS[5][1], align: 'right' });
+      T('Casting', casting, { x: rx, y: specY + 92, size: mainline ? 28 : 36, italic: true, align: 'right' });
+      T('Run', 'RUN: ' + serial.replace(/\s+/g, '') + '  •  UV DIRECT PRINT', { x: rx, y: specY + 138, size: mainline ? 18 : 22, color: isLight ? '#475569' : '#94a3b8', font: NLG_FONTS[5][1], align: 'right' });
+      T('Series', series, { x: rx, y: specY + 178, size: mainline ? 17 : 20, color: c1, font: NLG_FONTS[5][1], align: 'right' });
+      // collect-the-garage row (aspect-fit images inside slot boxes)
+      const rowY = specY + specH + 54;
+      T('Collect heading', 'COLLECT THE GARAGE!  •  SMALL-BATCH CUSTOM DROPS', { x: pad, y: rowY - 12, size: mainline ? 25 : 32, italic: true });
+      const slotY = rowY + 22, slotGap = mainline ? 18 : 24, slotW = (w - pad * 2 - slotGap * 2) / 3, slotH = mainline ? 290 : 310;
       const drop1 = (typeof nlgGarageDrops !== 'undefined' && nlgGarageDrops[0]) ? nlgGarageDrops[0] : null;
       const drop2 = (typeof nlgGarageDrops !== 'undefined' && nlgGarageDrops[1]) ? nlgGarageDrops[1] : null;
       const slotDefs = [
-        { img: nlgCardArtImg, label: casting.slice(0, 20), sub: 'FEATURED RELEASE', imgName: 'Featured art' },
-        { img: drop1?.img || null, label: drop1?.label || 'MYSTERY DROP', sub: drop1?.sub || 'NEON LLAMA ARCHIVE', imgName: drop1?.label || 'Garage drop 2' },
-        { img: drop2?.img || null, label: drop2?.label || 'LIMITED CUSTOM', sub: drop2?.sub || 'COMING SOON', imgName: drop2?.label || 'Garage drop 3' }
+        { img: nlgCardArtImg, label: casting.slice(0, 18), sub: 'FEATURED RELEASE', imgName: 'Featured art' },
+        { img: drop1?.img || null, label: (drop1?.label || 'MYSTERY DROP').slice(0, 18), sub: (drop1?.sub || 'NEON LLAMA ARCHIVE').slice(0, 20), imgName: drop1?.label || 'Garage drop 2' },
+        { img: drop2?.img || null, label: (drop2?.label || 'LIMITED CUSTOM').slice(0, 18), sub: (drop2?.sub || 'COMING SOON').slice(0, 20), imgName: drop2?.label || 'Garage drop 3' }
       ];
+      const maxImgW = slotW - 28, maxImgH = slotH - 105;
       slotDefs.forEach((sd, i) => {
         const sx = pad + i * (slotW + slotGap) + slotW / 2;
         A({ name: 'Slot ' + (i + 1), shape: 'round', bw: slotW, bh: slotH, radius: 20, x: sx, y: slotY + slotH / 2, fill: isLight ? '#0f172a' : '#ffffff', stroke: i === 0 ? c1 : (isLight ? '#0f172a' : '#ffffff'), strokeW: i === 0 ? 4 : 2.5, op: 0.07 });
-        if (sd.img) { const L = nlgBaseLayer('image'); Object.assign(L, { name: sd.imgName, src: sd.img.src, _img: sd.img, bw: slotW - 28, x: sx, y: slotY + (slotH - 96) / 2 + 14 }); nlgCurLayers().push(L); }
-        T('Slot label ' + (i + 1), sd.label, { x: sx, y: slotY + slotH - 46, size: mainline ? 19 : 22, align: 'center' });
-        T('Slot sub ' + (i + 1), sd.sub, { x: sx, y: slotY + slotH - 20, size: 17, color: i === 0 ? c2 : (isLight ? '#475569' : '#94a3b8'), font: NLG_FONTS[5][1], align: 'center' });
+        if (sd.img) {
+          const natW = sd.img.naturalWidth || sd.img.width || 300;
+          const natH = sd.img.naturalHeight || sd.img.height || 400;
+          const fitW = Math.min(maxImgW, maxImgH * (natW / natH));
+          const L = nlgBaseLayer('image');
+          Object.assign(L, { name: sd.imgName, src: sd.img.src, _img: sd.img, bw: fitW, x: sx, y: slotY + 14 + maxImgH / 2 });
+          nlgCurLayers().push(L);
+        }
+        T('Slot label ' + (i + 1), sd.label, { x: sx, y: slotY + slotH - 46, size: mainline ? 17 : 21, align: 'center' });
+        T('Slot sub ' + (i + 1), sd.sub, { x: sx, y: slotY + slotH - 20, size: mainline ? 14 : 16, color: i === 0 ? c2 : (isLight ? '#475569' : '#94a3b8'), font: NLG_FONTS[5][1], align: 'center' });
       });
-      // fine print
-      const legalY = slotY + slotH + 46;
-      T('Fine print', 'Each custom diecast is individually hand-finished and UV-printed in strictly limited runs.\nColors, wheels, and custom graphics may vary slightly between hand-built pieces.\nWARNING: CHOKING HAZARD — Small parts. Adult collector custom (Ages 14+). Not a toy.\nCustom modified collectible by Neon Llama Garage. Independent custom studio artwork;\nnot affiliated with, sponsored by, or endorsed by Mattel, Inc. or vehicle manufacturers.', { x: pad, y: legalY + 64, size: mainline ? 18.5 : 21, color: isLight ? '#475569' : '#94a3b8', bold: false, lh: 1.5 });
+      // fine print (sized cleanly to fit card width)
+      const legalY = slotY + slotH + 40;
+      T('Fine print', 'Each custom diecast is individually hand-finished and UV-printed in strictly limited runs.\nColors, wheels, and custom graphics may vary slightly between hand-built pieces.\nWARNING: CHOKING HAZARD — Small parts. Adult collector custom (Ages 14+). Not a toy.\nCustom modified collectible by Neon Llama Garage. Independent custom studio artwork;\nnot affiliated with, sponsored by, or endorsed by Mattel, Inc. or vehicle manufacturers.', { x: pad, y: legalY + 62, size: mainline ? 15.5 : 19, color: isLight ? '#475569' : '#94a3b8', bold: false, lh: 1.5 });
       // footer
-      const botDivY = h - 318, botY = botDivY + 28, boxH = 224, sealW = mainline ? 515 : 630;
+      const botDivY = h - 314, botY = botDivY + 26, boxH = 220, sealW = mainline ? 490 : 620;
       A({ name: 'Footer rule', bw: w - pad * 2, bh: 2.5, x: cx, y: botDivY, fill: isLight ? '#0f172a' : '#ffffff', op: 0.15 });
       A({ name: 'Seal box', shape: 'round', bw: sealW, bh: boxH, radius: 20, x: pad + sealW / 2, y: botY + boxH / 2, fill: isLight ? '#0b0f19' : '#ffffff', op: isLight ? 1 : 0.06 });
       A({ name: 'Seal accent', bw: 14, bh: boxH, x: pad + 7, y: botY + boxH / 2, fill: c1, fill2: c2, grad: 'v' });
-      T('Seal title', 'NEON LLAMA GARAGE', { x: pad + 36, y: botY + 66, size: mainline ? 34 : 40, italic: true, color: '#ffffff' });
-      T('Seal site', 'NEONLLAMAGARAGE.COM', { x: pad + 36, y: botY + 110, size: 24, color: c2, font: NLG_FONTS[5][1] });
-      T('Seal tag', 'HAND-CRAFTED 1:64 CUSTOMS', { x: pad + 36, y: botY + 150, size: 20, color: '#94a3b8', font: NLG_FONTS[5][1] });
-      T('SKU', 'SKU: ' + ('NLG-' + theme.replace(/[^A-Z0-9]/g, '').slice(0, 4) + '-' + serial.replace(/[^0-9]/g, '').slice(0, 4)), { x: pad + 36, y: botY + 190, size: 20, color: c1, font: NLG_FONTS[5][1] });
+      T('Seal title', 'NEON LLAMA GARAGE', { x: pad + 34, y: botY + 64, size: mainline ? 32 : 38, italic: true, color: '#ffffff' });
+      T('Seal site', 'NEONLLAMAGARAGE.COM', { x: pad + 34, y: botY + 108, size: mainline ? 21 : 24, color: c2, font: NLG_FONTS[5][1] });
+      T('Seal tag', 'HAND-CRAFTED 1:64 CUSTOMS', { x: pad + 34, y: botY + 148, size: mainline ? 18 : 20, color: '#94a3b8', font: NLG_FONTS[5][1] });
+      T('SKU', 'SKU: ' + ('NLG-' + theme.replace(/[^A-Z0-9]/g, '').slice(0, 4) + '-' + serial.replace(/[^0-9]/g, '').slice(0, 4)), { x: pad + 34, y: botY + 186, size: mainline ? 18 : 20, color: c1, font: NLG_FONTS[5][1] });
       const qrBoxW = boxH - 22, qrX = w - pad - qrBoxW, mid = (pad + sealW + qrX) / 2;
-      T('Age warning', 'AGES 14+', { x: mid, y: botY + 188, size: 20, color: isLight ? '#475569' : '#94a3b8', font: NLG_FONTS[5][1], align: 'center' });
-      A({ name: 'No-small-parts ring', shape: 'ellipse', bw: 104, bh: 104, x: mid, y: botY + 94, fill: isLight ? '#f1f3f7' : '#0b0f19', stroke: '#ef4444', strokeW: 8 });
-      T('Warning text', '0-3', { x: mid, y: botY + 94, size: 28, align: 'center' });
+      T('Age warning', 'AGES 14+', { x: mid, y: botY + 184, size: mainline ? 18 : 20, color: isLight ? '#475569' : '#94a3b8', font: NLG_FONTS[5][1], align: 'center' });
+      A({ name: 'No-small-parts ring', shape: 'ellipse', bw: 98, bh: 98, x: mid, y: botY + 92, fill: isLight ? '#f1f3f7' : '#0b0f19', stroke: '#ef4444', strokeW: 8 });
+      T('Warning text', '0-3', { x: mid, y: botY + 92, size: 26, align: 'center' });
       const q = nlgBaseLayer('qr'); Object.assign(q, { name: 'QR code', isLogo: true, bw: boxH, x: qrX + qrBoxW / 2, y: botY + boxH / 2 }); nlgCurLayers().push(q);
       nlgSelLayerId = null; nlgRefreshLayerUI(); nlgDrawCard(); nlgSaveLayers();
     }
