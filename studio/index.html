@@ -8113,7 +8113,12 @@
             }));
           }
           if (copy.hero && copy.hero.startsWith('data:image/') && copy.hero.length > 25000) {
-            copy.hero = copy.heroThumbnail || '[stored_in_indexeddb]';
+            if (!copy.heroThumbnail && typeof nlgEnsureHeroThumbnail === 'function') {
+              nlgEnsureHeroThumbnail(b);
+            }
+            copy.hero = copy.heroThumbnail || '';
+          } else if (copy.hero === '[stored_in_indexeddb]') {
+            copy.hero = copy.heroThumbnail || '';
           }
           if (copy.heroPhoto) copy.heroPhoto = trimImg(copy.heroPhoto);
           if (copy.cardArtDataUrl) copy.cardArtDataUrl = trimImg(copy.cardArtDataUrl);
@@ -11251,7 +11256,8 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           statusBadge = `<span class="text-yellow-400 font-bold">STAGE ${b.currentStep || 1}: CONCEPT</span>`;
         }
 
-        const heroSrc = (b && b.hero && typeof b.hero === 'string' && b.hero.length > 0) ? b.hero : 'assets/showcase_purple_haze.png';
+        const rawHero = (b && typeof b.hero === 'string') ? b.hero : '';
+        const heroSrc = (rawHero && rawHero !== '[stored_in_indexeddb]') ? rawHero : ((b && b.heroThumbnail && b.heroThumbnail.length > 0) ? b.heroThumbnail : 'assets/showcase_purple_haze.png');
         const isSvg = heroSrc.startsWith('data:image/svg');
         const imgBg = isSvg ? 'bg-[#07090e] border border-slate-800' : 'bg-gradient-to-b from-slate-100 to-slate-200 border border-slate-300/40';
 
@@ -17349,10 +17355,50 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (typeof showToast === 'function') showToast(`Assigned album photo to ${b.id} [${slot}]!`, '🚗');
     }
 
-    // Auto-recover any cars saved in IndexedDB (carStates or Card Builder layers) that were dropped by localStorage quota
+    const _nlgThumbPending = new Set();
+    function nlgEnsureHeroThumbnail(b) {
+      if (!b || !b.id || _nlgThumbPending.has(b.id)) return;
+      const src = b.hero || b.heroPhoto || b.cardArtDataUrl;
+      if (!src || !src.startsWith('data:image/') || src.length <= 25000) return;
+      if (b.heroThumbnail && b.heroThumbnail.length > 0 && b.heroThumbnail.length <= 25000) return;
+      _nlgThumbPending.add(b.id);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxW = 240;
+          const k = Math.min(1, maxW / Math.max(1, img.naturalWidth || maxW));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round((img.naturalWidth || maxW) * k));
+          c.height = Math.max(1, Math.round((img.naturalHeight || maxW) * k));
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          b.heroThumbnail = c.toDataURL('image/jpeg', 0.72);
+          saveBatchesToStorage();
+        } catch (e) {}
+      };
+      img.src = src;
+    }
+
+    async function nlgExtractHeroFromLayers(layers) {
+      if (!Array.isArray(layers)) return '';
+      const imgLayers = layers.filter(L => L && L.type === 'image' && !L.isLogo && !String(L.name || '').startsWith('Tile '));
+      for (const L of imgLayers) {
+        if (L.assetId && typeof nlgAssetGet === 'function') {
+          const rec = await nlgAssetGet(L.assetId);
+          if (rec && rec.dataUrl) return rec.dataUrl;
+        }
+        if (L.src && typeof L.src === 'string' && L.src.length > 10 && !L.src.includes('logo')) return L.src;
+      }
+      return '';
+    }
+
+    // Auto-recover any cars saved in IndexedDB (carStates or Card Builder layers) AND hydrate missing thumbnails
     async function nlgRecoverBatchesFromIndexedDB() {
       if (typeof workshopBatches === 'undefined') return 0;
       let recovered = 0;
+      let hydrated = 0;
       try {
         const db = await nlgOpenStateDB();
         const states = await new Promise((res) => {
@@ -17360,6 +17406,21 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           req.onsuccess = () => res(req.result || []);
           req.onerror = () => res([]);
         });
+        const stateById = new Map();
+        for (const st of states) {
+          if (st?.batchId) stateById.set(st.batchId, st);
+        }
+
+        const allAssets = await nlgAssetTx('readonly', st => st.getAll());
+        const layersById = new Map();
+        for (const rec of (allAssets || [])) {
+          const rid = String(rec?.id || '');
+          if (!rid.startsWith('__layers__nlg_card_layers_v1_')) continue;
+          const id = rid.replace('__layers__nlg_card_layers_v1_', '');
+          if (id && id !== 'default') layersById.set(id, rec.payload);
+        }
+
+        // 1. Recover any missing batches from carStates
         for (const st of states) {
           const id = st?.batchId;
           if (!id || id === 'default') continue;
@@ -17367,7 +17428,12 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           const theme = st.theme || 'Recovered Card';
           const model = st.casting || 'Custom Casting';
           const isPkg = /brick\s*shop/i.test(theme) || /brick\s*shop/i.test(model);
-          workshopBatches.unshift({
+          let heroImg = st.heroPhotoDataUrl || st.cardArtDataUrl || st.pipelineAssets?.HERO || st.subIdeas?.[0]?.img || '';
+          if (!heroImg && layersById.has(id)) {
+            const p = layersById.get(id);
+            heroImg = await nlgExtractHeroFromLayers([...(p?.front || []), ...(p?.back || [])]);
+          }
+          const nb = {
             id,
             theme,
             model,
@@ -17381,24 +17447,24 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             sellCardOnlyVariant: isPkg,
             cardOnlyPrice: 14.99,
             qty: '10 Reg • 1 Chase',
-            hero: st.heroPhotoDataUrl || st.cardArtDataUrl || '',
+            hero: heroImg,
             completedSteps: [1]
-          });
+          };
+          workshopBatches.unshift(nb);
+          if (heroImg) nlgEnsureHeroThumbnail(nb);
           recovered++;
         }
-        // Also check __layers__nlg_card_layers_v1_* in nlg_assets_v1
-        const allAssets = await nlgAssetTx('readonly', st => st.getAll());
-        for (const rec of (allAssets || [])) {
-          const rid = String(rec?.id || '');
-          if (!rid.startsWith('__layers__nlg_card_layers_v1_')) continue;
-          const id = rid.replace('__layers__nlg_card_layers_v1_', '');
-          if (!id || id === 'default' || workshopBatches.some(b => b.id === id)) continue;
-          const layers = [...(rec.payload?.front || []), ...(rec.payload?.back || [])];
+
+        // 2. Recover any missing batches from Card Builder layers
+        for (const [id, payload] of layersById.entries()) {
+          if (workshopBatches.some(b => b.id === id)) continue;
+          const layers = [...(payload?.front || []), ...(payload?.back || [])];
           const findTxt = (nm) => layers.find(L => L.type === 'text' && L.name === nm)?.text || '';
           const theme = findTxt('Theme') || findTxt('Title') || 'Recovered Card';
           const model = findTxt('Casting name') || findTxt('Casting') || 'Custom Casting';
           const isPkg = /brick\s*shop/i.test(theme) || /brick\s*shop/i.test(model);
-          workshopBatches.unshift({
+          const heroImg = await nlgExtractHeroFromLayers(layers);
+          const nb = {
             id,
             theme,
             model,
@@ -17412,20 +17478,52 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             sellCardOnlyVariant: isPkg,
             cardOnlyPrice: 14.99,
             qty: '10 Reg • 1 Chase',
-            hero: '',
+            hero: heroImg,
             completedSteps: [1]
-          });
+          };
+          workshopBatches.unshift(nb);
+          if (heroImg) nlgEnsureHeroThumbnail(nb);
           recovered++;
         }
-        if (recovered > 0) {
+
+        // 3. Hydrate hero images for existing batches whose hero was stripped or fell back to showcase_purple_haze
+        for (const b of workshopBatches) {
+          const needsHero = !b.hero || b.hero === '[stored_in_indexeddb]' || (b.hero === 'assets/showcase_purple_haze.png' && b.id !== 'B-001');
+          if (!needsHero) {
+            if (b.hero && b.hero.startsWith('data:image/') && b.hero.length > 25000 && !b.heroThumbnail) {
+              nlgEnsureHeroThumbnail(b);
+            }
+            continue;
+          }
+          const st = stateById.get(b.id);
+          let found = (st && (st.heroPhotoDataUrl || st.cardArtDataUrl || st.pipelineAssets?.HERO || st.subIdeas?.[0]?.img)) || '';
+          if (!found && layersById.has(b.id)) {
+            const p = layersById.get(b.id);
+            found = await nlgExtractHeroFromLayers([...(p?.front || []), ...(p?.back || [])]);
+          }
+          if (found && found !== '[stored_in_indexeddb]') {
+            b.hero = found;
+            nlgEnsureHeroThumbnail(b);
+            hydrated++;
+          } else if (b.hero === '[stored_in_indexeddb]') {
+            b.hero = b.heroThumbnail || '';
+          }
+        }
+
+        if (recovered > 0 || hydrated > 0) {
           saveBatchesToStorage();
           if (typeof renderFleetRows === 'function') renderFleetRows();
-          if (typeof showToast === 'function') showToast(`Recovered ${recovered} car(s) from IndexedDB!`, '🛟');
+          if (typeof showToast === 'function') {
+            const parts = [];
+            if (recovered > 0) parts.push(`recovered ${recovered} car(s)`);
+            if (hydrated > 0) parts.push(`restored ${hydrated} photo(s)`);
+            showToast(`IndexedDB: ${parts.join(' & ')}!`, '🛟');
+          }
         }
       } catch (e) {
         console.warn('IndexedDB batch recovery error:', e);
       }
-      return recovered;
+      return recovered + hydrated;
     }
 
     setTimeout(() => { nlgRecoverBatchesFromIndexedDB(); }, 800);
