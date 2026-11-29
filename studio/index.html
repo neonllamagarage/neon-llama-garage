@@ -1903,6 +1903,18 @@
                 <label>Rotate <input type="range" id="nlgLpRot" min="-180" max="180" oninput="nlgLayerSet('rot', this.value)" class="w-full accent-pink-500" /></label>
                 <label>Opacity <input type="range" id="nlgLpOp" min="0" max="100" oninput="nlgLayerSet('op', this.value)" class="w-full accent-pink-500" /></label>
               </div>
+              <div id="nlgLpImageBlock" class="hidden space-y-2 text-[11px] text-slate-400 border-t border-slate-800/80 pt-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] font-orbitron font-bold text-cyan-300">✂️ CROP IMAGE / LOGO (%)</span>
+                  <button type="button" onclick="nlgResetImageCrop()" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] text-slate-300 hover:text-white">↺ Reset Crop</button>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <label>Top <span id="nlgLpCropTVal" class="font-mono text-white">0%</span> <input type="range" id="nlgLpCropT" min="0" max="45" value="0" oninput="nlgImageCropSet('t', this.value)" class="w-full accent-cyan-400" /></label>
+                  <label>Bottom <span id="nlgLpCropBVal" class="font-mono text-white">0%</span> <input type="range" id="nlgLpCropB" min="0" max="45" value="0" oninput="nlgImageCropSet('b', this.value)" class="w-full accent-cyan-400" /></label>
+                  <label>Left <span id="nlgLpCropLVal" class="font-mono text-white">0%</span> <input type="range" id="nlgLpCropL" min="0" max="45" value="0" oninput="nlgImageCropSet('l', this.value)" class="w-full accent-cyan-400" /></label>
+                  <label>Right <span id="nlgLpCropRVal" class="font-mono text-white">0%</span> <input type="range" id="nlgLpCropR" min="0" max="45" value="0" oninput="nlgImageCropSet('r', this.value)" class="w-full accent-cyan-400" /></label>
+                </div>
+              </div>
               <div id="nlgLpTextBlock" class="hidden space-y-2 text-[11px] text-slate-400">
                 <textarea id="nlgLpText" rows="2" oninput="nlgLayerSet('text', this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-white text-xs outline-none focus:border-pink-500"></textarea>
                 <div class="grid grid-cols-2 gap-2">
@@ -14251,37 +14263,72 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       nlgSaveLayers();
     }
 
+    const _nlgDefaultLayoutCache = {};
+
     function nlgDefaultLayoutKey(fmt, side) {
       return `nlg_default_layout_v1_${fmt || nlgCardFormat}_${side || nlgCardSide}`;
     }
 
-    function nlgSaveAsDefaultLayout() {
+    async function nlgPreloadDefaultLayoutsCache() {
+      const combos = [['premium', 'front'], ['premium', 'back'], ['mainline', 'front'], ['mainline', 'back']];
+      await Promise.all(combos.map(async ([fmt, sd]) => {
+        const key = nlgDefaultLayoutKey(fmt, sd);
+        if (_nlgDefaultLayoutCache[key]) return;
+        try {
+          const rec = await nlgAssetGet('__default__' + key);
+          if (rec && rec.payload) { _nlgDefaultLayoutCache[key] = rec.payload; return; }
+        } catch (e) {}
+        try {
+          const raw = JSON.parse(localStorage.getItem(key) || 'null');
+          if (raw && Array.isArray(raw.layers)) _nlgDefaultLayoutCache[key] = raw;
+        } catch (e) {}
+      }));
+    }
+
+    async function nlgSaveAsDefaultLayout() {
       nlgEnsureLayersLoaded();
       const side = nlgCardSide;
       const fmt = nlgCardFormat;
-      const layersCopy = (nlgLayers[side] || []).map(L => {
+      const key = nlgDefaultLayoutKey(fmt, side);
+      const layersCopy = await Promise.all((nlgLayers[side] || []).map(async (L) => {
         const c = Object.assign({}, L);
         delete c._img;
+        if (c.type === 'image' && c.src && String(c.src).startsWith('data:') && !c.assetId) {
+          const id = await nlgAssetSave(c.name || 'layer', c.src);
+          if (id) c.assetId = id;
+        }
+        if (c.assetId) delete c.src;
         return c;
-      });
+      }));
       const payload = {
         layers: layersCopy,
         base: nlgReadBaseUI(),
         savedAt: Date.now()
       };
+      _nlgDefaultLayoutCache[key] = payload;
       try {
-        localStorage.setItem(nlgDefaultLayoutKey(fmt, side), JSON.stringify(payload));
+        await nlgAssetTx('readwrite', st => st.put({ id: '__default__' + key, name: key, payload, ts: Date.now() }));
         if (typeof showToast === 'function') showToast(`Saved default layout for ${fmt.toUpperCase()} ${side.toUpperCase()}!`, '⭐');
       } catch (e) {
-        if (typeof showToast === 'function') showToast('Could not save default layout (storage full).', '⚠️');
+        try {
+          localStorage.setItem(key, JSON.stringify(payload));
+          if (typeof showToast === 'function') showToast(`Saved default layout for ${fmt.toUpperCase()} ${side.toUpperCase()}!`, '⭐');
+        } catch (e2) {
+          if (typeof showToast === 'function') showToast('Could not save default layout (storage full).', '⚠️');
+        }
       }
     }
 
     function nlgLoadSavedDefaultLayout(side, opts) {
       const targetSide = side || nlgCardSide;
       const fmt = nlgCardFormat;
+      const key = nlgDefaultLayoutKey(fmt, targetSide);
       try {
-        const raw = JSON.parse(localStorage.getItem(nlgDefaultLayoutKey(fmt, targetSide)) || 'null');
+        let raw = _nlgDefaultLayoutCache[key] || null;
+        if (!raw) {
+          raw = JSON.parse(localStorage.getItem(key) || 'null');
+          if (raw) _nlgDefaultLayoutCache[key] = raw;
+        }
         if (!raw || !Array.isArray(raw.layers) || !raw.layers.length) return false;
         nlgWriteBaseUI(raw.base || { blank: true, c1: '#090c14', c2: '#070a11', grad: true, keepArt: targetSide === 'front' });
         nlgLayers[targetSide] = raw.layers.map(L => {
@@ -14304,10 +14351,13 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       }
     }
 
-    function nlgResetDefaultLayout() {
+    async function nlgResetDefaultLayout() {
       const side = nlgCardSide;
       const fmt = nlgCardFormat;
-      try { localStorage.removeItem(nlgDefaultLayoutKey(fmt, side)); } catch (e) {}
+      const key = nlgDefaultLayoutKey(fmt, side);
+      delete _nlgDefaultLayoutCache[key];
+      try { await nlgAssetTx('readwrite', st => st.delete('__default__' + key)); } catch (e) {}
+      try { localStorage.removeItem(key); } catch (e) {}
       nlgLayers[side] = [];
       if (side === 'back') nlgApplyBackTemplate({ silent: true });
       else nlgApplyFrontTemplate({ silent: true });
@@ -14445,8 +14495,13 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (L.type === 'shape') return { w: L.bw * L.s, h: L.bh * L.s, ox: -L.bw * L.s / 2 };
       if (L.type === 'qr') { const h = L.bw * L.s; return { w: h - 22 * L.s, h, ox: -(h - 22 * L.s) / 2 }; }
       if (L.type === 'image') {
-        const im = L._img; const w = L.bw * L.s;
-        const h = im && im.naturalWidth ? w * im.naturalHeight / im.naturalWidth : w;
+        const im = L._img;
+        const c = L.crop || { t: 0, r: 0, b: 0, l: 0 };
+        const fw = Math.max(0.05, 1 - ((c.l || 0) + (c.r || 0)) / 100);
+        const fh = Math.max(0.05, 1 - ((c.t || 0) + (c.b || 0)) / 100);
+        const fullW = L.bw * L.s;
+        const fullH = im && im.naturalWidth ? fullW * im.naturalHeight / im.naturalWidth : fullW;
+        const w = fullW * fw, h = fullH * fh;
         return { w, h, ox: -w / 2 };
       }
       const lines = String(L.text || ' ').split('\n');
@@ -14476,7 +14531,15 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         ctx.translate(L.x, L.y); ctx.rotate(L.rot * Math.PI / 180);
         if (L.type === 'image') {
           const im = L._img;
-          if (im && im.complete && im.naturalWidth) { const b = nlgLayerBox(L); ctx.drawImage(im, -b.w / 2, -b.h / 2, b.w, b.h); }
+          if (im && im.complete && im.naturalWidth) {
+            const b = nlgLayerBox(L);
+            const c = L.crop || { t: 0, r: 0, b: 0, l: 0 };
+            const sx = im.naturalWidth * ((c.l || 0) / 100);
+            const sy = im.naturalHeight * ((c.t || 0) / 100);
+            const sw = Math.max(1, im.naturalWidth * Math.max(0.05, 1 - ((c.l || 0) + (c.r || 0)) / 100));
+            const sh = Math.max(1, im.naturalHeight * Math.max(0.05, 1 - ((c.t || 0) + (c.b || 0)) / 100));
+            ctx.drawImage(im, sx, sy, sw, sh, -b.w / 2, -b.h / 2, b.w, b.h);
+          }
         } else if (L.type === 'qr') {
           const h = L.bw * L.s; nlgDrawRealQRCode(ctx, -(h - 22 * L.s) / 2, -h / 2, h);
         } else if (L.type === 'shape') nlgDrawShapeLayer(ctx, L);
@@ -14668,8 +14731,22 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (nmEl) nmEl.innerText = (L.type === 'text' ? (String(L.text || '').split('\n')[0].slice(0, 22) || 'TEXT') : (L.name || L.type)).toUpperCase();
       const visBtn = document.getElementById('nlgLpVisBtn');
       if (visBtn) visBtn.innerText = L.hidden ? '🚫 Hidden' : '👁️ Visible';
+      const imgBlk = document.getElementById('nlgLpImageBlock');
+      if (imgBlk) imgBlk.classList.toggle('hidden', L.type !== 'image');
       document.getElementById('nlgLpTextBlock').classList.toggle('hidden', L.type !== 'text');
       document.getElementById('nlgLpShapeBlock').classList.toggle('hidden', L.type !== 'shape');
+      if (L.type === 'image') {
+        const c = L.crop || { t: 0, r: 0, b: 0, l: 0 };
+        const setC = (k, id, vid) => {
+          const el = document.getElementById(id), vel = document.getElementById(vid);
+          if (el) el.value = c[k] || 0;
+          if (vel) vel.innerText = (c[k] || 0) + '%';
+        };
+        setC('t', 'nlgLpCropT', 'nlgLpCropTVal');
+        setC('b', 'nlgLpCropB', 'nlgLpCropBVal');
+        setC('l', 'nlgLpCropL', 'nlgLpCropLVal');
+        setC('r', 'nlgLpCropR', 'nlgLpCropRVal');
+      }
       if (L.type === 'shape') {
         const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
         set('nlgLpShape', L.shape); set('nlgLpBw', L.bw); set('nlgLpBh', L.bh); set('nlgLpRadius', L.radius);
@@ -15586,6 +15663,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
           nlgRenderSavedWordmarksShelf();
           nlgShuffleGarageDrops();
+          await nlgPreloadDefaultLayoutsCache();
           nlgEnsureEditableElements(nlgCardSide);
           nlgRefreshLayerUI();
           nlgDrawCard();
@@ -15866,6 +15944,28 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (!L) return;
       nlgLayerSet('hidden', !L.hidden);
       nlgRefreshLayerUI();
+    }
+
+    function nlgImageCropSet(edge, val) {
+      const L = nlgSelLayer();
+      if (!L || L.type !== 'image') return;
+      const v = Math.max(0, Math.min(45, Number(val) || 0));
+      L.crop = Object.assign({ t: 0, r: 0, b: 0, l: 0 }, L.crop || {});
+      L.crop[edge] = v;
+      const vid = { t: 'nlgLpCropTVal', b: 'nlgLpCropBVal', l: 'nlgLpCropLVal', r: 'nlgLpCropRVal' }[edge];
+      const vel = document.getElementById(vid);
+      if (vel) vel.innerText = v + '%';
+      nlgDrawCard();
+      nlgSaveLayers();
+    }
+
+    function nlgResetImageCrop() {
+      const L = nlgSelLayer();
+      if (!L || L.type !== 'image') return;
+      L.crop = { t: 0, r: 0, b: 0, l: 0 };
+      nlgRefreshLayerUI();
+      nlgDrawCard();
+      nlgSaveLayers();
     }
 
     document.addEventListener('click', (e) => {
