@@ -1772,7 +1772,7 @@
               <input type="range" id="nlgBleedPct" min="0.5" max="10" step="0.5" value="2" oninput="nlgUpdateBleedLabel();nlgDrawCard()" class="w-24 accent-emerald-400" />
               <span id="nlgBleedLbl" class="font-mono text-[10px]"></span>
             </label>
-            <button type="button" onclick="nlgShuffleGarageDrops()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-cyan-300">
+            <button type="button" onclick="nlgShuffleGarageDrops({ applyToLayers: true })" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-cyan-300">
               🔀 Shuffle Back Drops (<span id="nlgAlbumDropCount">0</span>)
             </button>
             <button type="button" onclick="nlgOpenBackTilePicker()" class="px-2.5 py-1 rounded bg-purple-950/80 hover:bg-purple-800 border border-purple-500/40 text-[10px] font-mono text-purple-200">
@@ -2062,6 +2062,35 @@
     </div>
   </div>
 
+  <!-- MODAL 2E: SAVE TEMPLATE (OVERWRITE EXISTING OR SAVE NEW + CLEANUP) -->
+  <div id="nlgSaveTemplateModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+    <div class="bg-[#0b0f1a] border border-amber-500/60 rounded-2xl max-w-md w-full flex flex-col overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 px-5 py-3 bg-[#080c16]">
+        <h3 class="font-orbitron font-black text-sm text-amber-300 flex items-center gap-2">
+          <span>📑</span> SAVE AS TEMPLATE
+        </h3>
+        <button type="button" onclick="toggleModal('nlgSaveTemplateModal')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white font-bold text-xs border border-slate-800">✕ Close</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div>
+          <label class="text-[10px] font-bold text-slate-400 block mb-1">OVERWRITE EXISTING TEMPLATE (OPTIONAL)</label>
+          <select id="nlgSaveTplOverwrite" onchange="nlgOnSaveTplSelectChange()" class="w-full bg-slate-900 border border-slate-700 focus:border-amber-400 rounded-lg px-3 py-2 text-xs font-bold text-white outline-none"></select>
+        </div>
+        <div>
+          <label class="text-[10px] font-bold text-slate-400 block mb-1">TEMPLATE NAME *</label>
+          <input id="nlgSaveTplName" type="text" placeholder="e.g. Mattel Brick Shop V3" class="w-full bg-slate-900 border border-slate-700 focus:border-amber-400 rounded-lg px-3 py-2 text-xs font-bold text-white outline-none" />
+        </div>
+        <label class="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
+          <input type="checkbox" id="nlgSaveTplSetDefault" class="accent-amber-400" />
+          <span>Set as default template for new cards</span>
+        </label>
+        <p class="text-[10px] text-slate-400">Saves both Front &amp; Rear layouts, background settings, format, and your 3 Back Tile cars.</p>
+        <button type="button" onclick="nlgConfirmSaveTemplate()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-orbitron font-black text-xs shadow-lg transition">
+          💾 SAVE TEMPLATE
+        </button>
+      </div>
+    </div>
+  </div>
   <!-- MODAL 2D: LOAD TEMPLATE INTO CURRENT CARD -->
   <div id="nlgLoadTemplateModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
     <div class="bg-[#0b0f1a] border border-purple-500/60 rounded-2xl max-w-lg w-full max-h-[80vh] flex flex-col overflow-hidden shadow-2xl">
@@ -13747,7 +13776,8 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       return pool;
     }
 
-    async function nlgShuffleGarageDrops() {
+    async function nlgShuffleGarageDrops(opts) {
+      const applyToLayers = !!(opts && opts.applyToLayers);
       try {
         const pool = await nlgGetOtherGaragePool();
         const countEl = document.getElementById('nlgAlbumDropCount');
@@ -13763,9 +13793,9 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         })));
         nlgGarageDrops = nlgGarageDrops.filter(Boolean);
 
-        // If back layers are already populated, update the 3 tile slots directly!
+        // Only overwrite saved Back Tile layers when the user explicitly clicks Shuffle Back Drops!
         nlgEnsureLayersLoaded();
-        if ((nlgLayers.back || []).length > 0 && nlgGarageDrops.length > 0) {
+        if (applyToLayers && (nlgLayers.back || []).length > 0 && nlgGarageDrops.length > 0) {
           for (let idx = 0; idx < 3; idx++) {
             const drop = nlgGarageDrops[idx];
             if (drop) nlgUpdateBackTileSlotLayer(idx + 1, drop.img, drop.label, drop.sub, true);
@@ -14559,6 +14589,22 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           if (raw && Array.isArray(raw.layers)) _nlgDefaultLayoutCache[key] = raw;
         } catch (e) {}
       }));
+      // Seed from default template (or "Mattel Brick Shop V3") if no per-size default was set
+      try {
+        const tpls = await nlgListSavedTemplates();
+        let defId = nlgGetDefaultTemplateId();
+        let defRec = defId ? tpls.find(t => t.id === defId) : null;
+        if (!defRec) defRec = tpls.find(t => /mattel\s*brick\s*shop\s*v3/i.test(t.name || ''));
+        if (defRec && defRec.payload) {
+          const fmt = defRec.payload.format || 'premium';
+          ['front', 'back'].forEach(sd => {
+            const key = nlgDefaultLayoutKey(fmt, sd);
+            if (!_nlgDefaultLayoutCache[key] && (defRec.payload.layers?.[sd] || []).length) {
+              _nlgDefaultLayoutCache[key] = { layers: defRec.payload.layers[sd], base: defRec.payload.base?.[sd] || null };
+            }
+          });
+        }
+      } catch (e) {}
     }
 
     async function nlgSaveAsDefaultLayout() {
@@ -14683,23 +14729,23 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       }
       const isPkg = nlgBackCopyMode === 'package';
       const trY = mainline ? 235 : 96;
-      A({ name: 'Tagline bar', bw: 7, bh: mainline ? 104 : 118, x: R - 3.5, y: trY + 28, fill: c2 });
-      T('Tagline', 'FOR THE CUSTOM DIECAST COLLECTOR.', { x: R - 20, y: trY - 12, size: mainline ? 27 : 31, align: 'right' });
-      T('Tagline 2', isPkg ? 'CUSTOM COLLECTOR PACKAGING BY NEON LLAMA.' : 'DESIGNED & UV-PRINTED IN SMALL BATCHES.', { x: R - 20, y: trY + 26, size: mainline ? 23 : 27, color: subInk, align: 'right' });
-      T('Website', 'NEONLLAMAGARAGE.COM', { x: R - 20, y: trY + 64, size: mainline ? 25 : 29, color: c2, font: NLG_FONTS[5][1], align: 'right' });
+      A({ name: 'Tagline bar', bw: 7, bh: mainline ? 114 : 128, x: R - 3.5, y: trY + 30, fill: c2 });
+      T('Tagline', 'FOR THE CUSTOM DIECAST COLLECTOR.', { x: R - 20, y: trY - 14, size: mainline ? 30 : 35, align: 'right' });
+      T('Tagline 2', isPkg ? 'CUSTOM COLLECTOR PACKAGING BY NEON LLAMA.' : 'DESIGNED & UV-PRINTED IN SMALL BATCHES.', { x: R - 20, y: trY + 28, size: mainline ? 25 : 29, color: subInk, align: 'right' });
+      T('Website', 'NEONLLAMAGARAGE.COM', { x: R - 20, y: trY + 68, size: mainline ? 27 : 31, color: c2, font: NLG_FONTS[5][1], align: 'right' });
       // divider + spec panel
-      const divY = mainline ? 678 : 695, specY = divY + 30, specH = mainline ? 232 : 248;
+      const divY = mainline ? 678 : 695, specY = divY + 30, specH = mainline ? 240 : 258;
       A({ name: 'Divider', bw: w - pad * 2, bh: 6, x: cx, y: divY + 3, fill: c1, fill2: c2, grad: 'h' });
       A({ name: 'Spec panel', shape: 'round', bw: w - pad * 2, bh: specH, radius: 24, x: cx, y: specY + specH / 2, fill: panelFill, stroke: panelStroke, strokeW: 3, op: panelOp });
-      T('Theme', theme, { x: pad + 32, y: specY + specH / 2, size: mainline ? 40 : 50, italic: true });
+      T('Theme', theme, { x: pad + 32, y: specY + specH / 2, size: mainline ? 44 : 54, italic: true });
       const rx = w - pad - 32;
-      T('Spec label', isPkg ? 'CUSTOM CARD EDITION' : 'CUSTOM EDITION SPEC', { x: rx, y: specY + 42, size: mainline ? 25 : 28, color: c2, font: NLG_FONTS[5][1], align: 'right' });
-      T('Casting', casting, { x: rx, y: specY + 96, size: mainline ? 34 : 42, italic: true, align: 'right' });
-      T('Run', 'RUN: ' + serial.replace(/\s+/g, '') + (isPkg ? '  •  CUSTOM CARDED' : '  •  UV DIRECT PRINT'), { x: rx, y: specY + 148, size: mainline ? 24 : 28, color: subInk, font: NLG_FONTS[5][1], align: 'right' });
-      T('Series', series, { x: rx, y: specY + 194, size: mainline ? 23 : 27, color: c1, font: NLG_FONTS[5][1], align: 'right' });
+      T('Spec label', isPkg ? 'CUSTOM CARD EDITION' : 'CUSTOM EDITION SPEC', { x: rx, y: specY + 42, size: mainline ? 27 : 31, color: c2, font: NLG_FONTS[5][1], align: 'right' });
+      T('Casting', casting, { x: rx, y: specY + 98, size: mainline ? 38 : 46, italic: true, align: 'right' });
+      T('Run', 'RUN: ' + serial.replace(/\s+/g, '') + (isPkg ? '  •  CUSTOM CARDED' : '  •  UV DIRECT PRINT'), { x: rx, y: specY + 154, size: mainline ? 26 : 30, color: subInk, font: NLG_FONTS[5][1], align: 'right' });
+      T('Series', series, { x: rx, y: specY + 202, size: mainline ? 25 : 29, color: c1, font: NLG_FONTS[5][1], align: 'right' });
       // collect-the-garage row (3 OTHER cars — never the current car; exact same size via cover fit)
-      const rowY = specY + specH + 54;
-      T('Collect heading', 'COLLECT THE GARAGE!  •  SMALL-BATCH CUSTOM DROPS', { x: pad, y: rowY - 12, size: mainline ? 32 : 38, italic: true });
+      const rowY = specY + specH + 52;
+      T('Collect heading', 'COLLECT THE GARAGE!  •  SMALL-BATCH CUSTOM DROPS', { x: pad, y: rowY - 12, size: mainline ? 34 : 40, italic: true });
       const slotY = rowY + 26, slotGap = mainline ? 18 : 24, slotW = (w - pad * 2 - slotGap * 2) / 3, slotH = mainline ? 298 : 318;
       const drop1 = (typeof nlgGarageDrops !== 'undefined' && nlgGarageDrops[0]) ? nlgGarageDrops[0] : null;
       const drop2 = (typeof nlgGarageDrops !== 'undefined' && nlgGarageDrops[1]) ? nlgGarageDrops[1] : null;
@@ -14709,7 +14755,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         { img: drop2?.img || null, label: (drop2?.label || 'ARCHIVE RELEASE').slice(0, 18), sub: (drop2?.sub || 'SMALL BATCH').slice(0, 20), imgName: 'Tile 2 art' },
         { img: drop3?.img || null, label: (drop3?.label || 'LIMITED CUSTOM').slice(0, 18), sub: (drop3?.sub || 'COMING SOON').slice(0, 20), imgName: 'Tile 3 art' }
       ];
-      const maxImgW = Math.round(slotW - 28), maxImgH = Math.round(slotH - 110);
+      const maxImgW = Math.round(slotW - 28), maxImgH = Math.round(slotH - 114);
       slotDefs.forEach((sd, i) => {
         const sx = pad + i * (slotW + slotGap) + slotW / 2;
         A({ name: 'Slot ' + (i + 1), shape: 'round', bw: slotW, bh: slotH, radius: 20, x: sx, y: slotY + slotH / 2, fill: panelFill, stroke: panelStroke, strokeW: 2.5, op: panelOp });
@@ -14718,26 +14764,26 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           Object.assign(L, { name: sd.imgName, src: sd.img.src, _img: sd.img, bw: maxImgW, bh: maxImgH, fit: 'contain', x: sx, y: slotY + 14 + maxImgH / 2 });
           nlgCurLayers().push(L);
         }
-        T('Slot label ' + (i + 1), sd.label, { x: sx, y: slotY + slotH - 50, size: mainline ? 23 : 26, align: 'center' });
-        T('Slot sub ' + (i + 1), sd.sub, { x: sx, y: slotY + slotH - 20, size: mainline ? 19 : 21, color: subInk, font: NLG_FONTS[5][1], align: 'center' });
+        T('Slot label ' + (i + 1), sd.label, { x: sx, y: slotY + slotH - 54, size: mainline ? 25 : 29, align: 'center' });
+        T('Slot sub ' + (i + 1), sd.sub, { x: sx, y: slotY + slotH - 20, size: mainline ? 21 : 24, color: subInk, font: NLG_FONTS[5][1], align: 'center' });
       });
       // fine print (larger & higher contrast)
       const legalY = slotY + slotH + 34;
       const finePrintText = isPkg
         ? 'Factory diecast vehicle housed in custom-designed collector packaging by Neon Llama Garage.\nCard art and layout are handcrafted in strictly limited small-batch runs.\nWARNING: CHOKING HAZARD — Small parts. Adult collector custom (Ages 14+). Not a toy.\nCustom packaging by Neon Llama Garage. Independent custom studio artwork;\nnot affiliated with, sponsored by, or endorsed by Mattel, Inc. or vehicle manufacturers.'
         : 'Each custom diecast is individually hand-finished and UV-printed in strictly limited runs.\nColors, wheels, and custom graphics may vary slightly between hand-built pieces.\nWARNING: CHOKING HAZARD — Small parts. Adult collector custom (Ages 14+). Not a toy.\nCustom modified collectible by Neon Llama Garage. Independent custom studio artwork;\nnot affiliated with, sponsored by, or endorsed by Mattel, Inc. or vehicle manufacturers.';
-      T('Fine print', finePrintText, { x: pad, y: legalY + 66, size: mainline ? 20 : 24, color: subInk, bold: false, lh: 1.42 });
+      T('Fine print', finePrintText, { x: pad, y: legalY + 68, size: mainline ? 22 : 26, color: subInk, bold: false, lh: 1.4 });
       // footer
       const botDivY = h - 314, botY = botDivY + 26, boxH = 220, sealW = mainline ? 490 : 620;
       A({ name: 'Footer rule', bw: w - pad * 2, bh: 2.5, x: cx, y: botDivY, fill: isLight ? '#64748b' : '#ffffff', op: isLight ? 0.5 : 0.15 });
       A({ name: 'Seal box', shape: 'round', bw: sealW, bh: boxH, radius: 20, x: pad + sealW / 2, y: botY + boxH / 2, fill: isLight ? '#0f172a' : '#ffffff', op: isLight ? 1 : 0.06 });
       A({ name: 'Seal accent', bw: 14, bh: boxH, x: pad + 7, y: botY + boxH / 2, fill: c1, fill2: c2, grad: 'v' });
-      T('Seal title', 'NEON LLAMA GARAGE', { x: pad + 34, y: botY + 62, size: mainline ? 36 : 42, italic: true, color: '#ffffff' });
-      T('Seal site', 'NEONLLAMAGARAGE.COM', { x: pad + 34, y: botY + 108, size: mainline ? 25 : 28, color: rawC2, font: NLG_FONTS[5][1] });
-      T('Seal tag', isPkg ? 'CUSTOM COLLECTOR CARDS' : 'HAND-CRAFTED 1:64 CUSTOMS', { x: pad + 34, y: botY + 148, size: mainline ? 21 : 24, color: '#cbd5e1', font: NLG_FONTS[5][1] });
-      T('SKU', 'SKU: ' + ('NLG-' + theme.replace(/[^A-Z0-9]/g, '').slice(0, 4) + '-' + serial.replace(/[^0-9]/g, '').slice(0, 4)), { x: pad + 34, y: botY + 188, size: mainline ? 21 : 24, color: rawC1, font: NLG_FONTS[5][1] });
+      T('Seal title', 'NEON LLAMA GARAGE', { x: pad + 34, y: botY + 62, size: mainline ? 38 : 44, italic: true, color: '#ffffff' });
+      T('Seal site', 'NEONLLAMAGARAGE.COM', { x: pad + 34, y: botY + 108, size: mainline ? 27 : 30, color: rawC2, font: NLG_FONTS[5][1] });
+      T('Seal tag', isPkg ? 'CUSTOM COLLECTOR CARDS' : 'HAND-CRAFTED 1:64 CUSTOMS', { x: pad + 34, y: botY + 148, size: mainline ? 23 : 26, color: '#cbd5e1', font: NLG_FONTS[5][1] });
+      T('SKU', 'SKU: ' + ('NLG-' + theme.replace(/[^A-Z0-9]/g, '').slice(0, 4) + '-' + serial.replace(/[^0-9]/g, '').slice(0, 4)), { x: pad + 34, y: botY + 188, size: mainline ? 23 : 26, color: rawC1, font: NLG_FONTS[5][1] });
       const qrBoxW = boxH - 22, qrX = w - pad - qrBoxW, mid = (pad + sealW + qrX) / 2;
-      T('Age warning', 'AGES 14+', { x: mid, y: botY + 186, size: mainline ? 23 : 25, color: subInk, font: NLG_FONTS[5][1], align: 'center' });
+      T('Age warning', 'AGES 14+', { x: mid, y: botY + 186, size: mainline ? 25 : 28, color: subInk, font: NLG_FONTS[5][1], align: 'center' });
       A({ name: 'No-small-parts ring', shape: 'ellipse', bw: 98, bh: 98, x: mid, y: botY + 92, fill: isLight ? '#ffffff' : '#0b0f19', stroke: '#dc2626', strokeW: 8 });
       T('Warning text', '0-3', { x: mid, y: botY + 92, size: 28, align: 'center', color: ink });
       const q = nlgBaseLayer('qr'); Object.assign(q, { name: 'QR code', isLogo: true, bw: boxH, x: qrX + qrBoxW / 2, y: botY + boxH / 2 }); nlgCurLayers().push(q);
@@ -16193,14 +16239,40 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       } catch (e) { return []; }
     }
 
+    function nlgGetDefaultTemplateId() {
+      try { return localStorage.getItem('nlg_default_template_id') || ''; } catch (e) { return ''; }
+    }
+    function nlgSetDefaultTemplateId(id) {
+      try {
+        if (id) localStorage.setItem('nlg_default_template_id', id);
+        else localStorage.removeItem('nlg_default_template_id');
+      } catch (e) {}
+    }
+    function nlgFmtShortDate(ts) {
+      if (!ts) return '';
+      try {
+        const d = new Date(ts);
+        return `${d.getMonth() + 1}/${d.getDate()} ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+      } catch (e) { return ''; }
+    }
+
     async function nlgPopulateTemplateDropdown() {
       const sel = document.getElementById('cbTemplateSelect');
       const delBtn = document.getElementById('cbBtnDeleteTemplate');
       if (!sel) return;
       const tpls = await nlgListSavedTemplates();
+      let defId = nlgGetDefaultTemplateId();
+      if (!defId && tpls.length) {
+        const mbs = tpls.find(t => /mattel\s*brick\s*shop\s*v3/i.test(t.name || ''));
+        if (mbs) { defId = mbs.id; nlgSetDefaultTemplateId(defId); }
+      }
       let html = '';
       if (tpls.length) {
-        html += `<optgroup label="★ Saved Templates">${tpls.map(t => `<option value="${t.id}">${String(t.name || 'Template').replace(/</g, '&lt;')} (${String(t.payload?.format || 'premium').toUpperCase()})</option>`).join('')}</optgroup>`;
+        html += `<optgroup label="★ Saved Templates">${tpls.map(t => {
+          const dt = nlgFmtShortDate(t.ts);
+          const star = t.id === defId ? '★ ' : '';
+          return `<option value="${t.id}" ${t.id === defId ? 'selected' : ''}>${star}${String(t.name || 'Template').replace(/</g, '&lt;')} (${String(t.payload?.format || 'premium').toUpperCase()}${dt ? ' • ' + dt : ''})</option>`;
+        }).join('')}</optgroup>`;
       }
       html += `<optgroup label="Built-in Templates">
         <option value="__factory_premium">Built-in Premium (5.25" × 6.50")</option>
@@ -16219,18 +16291,52 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (!id || !id.startsWith('__tpl__')) return;
       if (!confirm('Delete this saved template?')) return;
       try { await nlgAssetTx('readwrite', st => st.delete(id)); } catch (e) {}
+      if (nlgGetDefaultTemplateId() === id) nlgSetDefaultTemplateId('');
       await nlgPopulateTemplateDropdown();
       if (typeof showToast === 'function') showToast('Template deleted.', '🗑');
     }
 
     async function nlgSaveAsTemplate() {
+      const sel = document.getElementById('nlgSaveTplOverwrite');
+      const inp = document.getElementById('nlgSaveTplName');
+      const chk = document.getElementById('nlgSaveTplSetDefault');
+      const tpls = await nlgListSavedTemplates();
+      if (sel) {
+        sel.innerHTML = `<option value="">＋ Save as New Template...</option>` +
+          tpls.map(t => `<option value="${t.id}" data-name="${String(t.name || '').replace(/"/g, '&quot;')}">${String(t.name || 'Template').replace(/</g, '&lt;')} (${nlgFmtShortDate(t.ts) || 'saved'})</option>`).join('');
+        // Preselect matching name or Mattel Brick Shop V3 if present
+        const curTheme = (document.getElementById('nlgInpTheme')?.value || '').trim();
+        const match = tpls.find(t => (t.name || '').toLowerCase() === curTheme.toLowerCase()) || tpls.find(t => /mattel\s*brick\s*shop\s*v3/i.test(t.name || ''));
+        if (match) sel.value = match.id;
+      }
+      if (inp) {
+        const opt = sel?.selectedOptions?.[0];
+        inp.value = (sel?.value && opt?.dataset?.name) ? opt.dataset.name : ((document.getElementById('nlgInpTheme')?.value || '').trim() || `${nlgCardFormat.toUpperCase()} Template`);
+      }
+      if (chk) chk.checked = !nlgGetDefaultTemplateId() || (sel?.value && sel.value === nlgGetDefaultTemplateId());
+      toggleModal('nlgSaveTemplateModal');
+    }
+
+    function nlgOnSaveTplSelectChange() {
+      const sel = document.getElementById('nlgSaveTplOverwrite');
+      const inp = document.getElementById('nlgSaveTplName');
+      if (!sel || !inp) return;
+      const opt = sel.selectedOptions?.[0];
+      if (sel.value && opt?.dataset?.name) inp.value = opt.dataset.name;
+    }
+
+    async function nlgConfirmSaveTemplate() {
       nlgEnsureLayersLoaded();
       nlgBaseStore[nlgCardSide] = nlgReadBaseUI();
-      const suggested = (document.getElementById('nlgInpTheme')?.value || '').trim() || `${nlgCardFormat.toUpperCase()} Template`;
-      const tplName = prompt('Name this Card Template:', suggested);
-      if (!tplName || !tplName.trim()) return;
-      const cleanName = tplName.trim();
-      const id = '__tpl__' + cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + Date.now().toString(36);
+      const sel = document.getElementById('nlgSaveTplOverwrite');
+      const cleanName = (document.getElementById('nlgSaveTplName')?.value || '').trim();
+      if (!cleanName) { alert('Please enter a template name.'); return; }
+      const tpls = await nlgListSavedTemplates();
+      const sameName = tpls.find(t => (t.name || '').trim().toLowerCase() === cleanName.toLowerCase());
+      const id = (sel?.value && sel.value.startsWith('__tpl__'))
+        ? sel.value
+        : (sameName ? sameName.id : ('__tpl__' + cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + Date.now().toString(36)));
+
       const layersOut = {};
       for (const sd of ['front', 'back']) {
         layersOut[sd] = [];
@@ -16259,6 +16365,8 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       };
       try {
         await nlgAssetTx('readwrite', st => st.put({ id, name: cleanName, payload, ts: Date.now() }));
+        if (document.getElementById('nlgSaveTplSetDefault')?.checked) nlgSetDefaultTemplateId(id);
+        toggleModal('nlgSaveTemplateModal');
         if (typeof showToast === 'function') showToast(`Saved template "${cleanName}"!`, '📑');
       } catch (e) {
         if (typeof showToast === 'function') showToast('Could not save template.', '⚠️');
@@ -16793,22 +16901,34 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const list = document.getElementById('nlgLoadTemplateList');
       if (!list) return;
       const tpls = await nlgListSavedTemplates();
+      let defId = nlgGetDefaultTemplateId();
+      if (!defId && tpls.length) {
+        const mbs = tpls.find(t => /mattel\s*brick\s*shop\s*v3/i.test(t.name || ''));
+        if (mbs) { defId = mbs.id; nlgSetDefaultTemplateId(defId); }
+      }
       let html = '';
       if (tpls.length) {
-        html += `<div class="text-[10px] font-orbitron font-bold text-purple-300 px-1">★ YOUR SAVED TEMPLATES</div>`;
-        html += tpls.map(t => `
-          <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-3 flex items-center justify-between gap-2 flex-wrap">
+        html += `<div class="text-[10px] font-orbitron font-bold text-purple-300 px-1">★ YOUR SAVED TEMPLATES (NEWEST FIRST)</div>`;
+        html += tpls.map(t => {
+          const isDef = t.id === defId;
+          const dt = nlgFmtShortDate(t.ts);
+          return `
+          <div class="bg-slate-900/90 border ${isDef ? 'border-amber-400/70' : 'border-slate-700'} rounded-xl p-3 flex items-center justify-between gap-2 flex-wrap">
             <div>
-              <div class="text-xs font-bold text-white">${String(t.name || 'Template').replace(/</g, '&lt;')}</div>
-              <div class="text-[10px] font-mono text-slate-400">${String(t.payload?.format || 'premium').toUpperCase()} • Front &amp; Back</div>
+              <div class="text-xs font-bold text-white flex items-center gap-1.5">
+                <span>${String(t.name || 'Template').replace(/</g, '&lt;')}</span>
+                ${isDef ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-mono border border-amber-400/40">DEFAULT</span>' : ''}
+              </div>
+              <div class="text-[10px] font-mono text-slate-400">${String(t.payload?.format || 'premium').toUpperCase()} • ${dt || 'saved'}</div>
             </div>
             <div class="flex items-center gap-1.5">
+              <button type="button" onclick="nlgMarkDefaultTemplate('${t.id}')" class="px-2 py-1.5 rounded-lg ${isDef ? 'bg-amber-600/30 text-amber-200 border-amber-400/50' : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-600'} border font-bold text-[10px]" title="Set as default template">★</button>
               <button type="button" onclick="nlgApplySavedTemplateById('${t.id}', 'both')" class="px-2.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold text-[10px]">Apply Both</button>
               <button type="button" onclick="nlgApplySavedTemplateById('${t.id}', 'side')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 font-bold text-[10px]">This Side</button>
               <button type="button" onclick="nlgDeleteSavedTemplateFromModal('${t.id}')" class="px-2 py-1.5 rounded-lg bg-red-950/80 hover:bg-red-900 text-red-300 border border-red-500/40 font-bold text-[10px]">🗑</button>
             </div>
-          </div>
-        `).join('');
+          </div>`;
+        }).join('');
       } else {
         html += `<div class="text-xs text-slate-400 bg-slate-900/60 border border-slate-800 rounded-xl p-3 text-center">No custom saved templates yet. Use <b>Save / Export → Save as Template</b> to save one!</div>`;
       }
@@ -16818,6 +16938,12 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           <button type="button" onclick="nlgResetDefaultLayout(); toggleModal('nlgLoadTemplateModal')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-bold text-[10px]">Apply Factory</button>
         </div>`;
       list.innerHTML = html;
+    }
+
+    async function nlgMarkDefaultTemplate(tplId) {
+      nlgSetDefaultTemplateId(tplId);
+      await nlgRenderLoadTemplateModal();
+      if (typeof showToast === 'function') showToast('Updated default template!', '★');
     }
 
     async function nlgDeleteSavedTemplateFromModal(tplId) {
