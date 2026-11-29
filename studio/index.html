@@ -193,6 +193,9 @@
         <button onclick="openCastingAlbumsModal()" class="px-3 py-1.5 rounded-lg bg-purple-600/20 hover:bg-purple-500/30 text-purple-300 font-orbitron font-bold text-xs border border-purple-500/40 transition flex items-center gap-1.5">
           <span>🖼️</span> ALBUMS <span id="albumsCountBadge" class="px-1.5 py-0.2 rounded bg-purple-950 text-purple-200 text-[10px] font-mono border border-purple-500/40">0</span>
         </button>
+        <button onclick="openCardBuilderStandalone()" id="navCardBuilderBtn" class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-purple-600/80 to-fuchsia-600/80 hover:from-purple-500 hover:to-fuchsia-500 text-white font-orbitron font-bold text-xs border border-purple-400/50 shadow-lg transition active:scale-95 flex items-center gap-1.5" title="Open standalone Card Builder">
+          <span>📦</span> CARD BUILDER
+        </button>
         <button onclick="openConceptGenModal(true)" class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-orbitron font-black text-xs border border-pink-400/50 shadow-lg shadow-pink-900/40 transition active:scale-95 flex items-center gap-1.5">
           <span>✨</span> + NEW CAR (v5.3.0)
         </button>
@@ -1547,69 +1550,187 @@
 
 
   <!-- ========================================================================= -->
+  <!-- ========================================================================= -->
+  <!-- MODAL 2A: CARD BUILDER LAUNCHER (EXISTING / NEW / CLONE)                  -->
+  <!-- ========================================================================= -->
+  <div id="cardBuilderStartModal" class="hidden fixed inset-0 bg-black/90 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-[#0b0f1a] border border-purple-500/60 rounded-2xl max-w-2xl w-full p-5 sm:p-6 space-y-5 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="font-orbitron font-black text-base text-purple-300 flex items-center gap-2">
+            <span>📦</span> CARD BUILDER STUDIO
+          </h2>
+          <p class="text-[11px] text-slate-400 mt-0.5">Choose how you want to start building your card.</p>
+        </div>
+        <button type="button" onclick="toggleModal('cardBuilderStartModal')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white font-bold text-xs border border-slate-800">✕ Close</button>
+      </div>
+
+      <!-- Mode Selector Tabs -->
+      <div class="grid grid-cols-3 gap-2.5">
+        <button type="button" id="cbStartTabExisting" onclick="nlgSetStartMode('existing')" class="p-3 rounded-xl bg-purple-600/25 border-2 border-purple-400 text-left transition">
+          <div class="font-orbitron font-black text-xs text-purple-200">📂 EXISTING</div>
+          <div class="text-[10px] text-slate-300 mt-0.5">Load a project &amp; its hero shot</div>
+        </button>
+        <button type="button" id="cbStartTabNew" onclick="nlgSetStartMode('new')" class="p-3 rounded-xl bg-slate-900/80 border border-slate-700 hover:border-cyan-400/60 text-left transition">
+          <div class="font-orbitron font-black text-xs text-cyan-300">✨ NEW</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">Blank slate (Model &amp; Series)</div>
+        </button>
+        <button type="button" id="cbStartTabClone" onclick="nlgSetStartMode('clone')" class="p-3 rounded-xl bg-slate-900/80 border border-slate-700 hover:border-pink-400/60 text-left transition">
+          <div class="font-orbitron font-black text-xs text-pink-300">⧉ CLONE</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">Copy card (no hero shot)</div>
+        </button>
+      </div>
+
+      <!-- Panel: Existing -->
+      <div id="cbStartPanelExisting" class="space-y-3 bg-slate-950/80 border border-slate-800 rounded-xl p-4">
+        <label class="text-[11px] font-orbitron font-bold text-purple-300 block">SELECT PROJECT (READY FOR CARDS AT TOP)</label>
+        <select id="cbExistingSelect" class="w-full bg-slate-900 border border-slate-700 focus:border-purple-400 rounded-lg px-3 py-2.5 text-xs font-bold text-white outline-none"></select>
+        <p class="text-[10px] text-slate-400">Projects with hero shots added are listed first under ★ Ready for Cards.</p>
+        <button type="button" onclick="nlgLaunchExistingCard()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white font-orbitron font-black text-xs shadow-lg transition">
+          OPEN PROJECT IN CARD BUILDER →
+        </button>
+      </div>
+
+      <!-- Panel: New -->
+      <div id="cbStartPanelNew" class="hidden space-y-3 bg-slate-950/80 border border-slate-800 rounded-xl p-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-[10px] font-bold text-slate-400 block mb-1">MODEL / CASTING *</label>
+            <input id="cbNewModel" type="text" placeholder="e.g. '83 Chevy Silverado" class="w-full bg-slate-900 border border-slate-700 focus:border-cyan-400 rounded-lg px-3 py-2 text-xs font-bold text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-400 block mb-1">SERIES / THEME *</label>
+            <input id="cbNewSeries" type="text" placeholder="e.g. NEON FREEZE" class="w-full bg-slate-900 border border-slate-700 focus:border-cyan-400 rounded-lg px-3 py-2 text-xs font-bold text-white outline-none" />
+          </div>
+        </div>
+        <p class="text-[10px] text-slate-400">Starts with a completely blank slate and creates a new project entry for your card.</p>
+        <button type="button" onclick="nlgLaunchNewCard()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-orbitron font-black text-xs shadow-lg transition">
+          START BLANK CARD →
+        </button>
+      </div>
+
+      <!-- Panel: Clone -->
+      <div id="cbStartPanelClone" class="hidden space-y-3 bg-slate-950/80 border border-slate-800 rounded-xl p-4">
+        <div>
+          <label class="text-[11px] font-orbitron font-bold text-pink-300 block mb-1">SOURCE CARD TO CLONE</label>
+          <select id="cbCloneSelect" class="w-full bg-slate-900 border border-slate-700 focus:border-pink-400 rounded-lg px-3 py-2.5 text-xs font-bold text-white outline-none"></select>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-[10px] font-bold text-slate-400 block mb-1">NEW MODEL / CASTING</label>
+            <input id="cbCloneModel" type="text" placeholder="Leave blank to keep or enter new" class="w-full bg-slate-900 border border-slate-700 focus:border-pink-400 rounded-lg px-3 py-2 text-xs font-bold text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-[10px] font-bold text-slate-400 block mb-1">NEW SERIES / THEME</label>
+            <input id="cbCloneSeries" type="text" placeholder="Leave blank to keep or enter new" class="w-full bg-slate-900 border border-slate-700 focus:border-pink-400 rounded-lg px-3 py-2 text-xs font-bold text-white outline-none" />
+          </div>
+        </div>
+        <p class="text-[10px] text-slate-400">Copies all front &amp; rear layers, backgrounds, format, and metadata — excluding the hero shot.</p>
+        <button type="button" onclick="nlgLaunchCloneCard()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-orbitron font-black text-xs shadow-lg transition">
+          CLONE CARD &amp; OPEN →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
   <!-- MODAL 2: BLISTER CARD RULES ENGINE STUDIO (FRONT + MIRRORED BACK • 300 DPI) -->
   <!-- ========================================================================= -->
   <div id="cardModal" class="hidden fixed inset-0 bg-black/90 backdrop-blur-md z-50 flex items-center justify-center p-2 sm:p-4">
-    <div class="bg-[#0b0f1a] border border-purple-500/60 rounded-2xl max-w-6xl w-full max-h-[94vh] overflow-y-auto p-4 sm:p-6 space-y-4 shadow-2xl">
-      <!-- Top Header -->
-      <div class="flex items-center justify-between flex-wrap gap-3 border-b border-slate-800 pb-3">
-        <div>
+    <div class="bg-[#0b0f1a] border border-purple-500/60 rounded-2xl max-w-7xl w-full h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+      <!-- Top Header: Title + Front/Rear & Premium/Mainline Toggles + Single Save/Export Menu -->
+      <div class="flex items-center justify-between flex-wrap gap-3 border-b border-slate-800 px-4 sm:px-6 py-3 bg-[#080c16] shrink-0">
+        <div class="flex items-center gap-3 flex-wrap">
           <h2 class="font-orbitron font-black text-sm sm:text-base text-purple-300 flex items-center gap-2">
-            <span>📦</span> BLISTER CARD RULES ENGINE <span class="px-2 py-0.5 rounded bg-purple-950 border border-purple-500/50 text-[10px] font-mono text-purple-200">FRONT + MIRRORED BACK • 300 DPI</span>
+            <span>📦</span> CARD BUILDER
           </h2>
-          <p class="text-[11px] text-slate-400 mt-0.5">AI paints text-free card art & bespoke wordmark → Deterministic factory rules apply exact Mattel Premium/Mainline J-hook die-cuts, Neon Llama Garage back & live QR code.</p>
+          <span id="nlgAutoSaveBadge" class="px-2 py-0.5 rounded-full bg-emerald-950/70 border border-emerald-500/40 text-[10px] font-mono text-emerald-300">☁️ Auto-saved</span>
         </div>
-        <div class="flex items-center gap-2 flex-wrap">
-          <button type="button" onclick="nlgExportCardPng('front', false)" class="px-3.5 py-2 rounded-lg bg-pink-600 hover:bg-pink-500 text-white font-orbitron font-black text-[11px] shadow-lg transition">
-            ⬇ Export Front 300 DPI
-          </button>
-          <button type="button" onclick="nlgExportCardPng('back', false)" class="px-3.5 py-2 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white font-orbitron font-black text-[11px] shadow-lg transition">
-            ⬇ Export Back 300 DPI
-          </button>
-          <button type="button" onclick="nlgExportCardPng(nlgCardSide, true)" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] border border-slate-700">
-            📐 w/ Cutlines
-          </button>
-          <button type="button" onclick="nlgExportCardSvg(nlgCardSide)" title="Exact die-cut outline as vector SVG (current side &amp; format)" class="px-3 py-2 rounded-lg bg-fuchsia-700 hover:bg-fuchsia-600 text-white font-bold text-[11px] border border-fuchsia-500/50">
-            ✂ Outline SVG
-          </button>
-          <button type="button" onclick="toggleModal('cardModal')" class="ml-1 px-2.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white font-bold text-xs border border-slate-800">✕ Close</button>
+
+        <!-- Two Top Toggles: Front/Rear & Premium/Mainline -->
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <div class="inline-flex rounded-xl bg-slate-900 border border-slate-700 p-0.5">
+            <button type="button" id="nlgBtnSideFront" onclick="nlgSetCardSide('front')" class="px-3 py-1.5 rounded-lg bg-pink-600 text-white font-orbitron font-black text-[11px] transition">
+              🎴 FRONT
+            </button>
+            <button type="button" id="nlgBtnSideBack" onclick="nlgSetCardSide('back')" class="px-3 py-1.5 rounded-lg text-slate-300 hover:text-white font-orbitron font-black text-[11px] transition">
+              🔄 REAR
+            </button>
+          </div>
+
+          <div class="inline-flex rounded-xl bg-slate-900 border border-slate-700 p-0.5">
+            <button type="button" id="nlgBtnFmtPremium" onclick="nlgSetCardFormat('premium')" class="px-3 py-1.5 rounded-lg bg-purple-600 text-white font-orbitron font-bold text-[11px] transition">
+              ⭐ PREMIUM
+            </button>
+            <button type="button" id="nlgBtnFmtMainline" onclick="nlgSetCardFormat('mainline')" class="px-3 py-1.5 rounded-lg text-slate-300 hover:text-white font-orbitron font-bold text-[11px] transition">
+              🏁 MAINLINE
+            </button>
+          </div>
+        </div>
+
+        <!-- Single Save / Export Button + Close -->
+        <div class="flex items-center gap-2">
+          <div class="relative" id="nlgSaveExportWrap">
+            <button type="button" id="nlgBtnSaveExport" onclick="nlgToggleSaveExportMenu(event)" class="px-4 py-2 rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-orbitron font-black text-xs shadow-lg flex items-center gap-2 transition active:scale-95">
+              <span>💾 Save / Export</span>
+              <span class="text-[10px]">▾</span>
+            </button>
+            <div id="nlgSaveExportMenu" class="hidden absolute right-0 mt-2 w-64 rounded-xl bg-[#0e1526] border border-purple-500/60 shadow-2xl p-1.5 z-50 space-y-1">
+              <button type="button" onclick="nlgSaveCardNow(); nlgToggleSaveExportMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-emerald-950/70 text-emerald-300 font-orbitron font-bold text-[11px] flex items-center justify-between">
+                <span>💾 Save Card</span>
+                <span class="text-[9px] font-mono text-slate-400">Auto-save active</span>
+              </button>
+              <div class="border-t border-slate-800 my-1"></div>
+              <button type="button" onclick="nlgExportCardPng('front', false); nlgToggleSaveExportMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-pink-950/70 text-pink-300 font-orbitron font-bold text-[11px] flex items-center justify-between">
+                <span>🎴 Export Front</span>
+                <span class="text-[9px] font-mono text-slate-400">300 DPI PNG</span>
+              </button>
+              <button type="button" onclick="nlgExportCardPng('back', false); nlgToggleSaveExportMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-cyan-950/70 text-cyan-300 font-orbitron font-bold text-[11px] flex items-center justify-between">
+                <span>🔄 Export Back</span>
+                <span class="text-[9px] font-mono text-slate-400">300 DPI PNG</span>
+              </button>
+              <button type="button" onclick="nlgExportCardPng(nlgCardSide, true); nlgToggleSaveExportMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 text-slate-200 font-bold text-[11px] flex items-center justify-between">
+                <span>📐 Export w/ Cutlines</span>
+                <span class="text-[9px] font-mono text-slate-400">Current side</span>
+              </button>
+              <button type="button" onclick="nlgExportCardSvg(nlgCardSide); nlgToggleSaveExportMenu(false)" class="w-full text-left px-3 py-2 rounded-lg hover:bg-fuchsia-950/70 text-fuchsia-300 font-bold text-[11px] flex items-center justify-between">
+                <span>✂️ Export SVG Outline</span>
+                <span class="text-[9px] font-mono text-slate-400">Vector die-cut</span>
+              </button>
+            </div>
+          </div>
+          <button type="button" onclick="toggleModal('cardModal')" class="px-2.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white font-bold text-xs border border-slate-800">✕ Close</button>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <!-- LEFT: LIVE 300 DPI CANVAS PREVIEW -->
-        <div class="lg:col-span-6 flex flex-col items-center space-y-3 bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
-          <div class="w-full flex items-center justify-between gap-2 flex-wrap text-xs">
-            <div class="flex items-center gap-1.5">
-              <button type="button" id="nlgBtnSideFront" onclick="nlgSetCardSide('front')" class="px-3 py-1.5 rounded-lg bg-pink-600 text-white font-orbitron font-black text-[11px]">
-                🎴 FRONT
-              </button>
-              <button type="button" id="nlgBtnSideBack" onclick="nlgSetCardSide('back')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 font-orbitron font-black text-[11px]">
-                🔄 BACK (MIRRORED J-HOOK)
-              </button>
-            </div>
+      <!-- Main Split: Left = Card Canvas, Right = Controls -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 sm:p-5 flex-1 min-h-0 overflow-hidden">
+        <!-- LEFT: LIVE 300 DPI CARD CANVAS -->
+        <div class="lg:col-span-6 flex flex-col items-center justify-between bg-slate-950/80 border border-slate-800 rounded-2xl p-4 h-full min-h-0 overflow-y-auto">
+          <div class="w-full flex items-center justify-between gap-2 text-xs">
+            <span class="font-orbitron font-bold text-[11px] text-slate-300">LIVE CARD PREVIEW</span>
             <span id="nlgDimReadout" class="font-mono text-[11px] text-slate-400">5.25" × 6.50" (1575 × 1950 px)</span>
           </div>
 
-          <div class="w-full flex justify-center py-1">
-            <canvas id="nlgCardCanvas" class="max-h-[580px] w-auto cursor-zoom-in" onclick="nlgZoomCardPreview()" style="filter: drop-shadow(0 18px 28px rgba(0,0,0,0.7));"></canvas>
+          <div class="w-full flex-1 flex items-center justify-center py-2 min-h-0">
+            <canvas id="nlgCardCanvas" class="max-h-[64vh] w-auto cursor-crosshair" style="filter: drop-shadow(0 18px 28px rgba(0,0,0,0.7));"></canvas>
           </div>
 
-          <div class="flex items-center gap-4 text-[11px] text-slate-300 flex-wrap justify-center">
+          <div class="w-full flex items-center gap-3 text-[11px] text-slate-300 flex-wrap justify-center pt-2 border-t border-slate-800/80">
             <label class="flex items-center gap-1.5 cursor-pointer">
               <input type="checkbox" id="nlgChkGuides" checked onchange="nlgDrawCard()" class="accent-pink-500" />
-              <span>Die-Cut & J-Hook Guides</span>
+              <span>Die-Cut Guides</span>
             </label>
             <label class="flex items-center gap-1.5 cursor-pointer">
               <input type="checkbox" id="nlgChkBlister" checked onchange="nlgDrawCard()" class="accent-cyan-400" />
               <span>Blister Safe-Zone</span>
             </label>
-            <label class="flex items-center gap-1.5 cursor-pointer" title="Artwork &amp; background extend past the trim line so a slightly shifted print still looks solid. Layout stays WYSIWYG; the die-cut guide shows where it trims.">
+            <label class="flex items-center gap-1.5 cursor-pointer" title="Standard 2% overage/bleed past the trim line for clean 300 DPI printing.">
               <input type="checkbox" id="nlgChkBleed" checked onchange="nlgUpdateBleedLabel();nlgDrawCard()" class="accent-emerald-400" />
-              <span class="text-emerald-300 font-bold">🖨️ Print Bleed</span>
+              <span class="text-emerald-300 font-bold">🖨️ Overage / Bleed</span>
             </label>
             <label class="flex items-center gap-1.5 text-emerald-200">
-              <input type="range" id="nlgBleedPct" min="1" max="10" step="0.5" value="5" oninput="nlgUpdateBleedLabel();nlgDrawCard()" class="w-28 accent-emerald-400" />
+              <input type="range" id="nlgBleedPct" min="0.5" max="10" step="0.5" value="2" oninput="nlgUpdateBleedLabel();nlgDrawCard()" class="w-24 accent-emerald-400" />
               <span id="nlgBleedLbl" class="font-mono text-[10px]"></span>
             </label>
             <button type="button" onclick="nlgShuffleGarageDrops()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-mono text-cyan-300">
@@ -1618,54 +1739,41 @@
           </div>
         </div>
 
-        <!-- RIGHT: AI GENERATORS & DETERMINISTIC RULES -->
-        <div class="lg:col-span-6 space-y-3.5">
-          <!-- 1. FORMAT & LOOSE HERO PHOTO -> AI CARD ART + AI WORDMARK -->
+        <!-- RIGHT: CONTROLS (A: BACKGROUND, B: GROUPED ELEMENTS, C: METADATA) -->
+        <div class="lg:col-span-6 space-y-3.5 h-full min-h-0 overflow-y-auto pr-1">
+
+          <!-- A. BACKGROUND (GENERATE / USE EXISTING / UPLOAD / GRADIENT) -->
           <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-3">
-            <h3 class="text-[11px] font-orbitron font-black tracking-wider text-purple-300">1. DIE-CUT FORMAT & AI ART STUDIO</h3>
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" id="nlgBtnFmtPremium" onclick="nlgSetCardFormat('premium')" class="py-2 px-3 rounded-lg bg-purple-600 text-white font-bold text-xs">
-                Premium Car Culture (5.25" × 6.5")
-              </button>
-              <button type="button" id="nlgBtnFmtMainline" onclick="nlgSetCardFormat('mainline')" class="py-2 px-3 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-xs">
-                Mainline Standard (4.25" × 6.5")
-              </button>
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <h3 class="text-[11px] font-orbitron font-black tracking-wider text-purple-300">A. BACKGROUND</h3>
+              <span id="nlgHeroStatus" class="text-[10px] font-mono text-amber-400">No hero loaded</span>
             </div>
 
-            <!-- Active Hero Photo Reference + Saved Ideas Picker + 1-Click AI Buttons -->
-            <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2.5">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <label class="text-[11px] font-bold text-slate-200">📸 Active Hero Reference (Fed to AI)</label>
-                <div class="flex items-center gap-2">
-                  <button type="button" onclick="nlgToggleSavedIdeasPicker()" class="px-2.5 py-1 rounded-lg bg-purple-950 hover:bg-purple-800 text-purple-200 border border-purple-500/50 text-[10px] font-orbitron font-bold">
-                    🖼️ Pick Saved Idea / Old Car
-                  </button>
-                  <span id="nlgHeroStatus" class="text-[10px] font-mono text-amber-400">No hero loaded</span>
-                </div>
-              </div>
+            <!-- 4 Background Mode Buttons -->
+            <div class="grid grid-cols-4 gap-1.5">
+              <button type="button" id="nlgBgTabGenerate" onclick="nlgSetBgTab('generate')" class="py-1.5 px-2 rounded-lg bg-purple-600 text-white font-bold text-[11px] transition">✨ Generate</button>
+              <button type="button" id="nlgBgTabExisting" onclick="nlgSetBgTab('existing')" class="py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-[11px] transition">🖼️ Existing</button>
+              <button type="button" id="nlgBgTabUpload" onclick="nlgSetBgTab('upload')" class="py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-[11px] transition">📤 Upload</button>
+              <button type="button" id="nlgBgTabGradient" onclick="nlgSetBgTab('gradient')" class="py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-[11px] transition">🎨 Gradient</button>
+            </div>
+
+            <!-- Bg Subpanel: Generate (AI) -->
+            <div id="nlgBgPanelGenerate" class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2.5">
               <div class="flex items-center gap-3">
                 <div id="nlgHeroThumbBox" class="w-20 h-14 rounded-lg bg-slate-950 border border-slate-700 flex items-center justify-center overflow-hidden shrink-0">
                   <span class="text-[9px] font-mono text-slate-500 text-center px-1">NO HERO</span>
                 </div>
                 <div class="flex-1 space-y-1">
                   <input type="file" id="nlgHeroUpload" accept="image/*" onchange="nlgHandleHeroUpload(this)" class="w-full text-[11px] text-slate-300 bg-slate-950 border border-slate-800 rounded-lg p-1.5" />
-                  <p class="text-[10px] text-slate-400">Auto-loads your active car mock if you don't upload a loose photo. Or pick any old idea above.</p>
+                  <p class="text-[10px] text-slate-400">Hero reference fed to AI (auto-loaded from project when available).</p>
                 </div>
-              </div>
-              <!-- Collapsible Saved Ideas Picker -->
-              <div id="nlgSavedIdeasPicker" class="hidden bg-slate-950 border border-purple-500/40 rounded-xl p-2.5 space-y-2">
-                <div class="flex items-center justify-between text-[10px] font-mono text-purple-300">
-                  <span>SELECT ANY SAVED CAR OR IDEA TO LOAD AS HERO REFERENCE:</span>
-                  <button type="button" onclick="nlgToggleSavedIdeasPicker()" class="text-slate-400 hover:text-white">✕</button>
-                </div>
-                <div id="nlgSavedIdeasGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-44 overflow-y-auto pr-1"></div>
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <button type="button" id="nlgBtnGenCardArt" onclick="nlgGenerateAiCardArt()" class="py-2.5 px-3 rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-orbitron font-black text-[11px] shadow-lg transition">
-                  ✨ Generate Text-Free Card Art (~3¢)
+                <button type="button" id="nlgBtnGenCardArt" onclick="nlgGenerateAiCardArt()" class="py-2 px-3 rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-orbitron font-black text-[11px] shadow-lg transition">
+                  ✨ Generate Card Art (~3¢)
                 </button>
-                <button type="button" id="nlgBtnGenWordmark" onclick="nlgGenerateAiWordmark()" class="py-2.5 px-3 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-orbitron font-black text-[11px] shadow-lg transition">
-                  ✨ Generate Bespoke Wordmark (~3¢)
+                <button type="button" id="nlgBtnGenWordmark" onclick="nlgGenerateAiWordmark()" class="py-2 px-3 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-orbitron font-black text-[11px] shadow-lg transition">
+                  ✨ Generate Wordmark (~3¢)
                 </button>
               </div>
               <div id="nlgAiCardStatus" class="hidden text-[11px] font-mono text-cyan-300 bg-slate-950 border border-cyan-500/40 rounded-lg p-2"></div>
@@ -1678,54 +1786,94 @@
               </div>
             </div>
 
+            <!-- Bg Subpanel: Use Existing -->
+            <div id="nlgBgPanelExisting" class="hidden p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2.5">
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" onclick="nlgUseHeroAsBackground()" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-[11px]">
+                  🏎️ Use Current Hero Shot
+                </button>
+                <button type="button" onclick="nlgToggleSavedIdeasPicker()" class="px-3 py-1.5 rounded-lg bg-purple-950 hover:bg-purple-800 text-purple-200 border border-purple-500/50 text-[11px] font-orbitron font-bold">
+                  🖼️ Pick Saved Idea / Album Art
+                </button>
+              </div>
+              <div id="nlgSavedIdeasPicker" class="hidden bg-slate-950 border border-purple-500/40 rounded-xl p-2.5 space-y-2">
+                <div class="flex items-center justify-between text-[10px] font-mono text-purple-300">
+                  <span>SELECT SAVED CAR OR IDEA:</span>
+                  <button type="button" onclick="nlgToggleSavedIdeasPicker()" class="text-slate-400 hover:text-white">✕</button>
+                </div>
+                <div id="nlgSavedIdeasGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-44 overflow-y-auto pr-1"></div>
+              </div>
+            </div>
+
+            <!-- Bg Subpanel: Upload -->
+            <div id="nlgBgPanelUpload" class="hidden p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+              <label class="text-[11px] font-bold text-slate-200 block">Upload Custom Background Image</label>
+              <input type="file" id="nlgBgImageUpload" accept="image/*" onchange="nlgHandleBgImageUpload(this)" class="w-full text-[11px] text-slate-300 bg-slate-950 border border-slate-800 rounded-lg p-1.5" />
+              <p class="text-[10px] text-slate-400">Sets the uploaded image as the card background and switches out of solid/gradient mode.</p>
+            </div>
+
+            <!-- Bg Subpanel: Gradient / Solid -->
+            <div id="nlgBgPanelGradient" class="hidden p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+              <div class="flex items-center gap-3 text-[11px] text-slate-300 flex-wrap">
+                <label class="flex items-center gap-1.5 font-bold">
+                  <input type="checkbox" id="nlgChkBlankBase" onchange="nlgDrawCard()" class="accent-cyan-400" />
+                  <span>Use Solid / Gradient Base</span>
+                </label>
+                <label class="flex items-center gap-1">Color 1 <input type="color" id="nlgBlankColor" value="#0b0f19" oninput="nlgEnableGradientBase(); nlgDrawCard()" class="w-7 h-6 bg-transparent border border-slate-700 rounded" /></label>
+                <label class="flex items-center gap-1"><input type="checkbox" id="nlgBlankGrad" onchange="nlgEnableGradientBase(); nlgDrawCard()" /> Gradient to</label>
+                <input type="color" id="nlgBlankColor2" value="#ff7a00" oninput="nlgEnableGradientBase(); nlgDrawCard()" class="w-7 h-6 bg-transparent border border-slate-700 rounded" />
+                <label class="flex items-center gap-1"><input type="checkbox" id="nlgChkKeepArt" onchange="nlgDrawCard()" /> Keep AI art (front)</label>
+              </div>
+            </div>
+
+            <!-- Art Positioning Sliders -->
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
               <label class="text-[11px] text-slate-400">
                 Art Zoom: <span id="nlgZoomVal" class="font-mono text-white">100%</span>
                 <input type="range" id="nlgArtZoom" min="60" max="180" value="100" oninput="nlgDrawCard()" class="w-full accent-pink-500" />
               </label>
               <label class="text-[11px] text-slate-400">
-                Art Vertical Offset: <span id="nlgOffsetVal" class="font-mono text-white">-120px</span>
+                Art Y Offset: <span id="nlgOffsetVal" class="font-mono text-white">-120px</span>
                 <input type="range" id="nlgArtOffsetY" min="-320" max="320" value="-120" oninput="nlgDrawCard()" class="w-full accent-pink-500" />
               </label>
               <label class="text-[11px] text-slate-400">
-                Title Vertical Offset: <span id="nlgTitleOffsetVal" class="font-mono text-white">0px</span>
+                Title Y Offset: <span id="nlgTitleOffsetVal" class="font-mono text-white">0px</span>
                 <input type="range" id="nlgTitleOffsetY" min="-220" max="260" value="0" oninput="nlgDrawCard()" class="w-full accent-pink-500" />
               </label>
             </div>
           </div>
 
-<!-- 1.5 LAYERS: free-form images / logos / text -->
+          <!-- B. ELEMENTS & LAYERS (GROUPED: LOGOS -> IMAGES -> TEXT -> SHAPES) -->
           <div class="bg-slate-950/80 border border-cyan-500/30 rounded-2xl p-4 space-y-3">
-            <div class="flex items-center justify-between">
-              <h3 class="text-[11px] font-orbitron font-black tracking-wider text-cyan-300">🧩 LAYERS — <span id="nlgLayerSideLbl">FRONT</span> SIDE</h3>
-              <span class="text-[10px] text-slate-500 font-mono">drag on card · corner dot = resize · wheel = zoom</span>
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <h3 class="text-[11px] font-orbitron font-black tracking-wider text-cyan-300">B. ELEMENTS — <span id="nlgLayerSideLbl">FRONT</span> SIDE</h3>
+              <span class="text-[10px] text-slate-500 font-mono">click element to edit · drag on card</span>
             </div>
-            <div class="flex flex-wrap gap-2">
-              <label class="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white font-bold text-[11px] cursor-pointer">＋ Image / Logo(s)
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="nlgAddBrandLogoLayer()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-[11px]">＋ Neon Llama Logo</button>
+              <button type="button" onclick="nlgAddWordmarkLayer()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-[11px]">＋ Wordmark</button>
+              <button type="button" onclick="nlgAddQrLayer()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-[11px]">＋ QR</button>
+              <label class="px-2.5 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white font-bold text-[11px] cursor-pointer">＋ Image / Logo
                 <input type="file" accept="image/*" multiple class="hidden" onchange="nlgAddImageFiles(this)" />
               </label>
-              <button type="button" onclick="nlgAddTextLayer()" class="px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-white font-bold text-[11px]">＋ Text</button>
-              <button type="button" onclick="nlgAddQrLayer()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-[11px]">＋ QR</button>
-              <button type="button" onclick="nlgAddShapeLayer()" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-[11px]">＋ Shape / Bar</button>
-              <button type="button" onclick="nlgApplyCollectorTemplate()" class="px-3 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 text-white font-bold text-[11px]">⚡ Start from collector-card template</button>
-              <button type="button" onclick="nlgAddBrandLogoLayer()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-[11px]">＋ Neon Llama logo</button>
-              <button type="button" onclick="nlgAddWordmarkLayer()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-[11px]">＋ Wordmark</button>
+              <button type="button" onclick="nlgAddTextLayer()" class="px-2.5 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-white font-bold text-[11px]">＋ Text</button>
+              <button type="button" onclick="nlgAddShapeLayer()" class="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-[11px]">＋ Shape</button>
+              <button type="button" onclick="nlgApplyCollectorTemplate()" class="px-2.5 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-600 text-white font-bold text-[11px]">⚡ Collector Template</button>
             </div>
+
             <div class="space-y-1">
-              <div class="flex items-center justify-between text-[10px] font-mono text-cyan-300"><span>📚 ASSET LIBRARY (logos &amp; images — saved on this device)</span><span id="nlgAssetCount" class="text-slate-500">0 saved</span></div>
+              <div class="flex items-center justify-between text-[10px] font-mono text-cyan-300"><span>📚 ASSET LIBRARY (saved on device)</span><span id="nlgAssetCount" class="text-slate-500">0 saved</span></div>
               <div id="nlgAssetStrip" class="flex items-center gap-2 overflow-x-auto pb-1"></div>
             </div>
-            <label class="flex items-center gap-2 text-[11px] text-slate-300 flex-wrap">
-              <input type="checkbox" id="nlgChkBlankBase" onchange="nlgDrawCard()" class="accent-cyan-400" />
-              <span>Blank canvas (hide auto layout — build everything from layers)</span>
-              <input type="color" id="nlgBlankColor" value="#0b0f19" oninput="nlgDrawCard()" class="w-7 h-6 bg-transparent border border-slate-700 rounded" title="Background colour (top)" />
-              <label class="flex items-center gap-1"><input type="checkbox" id="nlgBlankGrad" onchange="nlgDrawCard()" /> gradient to</label>
-              <input type="color" id="nlgBlankColor2" value="#ff7a00" oninput="nlgDrawCard()" class="w-7 h-6 bg-transparent border border-slate-700 rounded" title="Background colour (bottom)" />
-              <label class="flex items-center gap-1"><input type="checkbox" id="nlgChkKeepArt" onchange="nlgDrawCard()" /> keep AI card art (front)</label>
-            </label>
-            <div id="nlgLayerList" class="space-y-1 max-h-40 overflow-y-auto pr-1"></div>
 
+            <!-- Grouped Layer List: Logos -> Images -> Text -> Shapes -->
+            <div id="nlgLayerList" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+
+            <!-- Selected Element Editor -->
             <div id="nlgLayerProps" class="hidden space-y-2.5 border-t border-slate-800 pt-3">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-orbitron font-bold text-cyan-300">EDITING: <span id="nlgLpSelectedName" class="text-white">ELEMENT</span></span>
+              </div>
               <div class="grid grid-cols-2 gap-2.5 text-[11px] text-slate-400">
                 <label>X <input type="range" id="nlgLpX" min="-400" max="2000" oninput="nlgLayerSet('x', this.value)" class="w-full accent-cyan-400" /></label>
                 <label>Y <input type="range" id="nlgLpY" min="-400" max="2400" oninput="nlgLayerSet('y', this.value)" class="w-full accent-cyan-400" /></label>
@@ -1770,10 +1918,9 @@
             </div>
           </div>
 
-          <!-- 2. LOCKED TYPOGRAPHY & BACK SPECS -->
-
+          <!-- C. CARD METADATA & LAYOUT RULES -->
           <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-3">
-            <h3 class="text-[11px] font-orbitron font-black tracking-wider text-purple-300">2. CARD METADATA & LAYOUT RULES</h3>
+            <h3 class="text-[11px] font-orbitron font-black tracking-wider text-purple-300">C. CARD METADATA &amp; LAYOUT RULES</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label class="text-[10px] font-bold text-slate-400 block mb-1">Theme / Wordmark Title</label>
@@ -13488,8 +13635,8 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const p = document.getElementById('nlgBtnFmtPremium');
       const m = document.getElementById('nlgBtnFmtMainline');
       if (p && m) {
-        p.className = fmt === 'premium' ? 'py-2 px-3 rounded-lg bg-purple-600 text-white font-bold text-xs' : 'py-2 px-3 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-xs';
-        m.className = fmt === 'mainline' ? 'py-2 px-3 rounded-lg bg-purple-600 text-white font-bold text-xs' : 'py-2 px-3 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-xs';
+        p.className = fmt === 'premium' ? 'px-3 py-1.5 rounded-lg bg-purple-600 text-white font-orbitron font-bold text-[11px] transition' : 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white font-orbitron font-bold text-[11px] transition';
+        m.className = fmt === 'mainline' ? 'px-3 py-1.5 rounded-lg bg-purple-600 text-white font-orbitron font-bold text-[11px] transition' : 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white font-orbitron font-bold text-[11px] transition';
       }
       nlgDrawCard();
     }
@@ -13502,8 +13649,8 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const f = document.getElementById('nlgBtnSideFront');
       const b = document.getElementById('nlgBtnSideBack');
       if (f && b) {
-        f.className = side === 'front' ? 'px-3 py-1.5 rounded-lg bg-pink-600 text-white font-orbitron font-black text-[11px]' : 'px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 font-orbitron font-black text-[11px]';
-        b.className = side === 'back' ? 'px-3 py-1.5 rounded-lg bg-pink-600 text-white font-orbitron font-black text-[11px]' : 'px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 font-orbitron font-black text-[11px]';
+        f.className = side === 'front' ? 'px-3 py-1.5 rounded-lg bg-pink-600 text-white font-orbitron font-black text-[11px] transition' : 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white font-orbitron font-black text-[11px] transition';
+        b.className = side === 'back' ? 'px-3 py-1.5 rounded-lg bg-pink-600 text-white font-orbitron font-black text-[11px] transition' : 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white font-orbitron font-black text-[11px] transition';
       }
       nlgSelLayerId = null;
       nlgRefreshLayerUI();
@@ -13865,13 +14012,13 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     // =====================================================================
     function nlgGetBleedPx() {
       if (!document.getElementById('nlgChkBleed')?.checked) return 0;
-      const pct = Number(document.getElementById('nlgBleedPct')?.value || 5);
+      const pct = Number(document.getElementById('nlgBleedPct')?.value || 2);
       const spec = NLG_FORMATS[nlgCardFormat];
       return Math.round(spec.w * pct / 100);
     }
 
     function nlgUpdateBleedLabel() {
-      const pct = Number(document.getElementById('nlgBleedPct')?.value || 5);
+      const pct = Number(document.getElementById('nlgBleedPct')?.value || 2);
       const px = Math.round(NLG_FORMATS[nlgCardFormat].w * pct / 100);
       const el = document.getElementById('nlgBleedLbl');
       if (el) el.innerText = `${pct}% / side · ${(px / 300).toFixed(2)}" · card ${(pct * 2).toFixed(0)}% oversize`;
@@ -14002,10 +14149,11 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const spec = NLG_FORMATS[nlgCardFormat];
       return { id: nlgLayerSeq++, type, x: spec.w / 2, y: spec.h / 2, s: 1, rot: 0, op: 1, hidden: false };
     }
-    function nlgAddImageLayer(img, name, src, assetId) {
+    function nlgAddImageLayer(img, name, src, assetId, isLogo) {
       const spec = NLG_FORMATS[nlgCardFormat];
       const L = nlgBaseLayer('image');
       L.name = name || 'Image'; L.src = src || img.src; L._img = img; if (assetId) L.assetId = assetId;
+      if (isLogo || /logo|wordmark|badge|emblem|brand/i.test(L.name)) L.isLogo = true;
       L.bw = Math.min(img.naturalWidth || img.width, spec.w * 0.6);
       nlgCurLayers().push(L); nlgSelLayerId = L.id;
       nlgRefreshLayerUI(); nlgDrawCard(); nlgSaveLayers();
@@ -14030,11 +14178,11 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     }
     function nlgAddBrandLogoLayer() {
       if (!nlgBrandLogoImg) { alert('Brand logo is still loading — try again in a second.'); return; }
-      nlgAddImageLayer(nlgBrandLogoImg, 'Neon Llama logo', nlgBrandLogoImg.src);
+      nlgAddImageLayer(nlgBrandLogoImg, 'Neon Llama logo', nlgBrandLogoImg.src, null, true);
     }
     function nlgAddWordmarkLayer() {
       if (!nlgTitleLogoImg) { alert('No AI wordmark generated yet.'); return; }
-      nlgAddImageLayer(nlgTitleLogoImg, 'Wordmark', nlgTitleLogoImg.src);
+      nlgAddImageLayer(nlgTitleLogoImg, 'Wordmark', nlgTitleLogoImg.src, null, true);
     }
     function nlgAddQrLayer() {
       const L = nlgBaseLayer('qr'); L.name = 'QR code'; L.bw = 224;
@@ -14314,14 +14462,40 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       nlgRefreshLayerUI(); nlgDrawCard(); nlgSaveLayers();
     }
     function nlgSelectLayerFromList(id) { nlgSelLayerId = id; nlgRefreshLayerUI(); nlgDrawCard(); }
+    function nlgLayerGroupKey(L) {
+      if (L.type === 'qr' || L.isLogo || (L.type === 'image' && /logo|wordmark|badge|emblem|brand/i.test(L.name || ''))) return 'logos';
+      if (L.type === 'image') return 'images';
+      if (L.type === 'text') return 'text';
+      return 'shapes';
+    }
     function nlgRenderLayerList() {
       const el = document.getElementById('nlgLayerList'); if (!el) return;
       const arr = nlgCurLayers();
-      if (!arr.length) { el.innerHTML = '<div class="text-[10px] text-slate-500 font-mono p-2">No layers on this side yet. Add an image/logo or text, then drag it on the card.</div>'; return; }
-      el.innerHTML = arr.slice().reverse().map(L => {
-        const label = L.type === 'text' ? ('T  ' + String(L.text || '').split('\n')[0].slice(0, 24)) : L.type === 'qr' ? '▦  QR code' : L.type === 'shape' ? ('▭  ' + (L.name || 'Shape')) : ('🖼  ' + (L.name || 'Image'));
-        const on = L.id === nlgSelLayerId;
-        return `<div class="flex items-center gap-1.5 px-2 py-1 rounded-lg cursor-pointer text-[11px] ${on ? 'bg-cyan-900/50 border border-cyan-400' : 'bg-slate-900 border border-slate-800'}" onclick="nlgSelectLayerFromList(${L.id})"><input type="checkbox" ${L.hidden ? '' : 'checked'} title="Visible" onclick="event.stopPropagation()" onchange="nlgSelLayerId=${L.id};nlgLayerSet('hidden', !this.checked)"><span class="truncate ${L.hidden ? 'text-slate-600' : 'text-slate-200'}">${label.replace(/</g, '&lt;')}</span></div>`;
+      if (!arr.length) { el.innerHTML = '<div class="text-[10px] text-slate-500 font-mono p-2">No elements on this side yet. Add a logo, image, text, or shape above.</div>'; return; }
+      const groups = [
+        { key: 'logos', title: '🦙 LOGOS', items: [] },
+        { key: 'images', title: '🖼️ IMAGES', items: [] },
+        { key: 'text', title: '🔤 TEXT', items: [] },
+        { key: 'shapes', title: '▭ SHAPES', items: [] }
+      ];
+      arr.slice().reverse().forEach(L => {
+        const gk = nlgLayerGroupKey(L);
+        const grp = groups.find(g => g.key === gk);
+        if (grp) grp.items.push(L);
+      });
+      el.innerHTML = groups.filter(g => g.items.length).map(g => {
+        const rows = g.items.map(L => {
+          const label = L.type === 'text' ? (String(L.text || '').split('\n')[0].slice(0, 26) || 'Text') : L.type === 'qr' ? 'QR code' : (L.name || (L.type === 'shape' ? 'Shape' : 'Image'));
+          const on = L.id === nlgSelLayerId;
+          return `<div class="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg cursor-pointer text-[11px] transition ${on ? 'bg-cyan-900/60 border border-cyan-400 shadow-sm' : 'bg-slate-900/90 border border-slate-800 hover:border-slate-700'}" onclick="nlgSelectLayerFromList(${L.id})">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <input type="checkbox" ${L.hidden ? '' : 'checked'} title="Visible" onclick="event.stopPropagation()" onchange="nlgSelLayerId=${L.id};nlgLayerSet('hidden', !this.checked)">
+              <span class="truncate ${L.hidden ? 'text-slate-600 line-through' : 'text-slate-200 font-medium'}">${label.replace(/</g, '&lt;')}</span>
+            </div>
+            <span class="text-[9px] font-mono ${on ? 'text-cyan-300' : 'text-slate-500'} shrink-0">${on ? 'EDITING' : 'EDIT'}</span>
+          </div>`;
+        }).join('');
+        return `<div class="space-y-1"><div class="text-[9px] font-orbitron font-bold tracking-wider text-slate-400 px-1 pt-1">${g.title} (${g.items.length})</div>${rows}</div>`;
       }).join('');
     }
     function nlgSyncLayerInputs(except) {
@@ -14343,6 +14517,8 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const props = document.getElementById('nlgLayerProps'); if (!props) return;
       props.classList.toggle('hidden', !L);
       if (!L) return;
+      const nmEl = document.getElementById('nlgLpSelectedName');
+      if (nmEl) nmEl.innerText = (L.type === 'text' ? (String(L.text || '').split('\n')[0].slice(0, 22) || 'TEXT') : (L.name || L.type)).toUpperCase();
       document.getElementById('nlgLpTextBlock').classList.toggle('hidden', L.type !== 'text');
       document.getElementById('nlgLpShapeBlock').classList.toggle('hidden', L.type !== 'shape');
       if (L.type === 'shape') {
@@ -15265,6 +15441,292 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         }
       }
     };
+
+    // =========================================================================
+    // CARD BUILDER STANDALONE LAUNCHER, BACKGROUND TABS & SAVE/EXPORT MENU
+    // =========================================================================
+    function nlgGetBatchHeroSrc(b) {
+      if (!b) return null;
+      const assets = b.assets || {};
+      const slotHero = assets.IMG_LOOSE || assets.IMG_PKG_F || assets.IMG_CHASE_L || assets.IMG_LOOSE_GRP;
+      const cand = slotHero || b.conceptData?.img || b.hero || '';
+      if (!cand || String(cand).startsWith('data:image/svg+xml')) return null;
+      return cand;
+    }
+
+    function nlgBatchHasHero(b) {
+      return Boolean(nlgGetBatchHeroSrc(b));
+    }
+
+    function openCardBuilderStandalone() {
+      nlgPopulateStartDropdowns();
+      nlgSetStartMode('existing');
+      toggleModal('cardBuilderStartModal');
+    }
+
+    function nlgSetStartMode(mode) {
+      ['existing', 'new', 'clone'].forEach(m => {
+        const cap = m.charAt(0).toUpperCase() + m.slice(1);
+        const tab = document.getElementById('cbStartTab' + cap);
+        const panel = document.getElementById('cbStartPanel' + cap);
+        if (panel) panel.classList.toggle('hidden', m !== mode);
+        if (tab) {
+          const activeColors = {
+            existing: 'p-3 rounded-xl bg-purple-600/25 border-2 border-purple-400 text-left transition',
+            new: 'p-3 rounded-xl bg-cyan-600/25 border-2 border-cyan-400 text-left transition',
+            clone: 'p-3 rounded-xl bg-pink-600/25 border-2 border-pink-400 text-left transition'
+          };
+          tab.className = m === mode
+            ? activeColors[m]
+            : 'p-3 rounded-xl bg-slate-900/80 border border-slate-700 hover:border-slate-500 text-left transition';
+        }
+      });
+    }
+
+    function nlgPopulateStartDropdowns() {
+      const batches = (typeof workshopBatches !== 'undefined' && Array.isArray(workshopBatches)) ? workshopBatches : [];
+      const ready = batches.filter(nlgBatchHasHero);
+      const other = batches.filter(b => !nlgBatchHasHero(b));
+      const fmtOpt = (b) => `<option value="${b.id}">${b.id} — ${(b.theme || 'Untitled').replace(/</g, '&lt;')} (${(b.model || 'Custom').replace(/</g, '&lt;')})</option>`;
+
+      const exSel = document.getElementById('cbExistingSelect');
+      if (exSel) {
+        let html = '';
+        if (ready.length) html += `<optgroup label="★ Ready for Cards (Hero Shot Added)">${ready.map(fmtOpt).join('')}</optgroup>`;
+        if (other.length) html += `<optgroup label="Other Projects (No Hero Shot Yet)">${other.map(fmtOpt).join('')}</optgroup>`;
+        if (!html) html = '<option value="">No projects found — use New instead</option>';
+        exSel.innerHTML = html;
+      }
+
+      const clSel = document.getElementById('cbCloneSelect');
+      if (clSel) {
+        const withCard = batches.filter(b => {
+          try { return Boolean(localStorage.getItem('nlg_card_layers_v1_' + b.id)); } catch (e) { return false; }
+        });
+        const rest = batches.filter(b => !withCard.includes(b));
+        let html = '';
+        if (withCard.length) html += `<optgroup label="★ Projects with Saved Card Layouts">${withCard.map(fmtOpt).join('')}</optgroup>`;
+        if (rest.length) html += `<optgroup label="All Other Projects">${rest.map(fmtOpt).join('')}</optgroup>`;
+        if (!html) html = '<option value="">No existing cards to clone</option>';
+        clSel.innerHTML = html;
+      }
+    }
+
+    function nlgResetCardCanvasMemory() {
+      nlgHeroPhotoDataUrl = null;
+      nlgCardArtImg = null;
+      nlgTitleLogoImg = null;
+      nlgLayersKey = null;
+      nlgSelLayerId = null;
+      const tb = document.getElementById('nlgHeroThumbBox');
+      if (tb) tb.innerHTML = '<span class="text-[9px] font-mono text-slate-500 text-center px-1">NO HERO</span>';
+      const hs = document.getElementById('nlgHeroStatus');
+      if (hs) { hs.className = 'text-[10px] font-mono text-amber-400'; hs.innerText = 'No hero loaded'; }
+    }
+
+    function nlgLaunchExistingCard() {
+      const id = document.getElementById('cbExistingSelect')?.value;
+      if (!id) { if (typeof showToast === 'function') showToast('Please select a project first.', '⚠️'); return; }
+      currentActiveBatchId = id;
+      nlgResetCardCanvasMemory();
+      toggleModal('cardBuilderStartModal');
+      openCardModal();
+    }
+
+    function nlgCreateStandaloneBatch(model, theme) {
+      const id = 'B-' + String(Math.floor(100 + Math.random() * 900));
+      const newB = {
+        id,
+        theme: theme || 'CUSTOM SERIES',
+        model: model || 'Custom Casting',
+        color: 'Custom Finish',
+        status: 'In Production',
+        section: 'wip',
+        currentStep: 4,
+        progress: 40,
+        price: 50,
+        qty: '10 Reg • 1 Chase',
+        carCost: 1.50,
+        whlCost: 3.00,
+        ovhCost: 2.00,
+        hero: '',
+        completedSteps: [1, 2, 3]
+      };
+      if (typeof workshopBatches !== 'undefined') {
+        workshopBatches.unshift(newB);
+        if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+        if (typeof renderFleetRows === 'function') renderFleetRows();
+      }
+      return newB;
+    }
+
+    function nlgLaunchNewCard() {
+      const model = (document.getElementById('cbNewModel')?.value || '').trim();
+      const series = (document.getElementById('cbNewSeries')?.value || '').trim();
+      if (!model || !series) {
+        if (typeof showToast === 'function') showToast('Enter both Model and Series to start a new card.', '⚠️');
+        else alert('Enter both Model and Series to start a new card.');
+        return;
+      }
+      const newB = nlgCreateStandaloneBatch(model, series);
+      currentActiveBatchId = newB.id;
+      nlgResetCardCanvasMemory();
+      if (document.getElementById('nlgInpCasting')) document.getElementById('nlgInpCasting').value = model.toUpperCase();
+      if (document.getElementById('nlgInpTheme')) document.getElementById('nlgInpTheme').value = series.toUpperCase();
+      if (document.getElementById('nlgInpSeries')) document.getElementById('nlgInpSeries').value = series.toUpperCase();
+      toggleModal('cardBuilderStartModal');
+      openCardModal();
+      if (typeof showToast === 'function') showToast(`Started blank card for ${model} (${series})`, '✨');
+    }
+
+    async function nlgLaunchCloneCard() {
+      const srcId = document.getElementById('cbCloneSelect')?.value;
+      if (!srcId) { if (typeof showToast === 'function') showToast('Select a source card to clone.', '⚠️'); return; }
+      const srcBatch = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === srcId) : null;
+      const modelOverride = (document.getElementById('cbCloneModel')?.value || '').trim();
+      const seriesOverride = (document.getElementById('cbCloneSeries')?.value || '').trim();
+      const newModel = modelOverride || srcBatch?.model || 'Custom Casting';
+      const newTheme = seriesOverride || ((srcBatch?.theme || 'CLONED SERIES') + (seriesOverride ? '' : ' (COPY)'));
+
+      const newB = nlgCreateStandaloneBatch(newModel, newTheme);
+
+      // Copy layers + per-side base config
+      try {
+        const rawLayers = localStorage.getItem('nlg_card_layers_v1_' + srcId);
+        if (rawLayers) localStorage.setItem('nlg_card_layers_v1_' + newB.id, rawLayers);
+      } catch (e) {}
+
+      // Copy PipelineDB state WITHOUT hero shot
+      const srcState = await nlgLoadCarState(srcId);
+      currentActiveBatchId = newB.id;
+      nlgResetCardCanvasMemory();
+      if (srcState) {
+        const clonedState = Object.assign({}, srcState, {
+          batchId: newB.id,
+          casting: newModel,
+          theme: newTheme,
+          heroPhotoDataUrl: null,
+          updatedAt: Date.now()
+        });
+        await nlgSaveCarState(clonedState);
+      }
+      if (document.getElementById('nlgInpCasting')) document.getElementById('nlgInpCasting').value = newModel.toUpperCase();
+      if (document.getElementById('nlgInpTheme')) document.getElementById('nlgInpTheme').value = newTheme.toUpperCase();
+
+      toggleModal('cardBuilderStartModal');
+      openCardModal();
+      if (typeof showToast === 'function') showToast('Cloned card layout (without hero shot)!', '⧉');
+    }
+
+    // Background 4-Mode Tabs (Generate / Existing / Upload / Gradient)
+    function nlgSetBgTab(tab) {
+      ['generate', 'existing', 'upload', 'gradient'].forEach(t => {
+        const cap = t.charAt(0).toUpperCase() + t.slice(1);
+        const btn = document.getElementById('nlgBgTab' + cap);
+        const panel = document.getElementById('nlgBgPanel' + cap);
+        if (panel) panel.classList.toggle('hidden', t !== tab);
+        if (btn) {
+          btn.className = t === tab
+            ? 'py-1.5 px-2 rounded-lg bg-purple-600 text-white font-bold text-[11px] transition'
+            : 'py-1.5 px-2 rounded-lg bg-slate-900 text-slate-300 border border-slate-700 font-bold text-[11px] transition';
+        }
+      });
+    }
+
+    function nlgUseHeroAsBackground() {
+      const batch = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
+      const src = nlgHeroPhotoDataUrl || nlgGetBatchHeroSrc(batch);
+      if (!src) {
+        if (typeof showToast === 'function') showToast('No hero shot found on this project yet.', '⚠️');
+        return;
+      }
+      const chk = document.getElementById('nlgChkBlankBase');
+      if (chk) chk.checked = false;
+      const im = new Image();
+      im.onload = () => {
+        nlgCardArtImg = im;
+        nlgDrawCard();
+        nlgSaveCarState({ cardArtDataUrl: src });
+        if (typeof showToast === 'function') showToast('Applied project hero shot as background!', '🏎️');
+      };
+      im.src = src;
+    }
+
+    function nlgHandleBgImageUpload(input) {
+      if (!input.files || !input.files[0]) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const chk = document.getElementById('nlgChkBlankBase');
+        if (chk) chk.checked = false;
+        const im = new Image();
+        im.onload = () => {
+          nlgCardArtImg = im;
+          nlgDrawCard();
+          nlgSaveCarState({ cardArtDataUrl: e.target.result });
+          if (typeof showToast === 'function') showToast('Custom background uploaded!', '📤');
+        };
+        im.src = e.target.result;
+      };
+      reader.readAsDataURL(input.files[0]);
+      input.value = '';
+    }
+
+    function nlgEnableGradientBase() {
+      const chk = document.getElementById('nlgChkBlankBase');
+      if (chk && !chk.checked) chk.checked = true;
+    }
+
+    // Single Save / Export Dropdown + Auto-save indicator
+    function nlgToggleSaveExportMenu(forceOrEvent) {
+      const menu = document.getElementById('nlgSaveExportMenu');
+      if (!menu) return;
+      if (typeof forceOrEvent === 'boolean') {
+        menu.classList.toggle('hidden', !forceOrEvent);
+        return;
+      }
+      if (forceOrEvent && forceOrEvent.stopPropagation) forceOrEvent.stopPropagation();
+      menu.classList.toggle('hidden');
+    }
+
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('nlgSaveExportWrap');
+      const menu = document.getElementById('nlgSaveExportMenu');
+      if (menu && !menu.classList.contains('hidden') && wrap && !wrap.contains(e.target)) {
+        menu.classList.add('hidden');
+      }
+    });
+
+    function nlgMarkAutoSaved(msg) {
+      const el = document.getElementById('nlgAutoSaveBadge');
+      if (el) el.innerText = msg || '☁️ Auto-saved';
+    }
+
+    async function nlgSaveCardNow() {
+      nlgMarkAutoSaved('⏳ Saving...');
+      try {
+        nlgEnsureLayersLoaded();
+        const out = {};
+        ['front', 'back'].forEach(sd => out[sd] = nlgLayers[sd].map(L => { const c = Object.assign({}, L); delete c._img; if (c.assetId) delete c.src; return c; }));
+        out.base = { front: nlgBaseCfg('front'), back: nlgBaseCfg('back') };
+        localStorage.setItem(nlgLayersKey || nlgLayersStoreKey(), JSON.stringify(out));
+      } catch (e) {}
+      await nlgSaveCarState({
+        format: nlgCardFormat,
+        zoom: Number(document.getElementById('nlgArtZoom')?.value || 100),
+        offsetY: Number(document.getElementById('nlgArtOffsetY')?.value || -120),
+        titleOffsetY: Number(document.getElementById('nlgTitleOffsetY')?.value || 0),
+        color1: document.getElementById('nlgInpColor1')?.value || '#ff0099',
+        color2: document.getElementById('nlgInpColor2')?.value || '#00f0ff',
+        series: document.getElementById('nlgInpSeries')?.value || '',
+        serial: document.getElementById('nlgInpSerial')?.value || '',
+        useAiLogo: !!document.getElementById('nlgChkAiLogo')?.checked,
+        showFrontLogo: !!document.getElementById('nlgChkFrontLogo')?.checked,
+        showSerial: !!document.getElementById('nlgChkShowSerial')?.checked,
+        lightBack: !!document.getElementById('nlgChkLightBack')?.checked
+      });
+      nlgMarkAutoSaved('✓ Saved');
+      if (typeof showToast === 'function') showToast('Card saved!', '💾');
+    }
   </script>
 </body>
 </html>
