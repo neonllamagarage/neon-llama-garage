@@ -15513,23 +15513,65 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         }, 500);
       };
 
-      try {
-        if (rot.toBlob) {
-          rot.toBlob((blob) => {
-            if (!blob) {
-              try { triggerDownload(rot.toDataURL('image/png'), false); } catch (e2) { alert('Export failed: ' + e2.message); }
-              return;
+      const exportCanvas = (canvasToExport) => new Promise((resolve, reject) => {
+        try {
+          if (canvasToExport.toBlob) {
+            canvasToExport.toBlob((blob) => {
+              if (!blob) {
+                try { triggerDownload(canvasToExport.toDataURL('image/png'), false); resolve(); } catch (e2) { reject(e2); }
+                return;
+              }
+              triggerDownload(URL.createObjectURL(blob), true);
+              resolve();
+            }, 'image/png');
+          } else {
+            triggerDownload(canvasToExport.toDataURL('image/png'), false);
+            resolve();
+          }
+        } catch (err) { reject(err); }
+      });
+
+      exportCanvas(rot).catch(async (err) => {
+        // If tainted by an external cross-origin image (e.g. Google Drive URL without CORS),
+        // re-render skipping only the tainted external image(s) so export still succeeds!
+        console.warn('Primary export tainted/failed, retrying without tainted external images:', err);
+        const hiddenTemp = [];
+        nlgEnsureLayersLoaded();
+        (nlgLayers[targetSide] || []).forEach(L => {
+          if (L.type === 'image' && L._img && !L.hidden) {
+            const src = L._img.currentSrc || L._img.src || '';
+            const isLocalOrData = !src || src.startsWith('data:') || src.startsWith('blob:') || src.startsWith(location.origin);
+            if (!isLocalOrData) {
+              // Test on a 1x1 scratch canvas whether this specific image taints
+              try {
+                const tc = document.createElement('canvas'); tc.width = 1; tc.height = 1;
+                tc.getContext('2d').drawImage(L._img, 0, 0, 1, 1);
+                tc.toDataURL();
+              } catch (taintErr) {
+                L.hidden = true;
+                hiddenTemp.push(L);
+              }
             }
-            triggerDownload(URL.createObjectURL(blob), true);
-          }, 'image/png');
-        } else {
-          triggerDownload(rot.toDataURL('image/png'), false);
+          }
+        });
+        if (hiddenTemp.length) {
+          const off2 = document.createElement('canvas');
+          nlgRenderCardToCanvas(off2, false, false, targetSide, bleedPx);
+          hiddenTemp.forEach(L => { L.hidden = false; });
+          const rot2 = document.createElement('canvas');
+          rot2.width = off2.height; rot2.height = off2.width;
+          const rctx2 = rot2.getContext('2d');
+          rctx2.translate(0, rot2.height); rctx2.rotate(-Math.PI / 2);
+          rctx2.drawImage(off2, 0, 0);
+          try {
+            await exportCanvas(rot2);
+            if (typeof showToast === 'function') showToast(`Exported! (${hiddenTemp.map(x => x.name).join(', ')} skipped due to external CORS)`, '⚠️');
+            return;
+          } catch (e3) {}
         }
-      } catch (err) {
-        console.error('Export PNG failed:', err);
         if (typeof showToast === 'function') showToast('Export failed: ' + err.message, '⚠️');
         else alert('Export failed: ' + err.message);
-      }
+      });
     }
 
     function nlgZoomCardPreview() {
@@ -16710,12 +16752,22 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       nlgSetBackTileFilter(hasCard ? 'card' : 'all');
     }
 
-    function nlgPickBackTileCar(idx) {
+    async function nlgPickBackTileCar(idx) {
       const it = _nlgBackTilePool[idx];
       if (!it) return;
+      let srcToUse = it.image;
+      if (srcToUse && !String(srcToUse).startsWith('data:') && !String(srcToUse).startsWith('assets/')) {
+        try {
+          const resp = await fetch(srcToUse, { mode: 'cors' });
+          if (resp.ok) {
+            const blob = await resp.blob();
+            srcToUse = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(blob); });
+          }
+        } catch (e) {}
+      }
       const loadImg = (useCors) => {
         const im = new Image();
-        if (useCors && it.image && !String(it.image).startsWith('data:')) im.crossOrigin = 'anonymous';
+        if (useCors && srcToUse && !String(srcToUse).startsWith('data:')) im.crossOrigin = 'anonymous';
         im.onload = () => {
           nlgUpdateBackTileSlotLayer(_nlgTargetBackTileSlot, im, it.casting, it.title, false);
           if (typeof showToast === 'function') showToast(`Set Slot ${_nlgTargetBackTileSlot} to ${it.casting}`, '🖼️');
@@ -16726,7 +16778,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           if (useCors) loadImg(false);
           else if (typeof showToast === 'function') showToast('Could not load that image.', '⚠️');
         };
-        im.src = it.image;
+        im.src = srcToUse;
       };
       loadImg(true);
     }
