@@ -728,6 +728,15 @@
           </div>
         </div>
 
+        <!-- BUILD MODE -->
+        <div class="flex items-center justify-between gap-2 bg-slate-950 p-2.5 rounded-xl border border-slate-800">
+          <span class="text-xs text-slate-300 font-bold">4. BUILD TYPE:</span>
+          <select id="promptBatchBuildMode" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-bold text-cyan-300 outline-none">
+            <option value="full">🏎️ Full Custom Build (Strip, Paint, Decals, Assemble)</option>
+            <option value="package">📦 Package Only (Glory Shot → Packaging → Final Pics → Socials → List)</option>
+          </select>
+        </div>
+
         <!-- CTA BUTTON -->
         <button onclick="startNewBatchIdeaFlow()" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-orbitron font-black text-xs tracking-wider shadow-lg shadow-pink-600/30 transition active:scale-95 flex items-center justify-center gap-2">
           <span>✨</span> GENERATE 8 REAL-TIME CONCEPTS →
@@ -11385,7 +11394,9 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         extraTags: ['PKG_EXTRA'],
         slots: [
           { tag: 'PKG_MASTER_F', label: 'Front Card Master', tool: 'card' },
-          { tag: 'PKG_MASTER_R', label: 'Rear Card Master', tool: 'card' }
+          { tag: 'PKG_MASTER_R', label: 'Rear Card Master', tool: 'card' },
+          { tag: 'PKG_PRINT_F', label: 'Printed Card Front', tool: 'upload' },
+          { tag: 'PKG_PRINT_R', label: 'Printed Card Back', tool: 'upload' }
         ]
       },
       {
@@ -11779,6 +11790,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
               let toolLabel = '+ Link File';
               if (slot.tool === 'decal') { toolAction = `openDecalStudioForCurrentBatch()`; toolLabel = '⚡ Decal Studio'; }
               else if (slot.tool === 'card') { toolAction = `openCardModal()`; toolLabel = '📦 Card Builder'; }
+              else if (slot.tool === 'upload') { toolAction = `_nlgDirectUploadTag='${slot.tag}'; document.getElementById('nlgDirectAssetUploadInput').click()`; toolLabel = '📤 Upload Photo'; }
               else if (slot.tool === 'cam') { toolAction = `openLlamaCamModal()`; toolLabel = '📸 Llama Cam'; }
               else if (slot.tool === 'concept' || slot.tool === 'mask') { toolAction = `openConceptGenModal()`; toolLabel = '💡 Idea Lab'; }
 
@@ -12524,13 +12536,105 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         }
       ];
 
+      if (b.buildMode === 'package') {
+        const pa = b.pipelineAssets || {};
+        const assets = b.assets || {};
+        const hasPrintF = Boolean(pa.PKG_PRINT_F || assets.PKG_PRINT_F);
+        const hasPrintR = Boolean(pa.PKG_PRINT_R || assets.PKG_PRINT_R);
+        const hasPkgCar = Boolean(pa.IMG_PKG_F || assets.IMG_PKG_F || pa.IMG_PKG_WHT || assets.IMG_PKG_WHT);
+        const finalPicsCount = (hasPrintF ? 1 : 0) + (hasPrintR ? 1 : 0) + (hasPkgCar ? 1 : 0);
+        const hasSocials = Boolean(b.socialCopy && (b.socialCopy.launch?.ig || b.socialCopy.teaser?.ig));
+        steps.length = 0;
+        steps.push(
+          {
+            id: 'glory',
+            num: 1,
+            name: 'Glory Shot',
+            sub: 'Hero / Car Photo for Card & Storefront',
+            isDone: Boolean(up.heroPhoto || b.hero),
+            isActionable: !up.heroPhoto && !b.hero,
+            isUpcoming: false,
+            toolName: 'Llama Cam',
+            toolIcon: '📸',
+            toolAction: 'openLlamaCamModal()',
+            progress: (up.heroPhoto || b.hero) ? 100 : 0,
+            renderAction: () => `
+              <div class="flex items-center gap-2">
+                <input type="file" id="nlgMasterHeroPhotoInput" accept="image/*" class="hidden" onchange="nlgHandleQuickLooseHero(this)" />
+                <button type="button" onclick="document.getElementById('nlgMasterHeroPhotoInput').click()" class="text-cyan-400 hover:text-white underline text-xs font-mono">Upload</button>
+                <button type="button" onclick="openLlamaCamModal()" class="px-3 py-1.5 rounded-lg bg-yellow-500 hover:bg-yellow-400 text-black font-orbitron font-black text-xs transition active:scale-95 shadow flex items-center gap-1.5"><span>📸</span> Shoot ↗</button>
+              </div>`
+          },
+          {
+            id: 'packaging',
+            num: 2,
+            name: 'Packaging',
+            sub: `Card Builder Front/Back & Blister Seal (${up.fleetPackaged}/${fleetTotal})`,
+            isDone: up.fleetPackaged >= fleetTotal,
+            isActionable: up.fleetPackaged < fleetTotal,
+            isUpcoming: false,
+            toolName: 'Card Builder',
+            toolIcon: '📦',
+            toolAction: 'openPackageToolForCurrentBatch()',
+            progress: Math.round((up.fleetPackaged / Math.max(1, fleetTotal)) * 100),
+            renderAction: () => `
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" onclick="openPackageToolForCurrentBatch()" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-orbitron font-bold text-xs transition flex items-center gap-1.5 shadow"><span>📦</span> Card Builder ↗</button>
+                <button type="button" onclick="nlgSetFleetCounterAll('fleetPackaged')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition">Mark Boxed (${fleetTotal})</button>
+              </div>`
+          },
+          {
+            id: 'final_pics',
+            num: 3,
+            name: 'Final Pics',
+            sub: `Printed Card Front, Back & Car in Package (${finalPicsCount}/3)`,
+            isDone: finalPicsCount >= 3,
+            isActionable: finalPicsCount < 3,
+            isUpcoming: false,
+            progress: Math.round((finalPicsCount / 3) * 100),
+            renderAction: () => `
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button type="button" onclick="_nlgDirectUploadTag='PKG_PRINT_F'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2.5 py-1.5 rounded-lg ${hasPrintF ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 text-slate-200 border-slate-700'} border font-bold text-[10px]">${hasPrintF ? '✓' : '📤'} Printed Front</button>
+                <button type="button" onclick="_nlgDirectUploadTag='PKG_PRINT_R'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2.5 py-1.5 rounded-lg ${hasPrintR ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 text-slate-200 border-slate-700'} border font-bold text-[10px]">${hasPrintR ? '✓' : '📤'} Printed Back</button>
+                <button type="button" onclick="_nlgDirectUploadTag='IMG_PKG_F'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2.5 py-1.5 rounded-lg ${hasPkgCar ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 text-slate-200 border-slate-700'} border font-bold text-[10px]">${hasPkgCar ? '✓' : '📤'} Car in Pkg</button>
+              </div>`
+          },
+          {
+            id: 'socials',
+            num: 4,
+            name: 'Socials',
+            sub: hasSocials ? 'Package-Only 4-Phase Social Copy Ready ✓' : 'Generate Package-Only Social Copy ($49.99 / $14.99)',
+            isDone: hasSocials,
+            isActionable: !hasSocials,
+            isUpcoming: false,
+            progress: hasSocials ? 100 : 0,
+            renderAction: () => `
+              <button type="button" onclick="nlgDeployBatchToLiveStore('${b.id}')" class="px-3 py-1.5 rounded-lg bg-pink-600/80 hover:bg-pink-500 text-white font-orbitron font-bold text-xs transition flex items-center gap-1.5 shadow"><span>📣</span> Social Copy ↗</button>`
+          },
+          {
+            id: 'storefront',
+            num: 5,
+            name: 'List',
+            sub: 'List Packaged ($49.99) + Card Back Only ($14.99, Qty 3)',
+            isDone: b.section === 'active',
+            isActionable: b.section !== 'active',
+            isUpcoming: false,
+            toolName: 'List',
+            toolIcon: '🚀',
+            toolAction: `nlgDeployBatchToLiveStore('${b.id}')`,
+            renderAction: () => `
+              <button type="button" onclick="nlgDeployBatchToLiveStore('${b.id}')" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-orbitron font-black text-xs transition active:scale-95 shadow flex items-center gap-1.5"><span>🚀</span> List / Deploy ↗</button>`
+          }
+        );
+      }
+
       // Checklist drives lane automatically
       if (b.section === 'vault') {
         if (laneBadge) {
           laneBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-orbitron font-bold bg-purple-950/80 text-purple-300 border border-purple-500/40';
           laneBadge.innerText = '🏛️ THE VAULT';
         }
-      } else if (b.section === 'active' || steps[7].isDone) {
+      } else if (b.section === 'active' || steps[steps.length - 1].isDone) {
         b.section = 'active';
         if (laneBadge) {
           laneBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-orbitron font-bold bg-emerald-950/80 text-emerald-400 border border-emerald-500/50';

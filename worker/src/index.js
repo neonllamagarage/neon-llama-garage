@@ -2129,12 +2129,24 @@ export function selectOrderedEbayGallery(batch) {
   // photos so an eBay buyer never mistakes the rare variant photo for a guaranteed Chase!
   const allImgs = [batch.hero, batch.heroPhoto, ...(Array.isArray(batch.images) ? batch.images : [])].filter(Boolean);
   const nonChase = allImgs.filter((u) => !/CHASE/i.test(u));
-  const preferredOrder = [
-    ...nonChase.filter((u) => /IMG_PKG_WHT|IMG_LOOSE_SINGLE/i.test(u)),
-    ...nonChase.filter((u) => /IMG_PKG_F/i.test(u)),
-    ...nonChase.filter((u) => /IMG_LOOSE|IMG_TOP|IMG_DCL_CU|IMG_PKG_CU|IMG_PKG_R/i.test(u)),
-    ...nonChase,
-  ];
+  let preferredOrder;
+  if (batch.buildMode === "package") {
+    const packagedQty = parseInt(batch.totalStock ?? 0, 10) || 0;
+    const cardedShots = nonChase.filter((u) => /IMG_PKG_F|IMG_PKG_WHT|IMG_PKG_CU/i.test(u));
+    const printedCardShots = nonChase.filter((u) => /PKG_PRINT_F|PKG_PRINT_R|PKG_MASTER_F|PKG_MASTER_R/i.test(u));
+    const otherShots = nonChase.filter((u) => !cardedShots.includes(u) && !printedCardShots.includes(u));
+    // If a packaged unit is available, carded model is FIRST; if 0 units available, carded shot moves to LAST.
+    preferredOrder = packagedQty > 0
+      ? [...cardedShots, ...printedCardShots, ...otherShots]
+      : [...printedCardShots, ...otherShots, ...cardedShots];
+  } else {
+    preferredOrder = [
+      ...nonChase.filter((u) => /IMG_PKG_WHT|IMG_LOOSE_SINGLE/i.test(u)),
+      ...nonChase.filter((u) => /IMG_PKG_F/i.test(u)),
+      ...nonChase.filter((u) => /IMG_LOOSE|IMG_TOP|IMG_DCL_CU|IMG_PKG_CU|IMG_PKG_R/i.test(u)),
+      ...nonChase,
+    ];
+  }
   preferredOrder.forEach(pushUrl);
   if (raw.length === 0) allImgs.forEach(pushUrl);
   return raw.slice(0, 12);
@@ -2204,6 +2216,42 @@ export async function createOrVerifyEbayListing(env, batch, { dryRun = false } =
 
   const pictureUrlsXml = gallery.map((u) => `<PictureURL>${xmlEscape(u)}</PictureURL>`).join("\n      ");
 
+  const isPkgOnly = batch.buildMode === "package" && batch.sellCardOnlyVariant !== false;
+  const packagedQty = Math.max(0, parseInt(batch.totalStock ?? 0, 10) || 0);
+  const pkgPrice = Number(batch.ebayPrice || batch.price || 49.99).toFixed(2);
+  const cardPrice = Number(batch.cardOnlyPrice || 14.99).toFixed(2);
+  const cardDisplayQty = parseInt(batch.cardOnlyDisplayQty || 3, 10) || 3;
+
+  const pricingAndQtyXml = isPkgOnly
+    ? `<OutOfStockControl>true</OutOfStockControl>
+    <Variations>
+      <Variation>
+        <SKU>${xmlEscape(batch.id)}-PKG</SKU>
+        <StartPrice currencyID="USD">${pkgPrice}</StartPrice>
+        <Quantity>${packagedQty}</Quantity>
+        <VariationSpecifics>
+          <NameValueList><Name>Package Option</Name><Value>Packaged Car</Value></NameValueList>
+        </VariationSpecifics>
+      </Variation>
+      <Variation>
+        <SKU>${xmlEscape(batch.id)}-CARD</SKU>
+        <StartPrice currencyID="USD">${cardPrice}</StartPrice>
+        <Quantity>${cardDisplayQty}</Quantity>
+        <VariationSpecifics>
+          <NameValueList><Name>Package Option</Name><Value>Card Back Only</Value></NameValueList>
+        </VariationSpecifics>
+      </Variation>
+      <VariationSpecificsSet>
+        <NameValueList>
+          <Name>Package Option</Name>
+          <Value>Packaged Car</Value>
+          <Value>Card Back Only</Value>
+        </NameValueList>
+      </VariationSpecificsSet>
+    </Variations>`
+    : `<StartPrice currencyID="USD">${price}</StartPrice>
+    <Quantity>1</Quantity>`;
+
   const innerXml = `
   <Item>
     <Title>${xmlEscape(title)}</Title>
@@ -2212,7 +2260,6 @@ export async function createOrVerifyEbayListing(env, batch, { dryRun = false } =
     <PrimaryCategory>
       <CategoryID>${EBAY_DIECAST_CATEGORY_ID}</CategoryID>
     </PrimaryCategory>
-    <StartPrice currencyID="USD">${price}</StartPrice>
     <CategoryMappingAllowed>true</CategoryMappingAllowed>
     <ConditionID>1000</ConditionID>
     <Country>US</Country>
@@ -2222,7 +2269,7 @@ export async function createOrVerifyEbayListing(env, batch, { dryRun = false } =
     <ListingType>FixedPriceItem</ListingType>
     <Location>${xmlEscape(locationText)}</Location>
     <PostalCode>${xmlEscape(postalCode)}</PostalCode>
-    <Quantity>1</Quantity>
+    ${pricingAndQtyXml}
     <PictureDetails>
       ${pictureUrlsXml}
     </PictureDetails>
