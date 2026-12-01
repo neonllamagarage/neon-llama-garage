@@ -196,6 +196,9 @@
         <button onclick="openCardBuilderStandalone()" id="navCardBuilderBtn" class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-purple-600/80 to-fuchsia-600/80 hover:from-purple-500 hover:to-fuchsia-500 text-white font-orbitron font-bold text-xs border border-purple-400/50 shadow-lg transition active:scale-95 flex items-center gap-1.5" title="Open standalone Card Builder">
           <span>📦</span> CARD BUILDER
         </button>
+        <button onclick="nlgOpenCardStudioModal()" id="navCardStudioMgrBtn" class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-cyan-600/80 to-blue-600/80 hover:from-cyan-500 hover:to-blue-500 text-white font-orbitron font-bold text-xs border border-cyan-400/50 shadow-lg transition active:scale-95 flex items-center gap-1.5" title="Dual-Track Custom Cards & Donor Car eBay Manager">
+          <span>🎴</span> CARD &amp; DONOR STUDIO
+        </button>
         <button onclick="openConceptGenModal(true)" class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-orbitron font-black text-xs border border-pink-400/50 shadow-lg shadow-pink-900/40 transition active:scale-95 flex items-center gap-1.5">
           <span>✨</span> + NEW CAR (v5.3.0)
         </button>
@@ -17527,6 +17530,495 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     }
 
     setTimeout(() => { nlgRecoverBatchesFromIndexedDB(); }, 800);
+  </script>
+
+  <!-- DUAL-TRACK CUSTOM CARD & DONOR CAR LISTING ENGINE MODAL -->
+  <div id="cardStudioModal" class="fixed inset-0 z-[90] hidden bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-slate-950 border border-cyan-500/40 rounded-2xl w-full max-w-6xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3 bg-slate-900/70">
+        <div>
+          <h2 class="font-orbitron font-black text-base sm:text-lg text-cyan-300 tracking-wide">🎴 CUSTOM CARD &amp; DONOR CAR LISTING ENGINE</h2>
+          <p class="text-[11px] text-slate-400">Dual-Track eBay Manager: Evergreen Card-Only ($13.99/$15.99 + $2 ESE) &amp; Limited Donor Cars ($49.99+ or Dynamic Cost)</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="nlgCardStudioSyncState(true)" class="px-3 py-1.5 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/50 text-emerald-300 font-orbitron font-bold text-[11px]">☁️ SYNC &amp; SAVE</button>
+          <button type="button" onclick="document.getElementById('cardStudioModal').classList.add('hidden')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">✕</button>
+        </div>
+      </div>
+
+      <div class="px-5 pt-3 border-b border-slate-800 flex flex-wrap gap-2 bg-slate-900/40">
+        <button type="button" onclick="nlgSwitchCardStudioTab('designs')" id="csTabBtn_designs" class="px-3.5 py-2 rounded-t-lg font-orbitron font-bold text-xs bg-cyan-600/30 text-cyan-200 border border-b-0 border-cyan-500/50">🎴 Card Designs</button>
+        <button type="button" onclick="nlgSwitchCardStudioTab('runs')" id="csTabBtn_runs" class="px-3.5 py-2 rounded-t-lg font-orbitron font-bold text-xs bg-slate-900 text-slate-400 border border-b-0 border-slate-800">🚗 Donor Car Runs</button>
+        <button type="button" onclick="nlgSwitchCardStudioTab('queue')" id="csTabBtn_queue" class="px-3.5 py-2 rounded-t-lg font-orbitron font-bold text-xs bg-slate-900 text-slate-400 border border-b-0 border-slate-800">📦 Fulfillment Queue</button>
+        <button type="button" onclick="nlgSwitchCardStudioTab('settings')" id="csTabBtn_settings" class="px-3.5 py-2 rounded-t-lg font-orbitron font-bold text-xs bg-slate-900 text-slate-400 border border-b-0 border-slate-800">⚙️ eBay &amp; Google Backup</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex-1 space-y-5 text-xs text-slate-200">
+        <!-- TAB 1: CARD DESIGNS -->
+        <div id="csPane_designs" class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/70 p-3 rounded-xl border border-slate-800">
+            <div class="text-slate-300">Evergreen Print-to-Order Cards (eBay Cat <span class="text-cyan-300 font-mono">183050</span> • <span class="text-emerald-300 font-mono">$13.99 STD / $15.99 PRM + $2 Ship</span> • Auto-replenish to 10)</div>
+            <button type="button" onclick="nlgImportPackageCarsToDesigns()" class="px-3 py-1.5 rounded-lg bg-purple-600/30 hover:bg-purple-600/50 border border-purple-500/50 text-purple-200 font-orbitron font-bold text-[11px]">📥 Import Package-Only Cars from Fleet</button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-2.5">
+              <div class="font-orbitron font-bold text-cyan-300 text-xs">ADD / EDIT CARD DESIGN</div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="text-[10px] text-slate-400">Design ID</label><input id="csDesId" placeholder="MBS-01" class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white font-mono"></div>
+                <div><label class="text-[10px] text-slate-400">Status</label><select id="csDesStatus" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-white"><option value="DRAFT">DRAFT</option><option value="ACTIVE">ACTIVE</option><option value="ARCHIVED">ARCHIVED</option></select></div>
+              </div>
+              <div><label class="text-[10px] text-slate-400">Theme Category</label><input id="csDesTheme" value="Mattel Brick Shop" class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white"></div>
+              <div><label class="text-[10px] text-slate-400">Car Name</label><input id="csDesCar" placeholder="Custom '90 Honda Civic EF" class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white"></div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="text-[10px] text-slate-400">Standard Price (+$2 ship)</label><input id="csDesStdPrice" type="number" step="0.01" value="13.99" class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-emerald-300 font-mono"></div>
+                <div><label class="text-[10px] text-slate-400">Premium Price (+$2 ship)</label><input id="csDesPrmPrice" type="number" step="0.01" value="15.99" class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-emerald-300 font-mono"></div>
+              </div>
+              <div><label class="text-[10px] text-slate-400">Print File Std URL (E1/LP4)</label><input id="csDesPrintStd" placeholder="https://..." class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white text-[11px]"></div>
+              <div><label class="text-[10px] text-slate-400">Print File Prm URL (E1/LP4)</label><input id="csDesPrintPrm" placeholder="https://..." class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white text-[11px]"></div>
+              <div><label class="text-[10px] text-slate-400">Hero Image URLs (comma-separated HTTPS)</label><textarea id="csDesHeroes" rows="2" placeholder="https://media.neonllamagarage.com/..." class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white text-[11px]"></textarea></div>
+              <div class="flex gap-2 pt-1">
+                <button type="button" onclick="nlgSaveCardDesignForm()" class="flex-1 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-orbitron font-bold text-xs">💾 SAVE DESIGN</button>
+                <button type="button" onclick="nlgClearCardDesignForm()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">CLEAR</button>
+              </div>
+            </div>
+            <div class="lg:col-span-2 space-y-2.5" id="csDesignsList"></div>
+          </div>
+        </div>
+
+        <!-- TAB 2: DONOR CAR RUNS -->
+        <div id="csPane_runs" class="hidden space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-2.5">
+              <div class="font-orbitron font-bold text-pink-300 text-xs">DONOR CAR RUN CALCULATOR</div>
+              <div><label class="text-[10px] text-slate-400">Parent Card Design</label><select id="csRunDesignId" onchange="nlgUpdateRunCalculatorPreview()" class="w-full mt-0.5 px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-white"></select></div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="text-[10px] text-slate-400">Run ID</label><input id="csRunId" placeholder="MBS-01-RUN1" class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white font-mono"></div>
+                <div><label class="text-[10px] text-slate-400">Qty On Hand</label><input id="csRunQty" type="number" min="0" value="1" oninput="nlgUpdateRunCalculatorPreview()" class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white font-mono"></div>
+              </div>
+              <div><label class="text-[10px] text-slate-400">Source Set Name</label><input id="csRunSet" placeholder="Mattel Brick Shop Speed Series" class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white"></div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="text-[10px] text-slate-400">Set Cost ($ — 0 = $49.99 default)</label><input id="csRunCost" type="number" step="0.01" value="0" oninput="nlgUpdateRunCalculatorPreview()" class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-amber-300 font-mono"></div>
+                <div><label class="text-[10px] text-slate-400">Target Profit ($)</label><input id="csRunProfit" type="number" step="0.01" value="6.00" oninput="nlgUpdateRunCalculatorPreview()" class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-emerald-300 font-mono"></div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="text-[10px] text-slate-400">Box+Clamshell+Ship Cost ($)</label><input id="csRunPackCost" type="number" step="0.01" value="8.25" oninput="nlgUpdateRunCalculatorPreview()" class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white font-mono"></div>
+                <div><label class="text-[10px] text-slate-400">Buyer Shipping Charge ($)</label><input id="csRunShipCharge" type="number" step="0.01" value="6.99" oninput="nlgUpdateRunCalculatorPreview()" class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white font-mono"></div>
+              </div>
+              <div class="bg-slate-950 border border-slate-800 rounded-lg p-2.5 flex items-center justify-between">
+                <div>
+                  <div class="text-[11px] font-bold text-slate-200">Last Unit (Qty = 1) Size</div>
+                  <div class="text-[10px] text-slate-400">Defaults to Premium to avoid double-sell</div>
+                </div>
+                <select id="csRunLastUnitSize" class="px-2 py-1 rounded bg-slate-900 border border-cyan-500/40 text-cyan-300 font-bold text-xs">
+                  <option value="PRM" selected>Premium (Default)</option>
+                  <option value="STD">Standard</option>
+                </select>
+              </div>
+              <div id="csRunCalcPreview" class="bg-slate-950/90 border border-emerald-500/30 rounded-lg p-3 space-y-1 text-[11px]"></div>
+              <button type="button" onclick="nlgSaveDonorRunForm()" class="w-full py-2 rounded-lg bg-pink-600 hover:bg-pink-500 text-white font-orbitron font-bold text-xs">💾 SAVE DONOR RUN</button>
+            </div>
+            <div class="lg:col-span-2 space-y-2.5" id="csRunsList"></div>
+          </div>
+        </div>
+
+        <!-- TAB 3: FULFILLMENT QUEUE -->
+        <div id="csPane_queue" class="hidden space-y-3">
+          <div class="flex items-center justify-between bg-slate-900/70 p-3 rounded-xl border border-slate-800">
+            <div><span class="font-orbitron font-bold text-cyan-300">UNIFIED PRINT &amp; FULFILLMENT PICK LIST</span> — <span class="text-slate-400">Auto-populated by 15-min eBay Order Sync</span></div>
+            <button type="button" onclick="nlgClearCompletedQueue()" class="px-3 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px]">Clear Done</button>
+          </div>
+          <div id="csQueueList" class="space-y-2"></div>
+        </div>
+
+        <!-- TAB 4: EBAY & GOOGLE BACKUP SETTINGS -->
+        <div id="csPane_settings" class="hidden space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+              <div class="font-orbitron font-bold text-cyan-300 text-xs">EBAY STORE CATEGORY SETTINGS</div>
+              <div><label class="text-[10px] text-slate-400">Store "Limited Customs" Category URL (for Card-Only Cross-Link)</label><input id="csSetLimitedUrl" placeholder="https://www.ebay.com/str/neonllamagarage/..." class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white"></div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="text-[10px] text-slate-400">Custom Cards Store Cat ID</label><input id="csSetCustomCatId" placeholder="e.g. 42910851018" class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white font-mono"></div>
+                <div><label class="text-[10px] text-slate-400">Limited Customs Store Cat ID</label><input id="csSetLimitedCatId" placeholder="e.g. 42910852018" class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white font-mono"></div>
+              </div>
+              <button type="button" onclick="nlgSaveCardStudioSettings()" class="w-full py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-orbitron font-bold text-xs">💾 SAVE EBAY SETTINGS</button>
+            </div>
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
+              <div class="font-orbitron font-bold text-emerald-300 text-xs">GOOGLE SHEETS / DRIVE BACKUP</div>
+              <div><label class="text-[10px] text-slate-400">Google Apps Script Webhook URL (optional live mirror)</label><input id="csSetGasUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white"></div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="nlgSaveCardStudioSettings()" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-orbitron font-bold text-xs">💾 SAVE &amp; SYNC TO GOOGLE</button>
+                <button type="button" onclick="nlgExportCardStudioCsv()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">⬇️ EXPORT CSV FOR SHEETS</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let nlgCardDesigns = [];
+    let nlgDonorRuns = [];
+    let nlgFulfillmentQueue = [];
+    let nlgCardStudioSettings = {};
+
+    function nlgCalcDonorPricesClient(setCost, targetProfit = 6.00, shippingPackCost = 8.25) {
+      const cost = Number(setCost) || 0;
+      if (cost <= 0) return { standardPrice: 49.99, premiumPrice: 54.99, estimatedFees: 0 };
+      const effectiveKeepRate = 0.845;
+      const fixedFee = 0.40;
+      const rawStd = (cost + Number(shippingPackCost || 8.25) + Number(targetProfit ?? 6.00) + fixedFee) / effectiveKeepRate;
+      const std = Math.ceil(rawStd) - 0.01;
+      const prm = std + 5.00;
+      return {
+        standardPrice: Number(std.toFixed(2)),
+        premiumPrice: Number(prm.toFixed(2)),
+        estimatedFees: Number((std * (1 - effectiveKeepRate) + fixedFee).toFixed(2)),
+      };
+    }
+
+    async function nlgOpenCardStudioModal() {
+      document.getElementById('cardStudioModal')?.classList.remove('hidden');
+      try {
+        const res = await fetch('/api/card-studio/state');
+        const data = await res.json();
+        if (data && data.success) {
+          nlgCardDesigns = data.designs || [];
+          nlgDonorRuns = data.runs || [];
+          nlgFulfillmentQueue = data.queue || [];
+          nlgCardStudioSettings = data.settings || {};
+        }
+      } catch (e) {}
+      try {
+        if (!nlgCardDesigns.length) nlgCardDesigns = JSON.parse(localStorage.getItem('nlg_card_designs_v1') || '[]');
+        if (!nlgDonorRuns.length) nlgDonorRuns = JSON.parse(localStorage.getItem('nlg_donor_runs_v1') || '[]');
+      } catch (e) {}
+      nlgPopulateSettingsInputs();
+      nlgRenderCardStudioAll();
+    }
+
+    function nlgSwitchCardStudioTab(tab) {
+      ['designs', 'runs', 'queue', 'settings'].forEach(t => {
+        const p = document.getElementById('csPane_' + t);
+        const b = document.getElementById('csTabBtn_' + t);
+        if (p) p.classList.toggle('hidden', t !== tab);
+        if (b) {
+          b.className = t === tab
+            ? 'px-3.5 py-2 rounded-t-lg font-orbitron font-bold text-xs bg-cyan-600/30 text-cyan-200 border border-b-0 border-cyan-500/50'
+            : 'px-3.5 py-2 rounded-t-lg font-orbitron font-bold text-xs bg-slate-900 text-slate-400 border border-b-0 border-slate-800';
+        }
+      });
+      if (tab === 'runs') nlgUpdateRunCalculatorPreview();
+    }
+
+    async function nlgCardStudioSyncState(showMsg = false) {
+      try {
+        localStorage.setItem('nlg_card_designs_v1', JSON.stringify(nlgCardDesigns));
+        localStorage.setItem('nlg_donor_runs_v1', JSON.stringify(nlgDonorRuns));
+      } catch (e) {}
+      try {
+        const res = await fetch('/api/card-studio/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            designs: nlgCardDesigns,
+            runs: nlgDonorRuns,
+            queue: nlgFulfillmentQueue,
+            settings: nlgCardStudioSettings,
+          }),
+        });
+        const out = await res.json();
+        if (showMsg && typeof showToast === 'function') {
+          showToast(out.success ? 'Card Studio synced to KV & Google!' : ('Sync error: ' + out.error), out.success ? '☁️' : '⚠️');
+        }
+      } catch (e) {
+        if (showMsg && typeof showToast === 'function') showToast('Saved locally (offline)', '💾');
+      }
+    }
+
+    function nlgImportPackageCarsToDesigns() {
+      const pkgBatches = (workshopBatches || []).filter(b => b.buildMode === 'package' || /brick\s*shop/i.test(b.theme || ''));
+      let added = 0;
+      pkgBatches.forEach((b, idx) => {
+        const did = b.design_id || ('MBS-' + String(idx + 1).padStart(2, '0'));
+        if (nlgCardDesigns.some(d => d.batchId === b.id || d.design_id === did)) return;
+        const heroes = [b.hero, ...(Array.isArray(b.images) ? b.images : [])].filter(u => /^https:\/\//i.test(String(u || '')));
+        nlgCardDesigns.push({
+          design_id: did,
+          batchId: b.id,
+          theme_category: b.theme || 'Mattel Brick Shop',
+          car_name: b.model || 'Custom Casting',
+          status: 'DRAFT',
+          standard_price: 13.99,
+          premium_price: 15.99,
+          print_file_std_url: '',
+          print_file_prm_url: '',
+          hero_image_urls: heroes,
+          card_only_ebay_item_id: '',
+        });
+        added++;
+      });
+      nlgRenderCardStudioAll();
+      nlgCardStudioSyncState(false);
+      if (typeof showToast === 'function') showToast(`Imported ${added} package car(s) into Card Designs!`, '📥');
+    }
+
+    function nlgSaveCardDesignForm() {
+      const design_id = String(document.getElementById('csDesId')?.value || '').trim().toUpperCase();
+      if (!design_id) return alert('Design ID is required (e.g. MBS-01).');
+      const heroes = String(document.getElementById('csDesHeroes')?.value || '').split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+      const rec = {
+        design_id,
+        status: document.getElementById('csDesStatus')?.value || 'DRAFT',
+        theme_category: document.getElementById('csDesTheme')?.value.trim() || 'Mattel Brick Shop',
+        car_name: document.getElementById('csDesCar')?.value.trim() || 'Custom Casting',
+        standard_price: Number(document.getElementById('csDesStdPrice')?.value || 13.99),
+        premium_price: Number(document.getElementById('csDesPrmPrice')?.value || 15.99),
+        print_file_std_url: document.getElementById('csDesPrintStd')?.value.trim() || '',
+        print_file_prm_url: document.getElementById('csDesPrintPrm')?.value.trim() || '',
+        hero_image_urls: heroes,
+      };
+      const idx = nlgCardDesigns.findIndex(d => d.design_id === design_id);
+      if (idx >= 0) nlgCardDesigns[idx] = { ...nlgCardDesigns[idx], ...rec };
+      else nlgCardDesigns.unshift(rec);
+      nlgRenderCardStudioAll();
+      nlgCardStudioSyncState(true);
+    }
+
+    function nlgEditCardDesign(id) {
+      const d = nlgCardDesigns.find(x => x.design_id === id);
+      if (!d) return;
+      document.getElementById('csDesId').value = d.design_id || '';
+      document.getElementById('csDesStatus').value = d.status || 'DRAFT';
+      document.getElementById('csDesTheme').value = d.theme_category || '';
+      document.getElementById('csDesCar').value = d.car_name || '';
+      document.getElementById('csDesStdPrice').value = d.standard_price ?? 13.99;
+      document.getElementById('csDesPrmPrice').value = d.premium_price ?? 15.99;
+      document.getElementById('csDesPrintStd').value = d.print_file_std_url || '';
+      document.getElementById('csDesPrintPrm').value = d.print_file_prm_url || '';
+      document.getElementById('csDesHeroes').value = (d.hero_image_urls || []).join(', ');
+    }
+
+    function nlgClearCardDesignForm() {
+      ['csDesId', 'csDesCar', 'csDesPrintStd', 'csDesPrintPrm', 'csDesHeroes'].forEach(id => {
+        const el = document.getElementById(id); if (el) el.value = '';
+      });
+      document.getElementById('csDesStdPrice').value = '13.99';
+      document.getElementById('csDesPrmPrice').value = '15.99';
+    }
+
+    async function nlgPublishCardOnly(designId, dryRun = false) {
+      const d = nlgCardDesigns.find(x => x.design_id === designId);
+      if (!d) return;
+      const res = await fetch('/api/card-studio/publish-card', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ design_id: designId, design: d, dryRun }),
+      });
+      const out = await res.json();
+      if (!out.success) return alert('eBay Error: ' + (out.error || 'Failed'));
+      if (!dryRun && out.itemId) {
+        d.card_only_ebay_item_id = out.itemId;
+        d.card_only_ebay_url = out.ebayUrl;
+        d.status = 'ACTIVE';
+        nlgRenderCardStudioAll();
+      }
+      alert(dryRun ? `Dry-Run PASSED!\nTitle: ${out.title}\nStd: $${out.standardPrice} | Prm: $${out.premiumPrice}` : `LIVE on eBay!\nItem ID: ${out.itemId}\n${out.ebayUrl}`);
+    }
+
+    function nlgUpdateRunCalculatorPreview() {
+      const cost = Number(document.getElementById('csRunCost')?.value || 0);
+      const profit = Number(document.getElementById('csRunProfit')?.value || 6.00);
+      const pack = Number(document.getElementById('csRunPackCost')?.value || 8.25);
+      const shipChg = Number(document.getElementById('csRunShipCharge')?.value || 6.99);
+      const p = nlgCalcDonorPricesClient(cost, profit, pack);
+      const el = document.getElementById('csRunCalcPreview');
+      if (!el) return;
+      el.innerHTML = cost <= 0
+        ? `<div class="text-emerald-300 font-bold">Default Pricing Mode ($0 Set Cost):</div>
+           <div>Standard Car+Card: <strong class="text-white">$${p.standardPrice.toFixed(2)}</strong> + $${shipChg.toFixed(2)} ship</div>
+           <div>Premium Car+Card: <strong class="text-white">$${p.premiumPrice.toFixed(2)}</strong> + $${shipChg.toFixed(2)} ship</div>`
+        : `<div class="text-emerald-300 font-bold">Dynamic Donor Pricing Breakdown:</div>
+           <div>Est. eBay Fees (~15.5% + $0.40): <strong class="text-amber-300">$${p.estimatedFees.toFixed(2)}</strong> | Box/Clamshell: <strong>$${pack.toFixed(2)}</strong></div>
+           <div>Standard Price: <strong class="text-white">$${p.standardPrice.toFixed(2)}</strong> | Premium Price: <strong class="text-white">$${p.premiumPrice.toFixed(2)}</strong> (+$${shipChg.toFixed(2)} ship)</div>
+           <div class="text-cyan-300 font-bold">Net Cash Profit: +$${profit.toFixed(2)} + Free Bricks!</div>`;
+    }
+
+    function nlgSaveDonorRunForm() {
+      const design_id = document.getElementById('csRunDesignId')?.value;
+      const run_id = String(document.getElementById('csRunId')?.value || '').trim().toUpperCase();
+      if (!design_id || !run_id) return alert('Select a Design ID and enter a Run ID.');
+      const cost = Number(document.getElementById('csRunCost')?.value || 0);
+      const profit = Number(document.getElementById('csRunProfit')?.value || 6.00);
+      const pack = Number(document.getElementById('csRunPackCost')?.value || 8.25);
+      const prices = nlgCalcDonorPricesClient(cost, profit, pack);
+      const rec = {
+        run_id,
+        design_id,
+        source_set_name: document.getElementById('csRunSet')?.value.trim() || 'Mattel Brick Shop Set',
+        set_acquisition_cost: cost,
+        target_net_profit: profit,
+        shipping_pack_cost: pack,
+        shipping_charge: Number(document.getElementById('csRunShipCharge')?.value || 6.99),
+        calculated_std_price: prices.standardPrice,
+        calculated_prm_price: prices.premiumPrice,
+        qty_on_hand: Math.max(0, parseInt(document.getElementById('csRunQty')?.value || '1', 10) || 0),
+        last_unit_size: document.getElementById('csRunLastUnitSize')?.value || 'PRM',
+        listing_state: 'UNLISTED',
+      };
+      const idx = nlgDonorRuns.findIndex(r => r.run_id === run_id);
+      if (idx >= 0) nlgDonorRuns[idx] = { ...nlgDonorRuns[idx], ...rec };
+      else nlgDonorRuns.unshift(rec);
+      nlgRenderCardStudioAll();
+      nlgCardStudioSyncState(true);
+    }
+
+    async function nlgPublishDonorRun(runId, dryRun = false) {
+      const r = nlgDonorRuns.find(x => x.run_id === runId);
+      if (!r) return;
+      const d = nlgCardDesigns.find(x => x.design_id === r.design_id);
+      if (!d) return alert('Parent design not found.');
+      const res = await fetch('/api/card-studio/publish-car', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ run_id: runId, run: r, design: d, dryRun }),
+      });
+      const out = await res.json();
+      if (!out.success) return alert('eBay Error: ' + (out.error || 'Failed'));
+      if (!dryRun && out.itemId) {
+        r.with_car_ebay_item_id = out.itemId;
+        r.with_car_ebay_url = out.ebayUrl;
+        r.listing_state = 'ACTIVE';
+        nlgRenderCardStudioAll();
+      }
+      alert(dryRun ? `Dry-Run PASSED!\nStd: $${out.standardPrice} (qty ${out.stdQty}) | Prm: $${out.premiumPrice} (qty ${out.prmQty})` : `LIVE on eBay!\nItem ID: ${out.itemId}\n${out.ebayUrl}`);
+    }
+
+    async function nlgEndDonorRun(runId) {
+      const res = await fetch('/api/card-studio/end-car', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ run_id: runId }),
+      });
+      const out = await res.json();
+      if (!out.success) return alert('EndItem Error: ' + (out.error || 'Failed'));
+      const r = nlgDonorRuns.find(x => x.run_id === runId);
+      if (r) { r.listing_state = 'ENDED_SOLD_OUT'; r.qty_on_hand = 0; }
+      nlgRenderCardStudioAll();
+    }
+
+    function nlgPopulateSettingsInputs() {
+      document.getElementById('csSetLimitedUrl').value = nlgCardStudioSettings.storeLimitedCustomsUrl || '';
+      document.getElementById('csSetCustomCatId').value = nlgCardStudioSettings.storeCustomCardsCatId || '';
+      document.getElementById('csSetLimitedCatId').value = nlgCardStudioSettings.storeLimitedCustomsCatId || '';
+      document.getElementById('csSetGasUrl').value = nlgCardStudioSettings.googleSheetWebhookUrl || '';
+    }
+
+    function nlgSaveCardStudioSettings() {
+      nlgCardStudioSettings = {
+        storeLimitedCustomsUrl: document.getElementById('csSetLimitedUrl')?.value.trim() || '',
+        storeCustomCardsCatId: document.getElementById('csSetCustomCatId')?.value.trim() || '',
+        storeLimitedCustomsCatId: document.getElementById('csSetLimitedCatId')?.value.trim() || '',
+        googleSheetWebhookUrl: document.getElementById('csSetGasUrl')?.value.trim() || '',
+      };
+      nlgCardStudioSyncState(true);
+    }
+
+    function nlgExportCardStudioCsv() {
+      const rows = [['Type', 'ID', 'ParentDesign', 'Theme/Set', 'CarName', 'StdPrice', 'PrmPrice', 'Qty', 'eBayItemId', 'State']];
+      nlgCardDesigns.forEach(d => rows.push(['CARD_DESIGN', d.design_id, '', d.theme_category, d.car_name, d.standard_price, d.premium_price, '10 (Evergreen)', d.card_only_ebay_item_id || '', d.status]));
+      nlgDonorRuns.forEach(r => rows.push(['DONOR_RUN', r.run_id, r.design_id, r.source_set_name, '', r.calculated_std_price, r.calculated_prm_price, r.qty_on_hand, r.with_car_ebay_item_id || '', r.listing_state]));
+      const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = 'neon_llama_card_studio_google_sheets.csv';
+      a.click();
+    }
+
+    function nlgMarkQueueDone(id) {
+      const q = nlgFulfillmentQueue.find(x => x.id === id);
+      if (q) { q.status = 'DONE'; nlgRenderCardStudioAll(); nlgCardStudioSyncState(false); }
+    }
+
+    function nlgClearCompletedQueue() {
+      nlgFulfillmentQueue = nlgFulfillmentQueue.filter(x => x.status !== 'DONE');
+      nlgRenderCardStudioAll();
+      nlgCardStudioSyncState(true);
+    }
+
+    function nlgRenderCardStudioAll() {
+      const desEl = document.getElementById('csDesignsList');
+      if (desEl) {
+        desEl.innerHTML = !nlgCardDesigns.length
+          ? '<div class="p-6 text-center text-slate-500 border border-dashed border-slate-800 rounded-xl">No Card Designs yet — add one on the left or click "Import Package-Only Cars from Fleet".</div>'
+          : nlgCardDesigns.map(d => `
+            <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded bg-cyan-950 border border-cyan-500/40 text-cyan-300 font-mono font-bold">${d.design_id}</span>
+                  <span class="font-orbitron font-bold text-white">${d.car_name}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded ${d.status === 'ACTIVE' ? 'bg-emerald-950 text-emerald-300' : 'bg-slate-800 text-slate-400'}">${d.status}</span>
+                </div>
+                <div class="text-[11px] text-slate-400">${d.theme_category} • STD: $${Number(d.standard_price ?? 13.99).toFixed(2)} | PRM: $${Number(d.premium_price ?? 15.99).toFixed(2)} (+$2 ESE) • ${(d.hero_image_urls || []).length} photo(s)</div>
+                ${d.card_only_ebay_item_id ? `<a href="https://www.ebay.com/itm/${d.card_only_ebay_item_id}" target="_blank" class="text-[11px] text-emerald-400 underline">eBay Card-Only #${d.card_only_ebay_item_id}</a>` : ''}
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="nlgEditCardDesign('${d.design_id}')" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px]">✏️ Edit</button>
+                <button type="button" onclick="nlgPublishCardOnly('${d.design_id}', true)" class="px-2.5 py-1 rounded bg-amber-600/30 hover:bg-amber-600/50 border border-amber-500/40 text-amber-200 text-[11px]">🧪 Dry-Run</button>
+                <button type="button" onclick="nlgPublishCardOnly('${d.design_id}', false)" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px]">🚀 Publish Card-Only</button>
+              </div>
+            </div>`).join('');
+      }
+
+      const sel = document.getElementById('csRunDesignId');
+      if (sel) {
+        const cur = sel.value;
+        sel.innerHTML = nlgCardDesigns.map(d => `<option value="${d.design_id}">${d.design_id} — ${d.car_name}</option>`).join('');
+        if (cur) sel.value = cur;
+      }
+
+      const runEl = document.getElementById('csRunsList');
+      if (runEl) {
+        runEl.innerHTML = !nlgDonorRuns.length
+          ? '<div class="p-6 text-center text-slate-500 border border-dashed border-slate-800 rounded-xl">No Donor Car Runs yet. Create one on the left!</div>'
+          : nlgDonorRuns.map(r => `
+            <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded bg-pink-950 border border-pink-500/40 text-pink-300 font-mono font-bold">${r.run_id}</span>
+                  <span class="text-white font-bold">${r.design_id} • ${r.source_set_name}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded ${r.listing_state === 'ACTIVE' ? 'bg-emerald-950 text-emerald-300' : 'bg-slate-800 text-slate-400'}">${r.listing_state}</span>
+                </div>
+                <div class="text-[11px] text-slate-400">Qty: <strong class="text-white">${r.qty_on_hand}</strong> (Last unit: ${r.last_unit_size || 'PRM'}) • STD: $${Number(r.calculated_std_price || 49.99).toFixed(2)} | PRM: $${Number(r.calculated_prm_price || 54.99).toFixed(2)}</div>
+                ${r.with_car_ebay_item_id ? `<a href="https://www.ebay.com/itm/${r.with_car_ebay_item_id}" target="_blank" class="text-[11px] text-cyan-400 underline">eBay With-Car #${r.with_car_ebay_item_id}</a>` : ''}
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="nlgPublishDonorRun('${r.run_id}', true)" class="px-2.5 py-1 rounded bg-amber-600/30 hover:bg-amber-600/50 border border-amber-500/40 text-amber-200 text-[11px]">🧪 Dry-Run</button>
+                <button type="button" onclick="nlgPublishDonorRun('${r.run_id}', false)" class="px-2.5 py-1 rounded bg-pink-600 hover:bg-pink-500 text-white font-bold text-[11px]">🚀 Publish Car</button>
+                ${r.with_car_ebay_item_id && r.listing_state === 'ACTIVE' ? `<button type="button" onclick="nlgEndDonorRun('${r.run_id}')" class="px-2.5 py-1 rounded bg-red-600/40 hover:bg-red-600 text-red-100 text-[11px]">🛑 End</button>` : ''}
+              </div>
+            </div>`).join('');
+      }
+
+      const qEl = document.getElementById('csQueueList');
+      if (qEl) {
+        qEl.innerHTML = !nlgFulfillmentQueue.length
+          ? '<div class="p-6 text-center text-slate-500 border border-dashed border-slate-800 rounded-xl">Fulfillment queue is empty.</div>'
+          : nlgFulfillmentQueue.map(q => `
+            <div class="bg-slate-900/80 border ${q.type === 'ENVELOPE_CARD' ? 'border-cyan-500/40' : 'border-pink-500/40'} rounded-xl p-3 flex items-center justify-between gap-3 ${q.status === 'DONE' ? 'opacity-50' : ''}">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded font-bold text-[10px] ${q.type === 'ENVELOPE_CARD' ? 'bg-cyan-950 text-cyan-300' : 'bg-pink-950 text-pink-300'}">${q.type === 'ENVELOPE_CARD' ? '✉️ ENVELOPE PRINT (ESE)' : '📦 BOXED CAR + CLAMSHELL'}</span>
+                  <span class="font-mono text-white font-bold">${q.sku}</span>
+                  <span class="text-slate-400">Qty ${q.qty}</span>
+                </div>
+                <div class="text-[11px] text-slate-300 mt-1">${q.shipMethod} • Buyer: ${q.buyer || '—'} (${q.shipTo || 'US'})</div>
+              </div>
+              ${q.status !== 'DONE' ? `<button type="button" onclick="nlgMarkQueueDone('${q.id}')" class="px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px]">✓ Done</button>` : '<span class="text-emerald-400 font-bold">DONE</span>'}
+            </div>`).join('');
+      }
+    }
   </script>
 </body>
 </html>

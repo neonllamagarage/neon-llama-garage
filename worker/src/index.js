@@ -253,6 +253,165 @@ export default {
     }
 
     // -------------------------------------------------------------------------
+    // 0D. CARD STUDIO & DONOR CAR LISTING ENGINE (/api/card-studio/*)
+    // -------------------------------------------------------------------------
+    if (url.pathname === "/api/card-studio/state" && request.method === "GET") {
+      try {
+        if (!env.NLG_DB) return jsonResp({ success: false, error: "NLG_DB KV not bound" }, 503);
+        const [designs, runs, queue, settings] = await Promise.all([
+          env.NLG_DB.get("card_designs_v1", "json"),
+          env.NLG_DB.get("donor_car_runs_v1", "json"),
+          env.NLG_DB.get("nlg_fulfillment_queue_v1", "json"),
+          env.NLG_DB.get("nlg_ebay_settings_v1", "json"),
+        ]);
+        return jsonResp({
+          success: true,
+          designs: Array.isArray(designs) ? designs : [],
+          runs: Array.isArray(runs) ? runs : [],
+          queue: Array.isArray(queue) ? queue : [],
+          settings: settings || {},
+        });
+      } catch (err) {
+        return jsonResp({ success: false, error: err.message }, 500);
+      }
+    }
+
+    if (url.pathname === "/api/card-studio/public" && request.method === "GET") {
+      try {
+        if (!env.NLG_DB) return jsonResp({ success: false, error: "NLG_DB KV not bound" }, 503);
+        const [designs, runs, settings] = await Promise.all([
+          env.NLG_DB.get("card_designs_v1", "json"),
+          env.NLG_DB.get("donor_car_runs_v1", "json"),
+          env.NLG_DB.get("nlg_ebay_settings_v1", "json"),
+        ]);
+        const activeDesigns = (Array.isArray(designs) ? designs : []).filter(
+          (d) => String(d.status || "DRAFT").toUpperCase() === "ACTIVE" || Boolean(d.card_only_ebay_item_id)
+        );
+        const allRuns = Array.isArray(runs) ? runs : [];
+        const enriched = activeDesigns.map((d) => {
+          const matchingRuns = allRuns.filter((r) => r.design_id === d.design_id);
+          const activeRun = matchingRuns.find((r) => (parseInt(r.qty_on_hand ?? 0, 10) || 0) > 0 && r.with_car_ebay_item_id) || matchingRuns[0] || null;
+          const qtyOnHand = matchingRuns.reduce((sum, r) => sum + Math.max(0, parseInt(r.qty_on_hand ?? 0, 10) || 0), 0);
+          return {
+            ...d,
+            qty_on_hand: qtyOnHand,
+            active_run: activeRun,
+          };
+        });
+        return jsonResp({
+          success: true,
+          designs: enriched,
+          storeLimitedCustomsUrl: settings?.storeLimitedCustomsUrl || "",
+        });
+      } catch (err) {
+        return jsonResp({ success: false, error: err.message }, 500);
+      }
+    }
+
+    if (url.pathname === "/api/card-studio/save" && request.method === "POST") {
+      try {
+        if (!env.NLG_DB) return jsonResp({ success: false, error: "NLG_DB KV not bound" }, 503);
+        const body = await request.json();
+        const writes = [];
+        if (Array.isArray(body.designs)) writes.push(env.NLG_DB.put("card_designs_v1", JSON.stringify(body.designs)));
+        if (Array.isArray(body.runs)) writes.push(env.NLG_DB.put("donor_car_runs_v1", JSON.stringify(body.runs)));
+        if (Array.isArray(body.queue)) writes.push(env.NLG_DB.put("nlg_fulfillment_queue_v1", JSON.stringify(body.queue)));
+        if (body.settings && typeof body.settings === "object") writes.push(env.NLG_DB.put("nlg_ebay_settings_v1", JSON.stringify(body.settings)));
+        await Promise.all(writes);
+        if (body.settings?.googleSheetWebhookUrl) {
+          ctx.waitUntil(syncCardStudioToGoogleSheets(body.settings.googleSheetWebhookUrl, body).catch(() => {}));
+        }
+        return jsonResp({ success: true });
+      } catch (err) {
+        return jsonResp({ success: false, error: err.message }, 500);
+      }
+    }
+
+    if (url.pathname === "/api/card-studio/publish-card" && request.method === "POST") {
+      try {
+        if (!env.NLG_DB) return jsonResp({ success: false, error: "NLG_DB KV not bound" }, 503);
+        const body = await request.json();
+        const dryRun = Boolean(body.dryRun);
+        const designId = String(body.design_id || "").trim();
+        const designs = (await env.NLG_DB.get("card_designs_v1", "json")) || [];
+        const settings = (await env.NLG_DB.get("nlg_ebay_settings_v1", "json")) || {};
+        const design = body.design || designs.find((d) => d.design_id === designId);
+        if (!design) return jsonResp({ success: false, error: "Design not found" }, 404);
+
+        const res = await createOrVerifyCardOnlyListing(env, design, settings, { dryRun });
+        if (!dryRun && res.itemId) {
+          const idx = designs.findIndex((d) => d.design_id === design.design_id);
+          const updated = { ...design, status: "ACTIVE", card_only_ebay_item_id: res.itemId, card_only_ebay_url: res.ebayUrl };
+          if (idx >= 0) designs[idx] = updated;
+          else designs.unshift(updated);
+          await env.NLG_DB.put("card_designs_v1", JSON.stringify(designs));
+        }
+        return jsonResp({ success: true, ...res });
+      } catch (err) {
+        return jsonResp({ success: false, error: err.message }, 500);
+      }
+    }
+
+    if (url.pathname === "/api/card-studio/publish-car" && request.method === "POST") {
+      try {
+        if (!env.NLG_DB) return jsonResp({ success: false, error: "NLG_DB KV not bound" }, 503);
+        const body = await request.json();
+        const dryRun = Boolean(body.dryRun);
+        const runId = String(body.run_id || "").trim();
+        const [designs, runs, settings] = await Promise.all([
+          env.NLG_DB.get("card_designs_v1", "json"),
+          env.NLG_DB.get("donor_car_runs_v1", "json"),
+          env.NLG_DB.get("nlg_ebay_settings_v1", "json"),
+        ]);
+        const runList = Array.isArray(runs) ? runs : [];
+        const designList = Array.isArray(designs) ? designs : [];
+        const run = body.run || runList.find((r) => r.run_id === runId);
+        if (!run) return jsonResp({ success: false, error: "Donor car run not found" }, 404);
+        const design = body.design || designList.find((d) => d.design_id === run.design_id);
+        if (!design) return jsonResp({ success: false, error: `Parent design ${run.design_id} not found` }, 404);
+
+        const res = await createOrVerifyDonorCarListing(env, design, run, settings || {}, { dryRun });
+        if (!dryRun && res.itemId) {
+          const idx = runList.findIndex((r) => r.run_id === run.run_id);
+          const updated = {
+            ...run,
+            calculated_std_price: res.standardPrice,
+            calculated_prm_price: res.premiumPrice,
+            with_car_ebay_item_id: res.itemId,
+            with_car_ebay_url: res.ebayUrl,
+            listing_state: "ACTIVE",
+          };
+          if (idx >= 0) runList[idx] = updated;
+          else runList.unshift(updated);
+          await env.NLG_DB.put("donor_car_runs_v1", JSON.stringify(runList));
+        }
+        return jsonResp({ success: true, ...res });
+      } catch (err) {
+        return jsonResp({ success: false, error: err.message }, 500);
+      }
+    }
+
+    if (url.pathname === "/api/card-studio/end-car" && request.method === "POST") {
+      try {
+        if (!env.NLG_DB) return jsonResp({ success: false, error: "NLG_DB KV not bound" }, 503);
+        const body = await request.json();
+        const runId = String(body.run_id || "").trim();
+        const runs = (await env.NLG_DB.get("donor_car_runs_v1", "json")) || [];
+        const idx = runs.findIndex((r) => r.run_id === runId);
+        if (idx < 0) return jsonResp({ success: false, error: "Run not found" }, 404);
+        const run = runs[idx];
+        const endRes = run.with_car_ebay_item_id
+          ? await endEbayListing(env, run.with_car_ebay_item_id, "NotAvailable")
+          : { skipped: true };
+        runs[idx] = { ...run, listing_state: "ENDED_SOLD_OUT", qty_on_hand: 0 };
+        await env.NLG_DB.put("donor_car_runs_v1", JSON.stringify(runs));
+        return jsonResp({ success: true, ...endRes });
+      } catch (err) {
+        return jsonResp({ success: false, error: err.message }, 500);
+      }
+    }
+
+    // -------------------------------------------------------------------------
     // 1. PUBLIC STOREFRONT & STUDIO SSoT FEED (GET /api/storefront-feed)
     //    Also opportunistically ticks Chronos in background as a backup pulse!
     // -------------------------------------------------------------------------
@@ -1287,7 +1446,19 @@ async function syncActiveEbayOrders(env, batches, now) {
   const ebay = await getEbayStatus(env);
   if (!ebay.oauthReady) return { ebaySalesProcessed: 0, batchesChanged: false };
 
-  const hasAnyEbayHistory = batches.some((b) => Boolean(b.ebayItemId));
+  const [cardDesignsRaw, donorRunsRaw, queueRaw] = await Promise.all([
+    env.NLG_DB.get("card_designs_v1", "json"),
+    env.NLG_DB.get("donor_car_runs_v1", "json"),
+    env.NLG_DB.get("nlg_fulfillment_queue_v1", "json"),
+  ]);
+  const cardDesigns = Array.isArray(cardDesignsRaw) ? cardDesignsRaw : [];
+  const donorRuns = Array.isArray(donorRunsRaw) ? donorRunsRaw : [];
+  const fulfillmentQueue = Array.isArray(queueRaw) ? queueRaw : [];
+
+  const hasAnyEbayHistory =
+    batches.some((b) => Boolean(b.ebayItemId)) ||
+    cardDesigns.some((d) => Boolean(d.card_only_ebay_item_id)) ||
+    donorRuns.some((r) => Boolean(r.with_car_ebay_item_id));
   if (!hasAnyEbayHistory) return { ebaySalesProcessed: 0, batchesChanged: false };
 
   let sales = [];
@@ -1302,11 +1473,113 @@ async function syncActiveEbayOrders(env, batches, now) {
   const processedList = (await env.NLG_DB.get("ebay_processed_orders_v1", "json")) || [];
   const processedSet = new Set(processedList);
   let batchesChanged = false;
+  let cardStudioChanged = false;
   let processedOrdersChanged = false;
   let ebaySalesProcessed = 0;
 
   for (const sale of sales) {
     if (processedSet.has(sale.orderLineItemId)) continue;
+
+    const skuUpper = String(sale.sku || "").toUpperCase();
+    // -------------------------------------------------------------------------
+    // TRACK A: Evergreen Card-Only Order (NLG-CARD-{DESIGN_ID}-STD/PRM)
+    // -------------------------------------------------------------------------
+    if (skuUpper.startsWith("NLG-CARD-")) {
+      const size = skuUpper.endsWith("-PRM") ? "PRM" : "STD";
+      const design =
+        cardDesigns.find((d) => skuUpper.includes(normalizeSkuToken(d.design_id))) ||
+        cardDesigns.find((d) => sale.itemId && String(d.card_only_ebay_item_id) === String(sale.itemId));
+      if (design) {
+        processedSet.add(sale.orderLineItemId);
+        processedOrdersChanged = true;
+        ebaySalesProcessed++;
+        cardStudioChanged = true;
+
+        fulfillmentQueue.unshift({
+          id: sale.orderLineItemId,
+          type: "ENVELOPE_CARD",
+          sku: sale.sku,
+          design_id: design.design_id,
+          car_name: design.car_name,
+          size,
+          qty: sale.qtyPurchased,
+          shipMethod: "6x9 Kraft Envelope + Stiffener (eBay Standard Envelope)",
+          buyer: sale.buyerUserId,
+          shipTo: sale.shipTo,
+          paid: sale.amountPaid,
+          status: "PENDING",
+          createdAt: new Date(now).toISOString(),
+        });
+
+        // Keep Evergreen Card-Only inventory replenished to 10 when < 3
+        const estRemaining = Math.max(0, (parseInt(design[`qty_${size.toLowerCase()}`] ?? 10, 10) || 10) - sale.qtyPurchased);
+        if (estRemaining < 3 && design.card_only_ebay_item_id) {
+          await reviseEbayVariationQuantity(env, design.card_only_ebay_item_id, sale.sku, 10).catch(() => {});
+          design[`qty_${size.toLowerCase()}`] = 10;
+        } else {
+          design[`qty_${size.toLowerCase()}`] = estRemaining;
+        }
+        await sendTelegramAlert(
+          env,
+          `✉️ *CARD-ONLY ORDER (ESE)* — \`${sale.sku}\`\n*${design.car_name}* (${size})\n• Buyer: ${sale.buyerUserId} (${sale.shipTo || "US"})\n• Ship: 6x9 Kraft Envelope + Stiffener`
+        );
+        continue;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // TRACK B: Limited Donor Car Order (NLG-CAR-{RUN_ID}-STD/PRM)
+    // -------------------------------------------------------------------------
+    if (skuUpper.startsWith("NLG-CAR-")) {
+      const size = skuUpper.endsWith("-PRM") ? "PRM" : "STD";
+      const run =
+        donorRuns.find((r) => skuUpper.includes(normalizeSkuToken(r.run_id))) ||
+        donorRuns.find((r) => sale.itemId && String(r.with_car_ebay_item_id) === String(sale.itemId));
+      if (run) {
+        processedSet.add(sale.orderLineItemId);
+        processedOrdersChanged = true;
+        ebaySalesProcessed++;
+        cardStudioChanged = true;
+
+        const prevQty = Math.max(0, parseInt(run.qty_on_hand ?? 1, 10) || 1);
+        const remainingQty = Math.max(0, prevQty - sale.qtyPurchased);
+        run.qty_on_hand = remainingQty;
+
+        fulfillmentQueue.unshift({
+          id: sale.orderLineItemId,
+          type: "BOXED_CAR",
+          sku: sale.sku,
+          run_id: run.run_id,
+          design_id: run.design_id,
+          source_set_name: run.source_set_name,
+          size,
+          qty: sale.qtyPurchased,
+          shipMethod: "7x5x2 Box + $1 Clamshell Protector (Ground Advantage)",
+          buyer: sale.buyerUserId,
+          shipTo: sale.shipTo,
+          paid: sale.amountPaid,
+          status: "PENDING",
+          createdAt: new Date(now).toISOString(),
+        });
+
+        if (remainingQty <= 0) {
+          run.listing_state = "ENDED_SOLD_OUT";
+          if (run.with_car_ebay_item_id) {
+            await endEbayListing(env, run.with_car_ebay_item_id, "NotAvailable").catch(() => {});
+          }
+          await sendTelegramAlert(
+            env,
+            `📦 *DONOR CAR SOLD OUT & AUTO-ENDED!* — \`${sale.sku}\`\n• Run: *${run.run_id}* (Remaining: *0*)\n• Ship: 7x5x2 Box + $1 Clamshell Protector\n🛑 *eBay EndItem called automatically.*`
+          );
+        } else {
+          await sendTelegramAlert(
+            env,
+            `📦 *DONOR CAR ORDER* — \`${sale.sku}\`\n• Run: *${run.run_id}* (Remaining: *${remainingQty}*)\n• Ship: 7x5x2 Box + $1 Clamshell Protector`
+          );
+        }
+        continue;
+      }
+    }
 
     const batch = batches.find(
       (b) =>
@@ -1376,6 +1649,14 @@ async function syncActiveEbayOrders(env, batches, now) {
         `💰 *EBAY SALE CONFIRMED!* (${batch.id})\n*${batch.theme} — ${batch.model}*\n• Buyer: ${sale.buyerUserId} (${sale.shipTo || "US"})\n• Paid: $${sale.amountPaid || batch.ebayPrice || "59.99"} (Qty: ${sale.qtyPurchased})\n• Remaining Stock: *${remaining}* (Stripe cap synced)\n${dripNote}`
       );
     }
+  }
+
+  if (cardStudioChanged) {
+    await Promise.all([
+      env.NLG_DB.put("card_designs_v1", JSON.stringify(cardDesigns)),
+      env.NLG_DB.put("donor_car_runs_v1", JSON.stringify(donorRuns)),
+      env.NLG_DB.put("nlg_fulfillment_queue_v1", JSON.stringify(fulfillmentQueue.slice(0, 500))),
+    ]);
   }
 
   if (processedOrdersChanged) {
@@ -2391,7 +2672,8 @@ export async function fetchRecentEbaySales(env, lookbackHours = 48) {
       const qtyPurchased = parseInt(extractXmlTag(tx, "QuantityPurchased") || "1", 10) || 1;
       const itemBlock = extractXmlTag(tx, "Item");
       const itemId = extractXmlTag(itemBlock, "ItemID");
-      const sku = extractXmlTag(itemBlock, "SKU") || extractXmlTag(tx, "SKU");
+      const variationBlock = extractXmlTag(tx, "Variation");
+      const sku = extractXmlTag(variationBlock, "SKU") || extractXmlTag(tx, "SKU") || extractXmlTag(itemBlock, "SKU");
       const title = extractXmlTag(itemBlock, "Title");
 
       if (orderLineItemId && (sku || itemId)) {
@@ -2410,4 +2692,317 @@ export async function fetchRecentEbaySales(env, lookbackHours = 48) {
     }
   }
   return lineSales;
+}
+
+// -----------------------------------------------------------------------------
+// 7. DUAL-TRACK CUSTOM CARD & DONOR CAR LISTING ENGINE
+// -----------------------------------------------------------------------------
+const EBAY_CARDS_CATEGORY_ID = "183050";
+
+export function normalizeSkuToken(id) {
+  return String(id || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").replace(/^(MBS)-(\d+)/, "$1$2");
+}
+
+export function calculateDonorCarPrices(setCost, targetProfit = 6.00, shippingPackCost = 8.25) {
+  const cost = Number(setCost) || 0;
+  if (cost <= 0) {
+    return { standardPrice: 49.99, premiumPrice: 54.99, estimatedFees: 0 };
+  }
+  const effectiveKeepRate = 0.845;
+  const fixedFee = 0.40;
+  const profit = Number(targetProfit ?? 6.00);
+  const shipPack = Number(shippingPackCost ?? 8.25);
+  const rawStandard = (cost + shipPack + profit + fixedFee) / effectiveKeepRate;
+  const standardPrice = Math.ceil(rawStandard) - 0.01;
+  const premiumPrice = standardPrice + 5.00;
+  const estimatedFees = Number((standardPrice * (1 - effectiveKeepRate) + fixedFee).toFixed(2));
+  return {
+    standardPrice: Number(standardPrice.toFixed(2)),
+    premiumPrice: Number(premiumPrice.toFixed(2)),
+    estimatedFees,
+  };
+}
+
+export function buildCardOnlyCrossLinkBanner(storeLimitedCustomsUrl) {
+  const targetUrl = storeLimitedCustomsUrl || "https://www.ebay.com/sch/i.html?_nkw=Neon+Llama+Garage";
+  return `<div style="border: 2px solid #ff2a85; background: #12121a; color: #ffffff; padding: 14px; border-radius: 8px; margin-bottom: 18px; font-family: Arial, sans-serif;">
+  <strong>🔥 Want it sealed with the car inside a clamshell protector?</strong><br/>
+  Check out our limited-run completed cars currently in stock (ships boxed in a collector protector):<br/>
+  <a href="${xmlEscape(targetUrl)}" style="color: #00f0ff; font-weight: bold; text-decoration: underline;">👉 Browse Available Complete Custom Cars in Our Store</a>
+</div>`;
+}
+
+export function buildWithCarCrossLinkBanner(cardOnlyItemId) {
+  if (!cardOnlyItemId) return "";
+  return `<div style="border: 2px solid #00f0ff; background: #12121a; color: #ffffff; padding: 14px; border-radius: 8px; margin-bottom: 18px; font-family: Arial, sans-serif;">
+  <strong>🛠️ Building your own custom?</strong><br/>
+  Get just the print-to-order custom card (Standard or Premium size, no car) for <strong>$13.99–$15.99 + $2 Shipping</strong>:<br/>
+  <a href="https://www.ebay.com/itm/${xmlEscape(cardOnlyItemId)}" style="color: #ff2a85; font-weight: bold; text-decoration: underline;">👉 Click here to view the Card-Only Listing</a>
+</div>`;
+}
+
+export function buildCardOnlyEbayHtml(design, settings = {}) {
+  const banner = buildCardOnlyCrossLinkBanner(settings.storeLimitedCustomsUrl);
+  return `<div style="font-family:Arial,Helvetica,sans-serif;max-width:780px;margin:0 auto;background:#0b0f19;color:#e2e8f0;padding:24px;border-radius:12px;border:1px solid #1e293b;">
+  ${banner}
+  <h2 style="margin:0 0 8px 0;color:#00f0ff;font-size:20px;">Neon Llama Garage — Custom Collector Card Back Only</h2>
+  <p style="margin:0 0 14px 0;color:#cbd5e1;font-size:14px;"><strong>${xmlEscape(design.car_name)}</strong> (${xmlEscape(design.theme_category || "Custom Series")}) — <em>Card Back Only (Diecast Car NOT Included)</em></p>
+  <ul style="font-size:14px;line-height:1.7;color:#cbd5e1;padding-left:18px;">
+    <li><strong>Two Sizes Available:</strong> Standard Mainline (4.25" x 6.5") or Premium Car Culture (5.25" x 6.5")</li>
+    <li><strong>Print Finish:</strong> High-resolution UV-cured / precision cut heavy cardstock</li>
+    <li><strong>Shipping:</strong> Tracked eBay Standard Envelope in a 6x9 Kraft Envelope with rigid stiffener ($2.00)</li>
+  </ul>
+</div>`;
+}
+
+export function buildWithCarEbayHtml(design, run, settings = {}) {
+  const banner = buildWithCarCrossLinkBanner(design.card_only_ebay_item_id);
+  return `<div style="font-family:Arial,Helvetica,sans-serif;max-width:780px;margin:0 auto;background:#0b0f19;color:#e2e8f0;padding:24px;border-radius:12px;border:1px solid #1e293b;">
+  ${banner}
+  <h2 style="margin:0 0 8px 0;color:#00f0ff;font-size:20px;">Neon Llama Garage — Sealed Custom Packaged Diecast Car</h2>
+  <p style="margin:0 0 14px 0;color:#cbd5e1;font-size:14px;"><strong>${xmlEscape(design.car_name)}</strong> (${xmlEscape(design.theme_category || "Custom Series")}) — Limited Run (${xmlEscape(run.run_id)})</p>
+  <ul style="font-size:14px;line-height:1.7;color:#cbd5e1;padding-left:18px;">
+    <li><strong>Includes:</strong> Authentic 1:64 ${xmlEscape(run.source_set_name || "Donor")} car sealed on custom Neon Llama collector card</li>
+    <li><strong>Card Sizes:</strong> Standard Mainline (4.25" x 6.5") or Premium Car Culture (5.25" x 6.5")</li>
+    <li><strong>Protection &amp; Shipping:</strong> Ships in a 7x5x2 crush-resistant box inside a collector clamshell protector via USPS Ground Advantage</li>
+  </ul>
+</div>`;
+}
+
+export async function reviseEbayVariationQuantity(env, itemId, sku, quantity = 10) {
+  const innerXml = `
+  <InventoryStatus>
+    <ItemID>${xmlEscape(itemId)}</ItemID>
+    <SKU>${xmlEscape(sku)}</SKU>
+    <Quantity>${Math.max(0, parseInt(quantity, 10) || 0)}</Quantity>
+  </InventoryStatus>`;
+  return callEbayTradingApi(env, "ReviseInventoryStatus", innerXml);
+}
+
+export async function createOrVerifyCardOnlyListing(env, design, settings = {}, { dryRun = false } = {}) {
+  const callName = dryRun ? "VerifyAddFixedPriceItem" : "AddFixedPriceItem";
+  const cleanId = normalizeSkuToken(design.design_id);
+  const stdSku = `NLG-CARD-${cleanId}-STD`;
+  const prmSku = `NLG-CARD-${cleanId}-PRM`;
+  const stdPrice = Number(design.standard_price ?? 13.99).toFixed(2);
+  const prmPrice = Number(design.premium_price ?? 15.99).toFixed(2);
+  const title = `Custom Card Only: ${design.car_name} (${design.theme_category || "Custom"}) 1:64`.replace(/\s+/g, " ").trim().slice(0, 80);
+  const gallery = (Array.isArray(design.hero_image_urls) ? design.hero_image_urls : []).filter((u) => /^https:\/\//i.test(String(u || ""))).slice(0, 12);
+  if (gallery.length === 0) {
+    throw new Error(`Design ${design.design_id} needs at least 1 public HTTPS image URL (upload photos to R2 first).`);
+  }
+  const pictureUrlsXml = gallery.map((u) => `<PictureURL>${xmlEscape(u)}</PictureURL>`).join("\n      ");
+  const storefrontXml = settings.storeCustomCardsCatId
+    ? `<Storefront><StoreCategoryID>${xmlEscape(settings.storeCustomCardsCatId)}</StoreCategoryID></Storefront>`
+    : "";
+  const postalCode = String(env.EBAY_POSTAL_CODE || "76052").trim();
+  const locationText = String(env.EBAY_LOCATION || "Haslet, TX").trim();
+  const dispatchDays = parseInt(env.EBAY_DISPATCH_DAYS || "2", 10) || 2;
+
+  const innerXml = `
+  <Item>
+    <Title>${xmlEscape(title)}</Title>
+    <SKU>NLG-CARD-${xmlEscape(cleanId)}</SKU>
+    <Description><![CDATA[${buildCardOnlyEbayHtml(design, settings)}]]></Description>
+    <PrimaryCategory><CategoryID>${EBAY_CARDS_CATEGORY_ID}</CategoryID></PrimaryCategory>
+    ${storefrontXml}
+    <CategoryMappingAllowed>true</CategoryMappingAllowed>
+    <ConditionID>4000</ConditionID>
+    <Country>US</Country>
+    <Currency>USD</Currency>
+    <DispatchTimeMax>${dispatchDays}</DispatchTimeMax>
+    <ListingDuration>GTC</ListingDuration>
+    <ListingType>FixedPriceItem</ListingType>
+    <Location>${xmlEscape(locationText)}</Location>
+    <PostalCode>${xmlEscape(postalCode)}</PostalCode>
+    <OutOfStockControl>true</OutOfStockControl>
+    <Variations>
+      <Variation>
+        <SKU>${xmlEscape(stdSku)}</SKU>
+        <StartPrice currencyID="USD">${stdPrice}</StartPrice>
+        <Quantity>10</Quantity>
+        <VariationSpecifics>
+          <NameValueList><Name>Card Size</Name><Value>Standard Mainline (4.25" x 6.5")</Value></NameValueList>
+        </VariationSpecifics>
+      </Variation>
+      <Variation>
+        <SKU>${xmlEscape(prmSku)}</SKU>
+        <StartPrice currencyID="USD">${prmPrice}</StartPrice>
+        <Quantity>10</Quantity>
+        <VariationSpecifics>
+          <NameValueList><Name>Card Size</Name><Value>Premium Car Culture (5.25" x 6.5")</Value></NameValueList>
+        </VariationSpecifics>
+      </Variation>
+      <VariationSpecificsSet>
+        <NameValueList>
+          <Name>Card Size</Name>
+          <Value>Standard Mainline (4.25" x 6.5")</Value>
+          <Value>Premium Car Culture (5.25" x 6.5")</Value>
+        </NameValueList>
+      </VariationSpecificsSet>
+    </Variations>
+    <PictureDetails>${pictureUrlsXml}</PictureDetails>
+    <ItemSpecifics>
+      <NameValueList><Name>Type</Name><Value>Non-Sport Trading Card</Value></NameValueList>
+      <NameValueList><Name>Franchise</Name><Value>${xmlEscape(design.theme_category || "Custom Diecast Art")}</Value></NameValueList>
+      <NameValueList><Name>Manufacturer</Name><Value>Neon Llama Garage</Value></NameValueList>
+    </ItemSpecifics>
+    <ShippingDetails>
+      <ShippingType>Flat</ShippingType>
+      <ShippingServiceOptions>
+        <ShippingServicePriority>1</ShippingServicePriority>
+        <ShippingService>US_eBayStandardEnvelope</ShippingService>
+        <FreeShipping>false</FreeShipping>
+        <ShippingServiceCost currencyID="USD">2.00</ShippingServiceCost>
+        <ShippingServiceAdditionalCost currencyID="USD">0.00</ShippingServiceAdditionalCost>
+      </ShippingServiceOptions>
+    </ShippingDetails>
+    <ShipToLocations>US</ShipToLocations>
+    <ShippingPackageDetails>
+      <ShippingPackage>Letter</ShippingPackage>
+      <WeightMajor unit="lbs">0</WeightMajor>
+      <WeightMinor unit="oz">2</WeightMinor>
+    </ShippingPackageDetails>
+    <ReturnPolicy><ReturnsAcceptedOption>ReturnsNotAccepted</ReturnsAcceptedOption></ReturnPolicy>
+  </Item>`;
+
+  const res = await callEbayTradingApi(env, callName, innerXml);
+  const itemId = extractXmlTag(res.xml, "ItemID");
+  return {
+    dryRun,
+    itemId,
+    ebayUrl: itemId && itemId !== "0" ? `https://www.ebay.com/itm/${itemId}` : null,
+    title,
+    standardPrice: Number(stdPrice),
+    premiumPrice: Number(prmPrice),
+    warnings: res.warnings,
+  };
+}
+
+export async function createOrVerifyDonorCarListing(env, design, run, settings = {}, { dryRun = false } = {}) {
+  const callName = dryRun ? "VerifyAddFixedPriceItem" : "AddFixedPriceItem";
+  const cleanRunId = normalizeSkuToken(run.run_id);
+  const stdSku = `NLG-CAR-${cleanRunId}-STD`;
+  const prmSku = `NLG-CAR-${cleanRunId}-PRM`;
+  const prices = calculateDonorCarPrices(run.set_acquisition_cost, run.target_net_profit ?? 6.00, run.shipping_pack_cost ?? 8.25);
+  const stdPrice = Number(prices.standardPrice).toFixed(2);
+  const prmPrice = Number(prices.premiumPrice).toFixed(2);
+  const totalQty = Math.max(1, parseInt(run.qty_on_hand ?? 1, 10) || 1);
+  const lastUnitPref = String(run.last_unit_size || "PRM").toUpperCase() === "STD" ? "STD" : "PRM";
+  const stdQty = totalQty === 1 ? (lastUnitPref === "STD" ? 1 : 0) : Math.floor(totalQty / 2);
+  const prmQty = totalQty === 1 ? (lastUnitPref === "PRM" ? 1 : 0) : Math.ceil(totalQty / 2);
+
+  const title = `Custom Sealed ${design.car_name} (${design.theme_category || "Limited"}) + Protector`.replace(/\s+/g, " ").trim().slice(0, 80);
+  const gallery = (Array.isArray(design.hero_image_urls) ? design.hero_image_urls : []).filter((u) => /^https:\/\//i.test(String(u || ""))).slice(0, 12);
+  if (gallery.length === 0) {
+    throw new Error(`Design ${design.design_id} needs at least 1 public HTTPS image URL for eBay.`);
+  }
+  const pictureUrlsXml = gallery.map((u) => `<PictureURL>${xmlEscape(u)}</PictureURL>`).join("\n      ");
+  const storefrontXml = settings.storeCustomCardsCatId
+    ? `<Storefront><StoreCategoryID>${xmlEscape(settings.storeCustomCardsCatId)}</StoreCategoryID>${settings.storeLimitedCustomsCatId ? `<StoreCategory2ID>${xmlEscape(settings.storeLimitedCustomsCatId)}</StoreCategory2ID>` : ""}</Storefront>`
+    : "";
+  const shipCharge = Number(run.shipping_charge ?? 6.99).toFixed(2);
+  const postalCode = String(env.EBAY_POSTAL_CODE || "76052").trim();
+  const locationText = String(env.EBAY_LOCATION || "Haslet, TX").trim();
+  const dispatchDays = parseInt(env.EBAY_DISPATCH_DAYS || "2", 10) || 2;
+
+  const innerXml = `
+  <Item>
+    <Title>${xmlEscape(title)}</Title>
+    <SKU>NLG-CAR-${xmlEscape(cleanRunId)}</SKU>
+    <Description><![CDATA[${buildWithCarEbayHtml(design, run, settings)}]]></Description>
+    <PrimaryCategory><CategoryID>${EBAY_DIECAST_CATEGORY_ID}</CategoryID></PrimaryCategory>
+    ${storefrontXml}
+    <CategoryMappingAllowed>true</CategoryMappingAllowed>
+    <ConditionID>1000</ConditionID>
+    <Country>US</Country>
+    <Currency>USD</Currency>
+    <DispatchTimeMax>${dispatchDays}</DispatchTimeMax>
+    <ListingDuration>GTC</ListingDuration>
+    <ListingType>FixedPriceItem</ListingType>
+    <Location>${xmlEscape(locationText)}</Location>
+    <PostalCode>${xmlEscape(postalCode)}</PostalCode>
+    <OutOfStockControl>false</OutOfStockControl>
+    <Variations>
+      <Variation>
+        <SKU>${xmlEscape(stdSku)}</SKU>
+        <StartPrice currencyID="USD">${stdPrice}</StartPrice>
+        <Quantity>${stdQty}</Quantity>
+        <VariationSpecifics>
+          <NameValueList><Name>Card Size</Name><Value>Standard Mainline (4.25" x 6.5")</Value></NameValueList>
+        </VariationSpecifics>
+      </Variation>
+      <Variation>
+        <SKU>${xmlEscape(prmSku)}</SKU>
+        <StartPrice currencyID="USD">${prmPrice}</StartPrice>
+        <Quantity>${prmQty}</Quantity>
+        <VariationSpecifics>
+          <NameValueList><Name>Card Size</Name><Value>Premium Car Culture (5.25" x 6.5")</Value></NameValueList>
+        </VariationSpecifics>
+      </Variation>
+      <VariationSpecificsSet>
+        <NameValueList>
+          <Name>Card Size</Name>
+          <Value>Standard Mainline (4.25" x 6.5")</Value>
+          <Value>Premium Car Culture (5.25" x 6.5")</Value>
+        </NameValueList>
+      </VariationSpecificsSet>
+    </Variations>
+    <PictureDetails>${pictureUrlsXml}</PictureDetails>
+    <ItemSpecifics>
+      <NameValueList><Name>Brand</Name><Value>Hot Wheels</Value></NameValueList>
+      <NameValueList><Name>Scale</Name><Value>1:64</Value></NameValueList>
+      <NameValueList><Name>Material</Name><Value>Diecast</Value></NameValueList>
+      <NameValueList><Name>Model</Name><Value>${xmlEscape(design.car_name || "Custom")}</Value></NameValueList>
+      <NameValueList><Name>Theme</Name><Value>${xmlEscape(design.theme_category || "Custom")}</Value></NameValueList>
+      <NameValueList><Name>Customized</Name><Value>Yes</Value></NameValueList>
+    </ItemSpecifics>
+    <ShippingDetails>
+      <ShippingType>Flat</ShippingType>
+      <ShippingServiceOptions>
+        <ShippingServicePriority>1</ShippingServicePriority>
+        <ShippingService>USPSParcel</ShippingService>
+        <FreeShipping>${Number(shipCharge) <= 0 ? "true" : "false"}</FreeShipping>
+        <ShippingServiceCost currencyID="USD">${shipCharge}</ShippingServiceCost>
+        <ShippingServiceAdditionalCost currencyID="USD">0.00</ShippingServiceAdditionalCost>
+      </ShippingServiceOptions>
+    </ShippingDetails>
+    <ShipToLocations>US</ShipToLocations>
+    <ShippingPackageDetails>
+      <ShippingPackage>PackageThickEnvelope</ShippingPackage>
+      <WeightMajor unit="lbs">0</WeightMajor>
+      <WeightMinor unit="oz">6</WeightMinor>
+    </ShippingPackageDetails>
+    <ReturnPolicy><ReturnsAcceptedOption>ReturnsNotAccepted</ReturnsAcceptedOption></ReturnPolicy>
+  </Item>`;
+
+  const res = await callEbayTradingApi(env, callName, innerXml);
+  const itemId = extractXmlTag(res.xml, "ItemID");
+  return {
+    dryRun,
+    itemId,
+    ebayUrl: itemId && itemId !== "0" ? `https://www.ebay.com/itm/${itemId}` : null,
+    title,
+    standardPrice: prices.standardPrice,
+    premiumPrice: prices.premiumPrice,
+    stdQty,
+    prmQty,
+    warnings: res.warnings,
+  };
+}
+
+export async function syncCardStudioToGoogleSheets(webhookUrl, payload) {
+  if (!webhookUrl) return { skipped: true };
+  const resp = await fetch(webhookUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      action: "sync_card_studio",
+      timestamp: new Date().toISOString(),
+      designs: payload.designs || [],
+      runs: payload.runs || [],
+      queue: payload.queue || [],
+    }),
+  });
+  return { ok: resp.ok, status: resp.status };
 }
