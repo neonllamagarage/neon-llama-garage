@@ -412,6 +412,50 @@ export default {
     }
 
     // -------------------------------------------------------------------------
+    // 0E. GOOGLE SHEETS & DRIVE SSoT BRIDGE (/api/ssot/*)
+    // -------------------------------------------------------------------------
+    if (url.pathname === "/api/ssot/config") {
+      if (!env.NLG_DB) return jsonResp({ success: false, error: "NLG_DB KV not bound" }, 503);
+      if (request.method === "GET") {
+        const saved = await env.NLG_DB.get("nlg_gas_ssot_url_v1");
+        return jsonResp({ success: true, gasSsotUrl: saved || env.GAS_SSOT_URL || "" });
+      }
+      if (request.method === "POST") {
+        const body = await request.json();
+        const gasUrl = String(body.gasSsotUrl || "").trim();
+        await env.NLG_DB.put("nlg_gas_ssot_url_v1", gasUrl);
+        return jsonResp({ success: true, gasSsotUrl: gasUrl });
+      }
+    }
+
+    if (url.pathname === "/api/ssot/proxy") {
+      try {
+        if (!env.NLG_DB) return jsonResp({ success: false, error: "NLG_DB KV not bound" }, 503);
+        const gasUrl = (await env.NLG_DB.get("nlg_gas_ssot_url_v1")) || env.GAS_SSOT_URL || "";
+        if (!gasUrl) return jsonResp({ success: false, configured: false, error: "Google Sheet SSoT Web App URL not configured yet." }, 400);
+        if (request.method === "GET") {
+          const qs = url.search || "";
+          const resp = await fetch(gasUrl + qs, { redirect: "follow" });
+          const text = await resp.text();
+          return new Response(text, { status: resp.status, headers: { "Content-Type": "application/json", ...CORS_HEADERS } });
+        }
+        if (request.method === "POST") {
+          const payload = await request.text();
+          const resp = await fetch(gasUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: payload,
+            redirect: "follow",
+          });
+          const text = await resp.text();
+          return new Response(text, { status: resp.status, headers: { "Content-Type": "application/json", ...CORS_HEADERS } });
+        }
+      } catch (err) {
+        return jsonResp({ success: false, error: err.message }, 500);
+      }
+    }
+
+    // -------------------------------------------------------------------------
     // 1. PUBLIC STOREFRONT & STUDIO SSoT FEED (GET /api/storefront-feed)
     //    Also opportunistically ticks Chronos in background as a backup pulse!
     // -------------------------------------------------------------------------
