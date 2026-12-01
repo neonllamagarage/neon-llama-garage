@@ -184,6 +184,9 @@
         <button onclick="syncWithLiveGASFeed()" id="btnSyncSheets" class="px-2.5 py-1.5 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 font-orbitron font-bold text-xs border border-emerald-500/40 flex items-center gap-1.5 transition active:scale-95 shadow-sm" title="Sync live inventory with Google Sheets">
           <span id="gasSyncIcon">📊</span> <span id="gasSyncText">SYNC SHEETS</span>
         </button>
+        <button onclick="nlgSsotPushAllToSheet()" id="btnPushAllSheet" class="px-2.5 py-1.5 rounded-lg bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 font-orbitron font-bold text-xs border border-cyan-500/40 flex items-center gap-1.5 transition active:scale-95 shadow-sm" title="Push all existing cars to Google Sheet Drops tab & create Drive folders">
+          <span>📤</span> <span>PUSH ALL TO SHEET</span>
+        </button>
         <button onclick="showFleetView()" id="navFleetBtn" class="px-3.5 py-1.5 rounded-lg bg-cyan-600/30 text-cyan-300 font-orbitron font-bold text-xs border border-cyan-500/50 shadow-lg transition">
           📂 ALL BATCHES
         </button>
@@ -2406,37 +2409,7 @@
 
     function handleImageError(imgEl, theme, model, color) {
       imgEl.onerror = null;
-      const m = (model || '').toLowerCase();
-      const t = (theme || '').toLowerCase();
-      if (m.includes('dairy')) {
-        if (t.includes('marbel')) {
-          imgEl.src = 'https://media.neonllamagarage.com/Marbelized_Dairy_Delivery_HERO.jpg';
-        } else {
-          imgEl.src = 'assets/neon_freeze_ice_cream_hero.png';
-        }
-        return;
-      }
-      if (m.includes('camaro')) {
-        if (t.includes('spider')) {
-          imgEl.src = 'https://media.neonllamagarage.com/Ice_Spider_14_Camaro__IMG_PKG_WHT__PXL_20260816_104255638.jpg';
-        } else {
-          imgEl.src = 'assets/camaro_pixel_glitch_hero.png';
-        }
-        return;
-      }
-      if (m.includes('silverado')) {
-        imgEl.src = 'https://media.neonllamagarage.com/Stained_Glass_83_Silverado_IMG_LOOSE_SINGLE.jpg';
-        return;
-      }
-      if (m.includes('gasser')) {
-        imgEl.src = 'https://media.neonllamagarage.com/Stained_Glass_55_Gasser_IMG_LOOSE_PXL_20260816_104313748.jpg';
-        return;
-      }
-      if (m.includes('bug')) {
-        imgEl.src = 'https://media.neonllamagarage.com/Marbelized_VW_Bug_IMG_LOOSE_Marbelized_VW_Bug_1788826027622.jpg';
-        return;
-      }
-      imgEl.src = 'assets/showcase_purple_haze.png';
+      imgEl.src = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="100%" height="100%" fill="#07090e"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#475569" font-family="monospace" font-size="13">NO IMAGE</text></svg>');
     }
 
     const GAS_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxe1WwM8zoYYR1aU4N2EcsqvAjh0PXgVzPwIh1ZnwaB4YYdfwI-fd8eJysx37lgMplHwQ/exec';
@@ -8127,16 +8100,10 @@
         }
       }
 
-      // Clean up any legacy 404 image URLs
+      // Clean up any legacy 404 image URLs (no fake fallback car photos)
       workshopBatches.forEach(b => {
-        if (!b.hero || b.hero.includes('Blue_Banana_Dairy_Delivery_HERO') || b.hero.includes('Sugar_Crash_Dairy_Delivery_HERO')) {
-          if (b.model && b.model.toLowerCase().includes('dairy')) {
-            b.hero = 'assets/neon_freeze_ice_cream_hero.png';
-          } else if (b.model && b.model.toLowerCase().includes('camaro')) {
-            b.hero = 'assets/camaro_pixel_glitch_hero.png';
-          } else {
-            b.hero = 'assets/showcase_purple_haze.png';
-          }
+        if (b.hero && (b.hero.includes('Blue_Banana_Dairy_Delivery_HERO') || b.hero.includes('Sugar_Crash_Dairy_Delivery_HERO') || b.hero === '[stored_in_indexeddb]')) {
+          b.hero = '';
         }
         if (!b.section || b.section === 'ideas') b.section = 'wip';
         if (!b.completedSteps) b.completedSteps = [];
@@ -11306,14 +11273,14 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         }
 
         const rawHero = (b && typeof b.hero === 'string') ? b.hero : '';
-        const heroSrc = (rawHero && rawHero !== '[stored_in_indexeddb]') ? rawHero : ((b && b.heroThumbnail && b.heroThumbnail.length > 0) ? b.heroThumbnail : 'assets/showcase_purple_haze.png');
+        const heroSrc = (rawHero && rawHero !== '[stored_in_indexeddb]') ? rawHero : ((b && b.heroThumbnail && b.heroThumbnail.length > 0) ? b.heroThumbnail : '');
         const isSvg = heroSrc.startsWith('data:image/svg');
-        const imgBg = isSvg ? 'bg-[#07090e] border border-slate-800' : 'bg-gradient-to-b from-slate-100 to-slate-200 border border-slate-300/40';
+        const imgBg = (!heroSrc || isSvg) ? 'bg-[#07090e] border border-slate-800' : 'bg-gradient-to-b from-slate-100 to-slate-200 border border-slate-300/40';
 
         card.innerHTML = `
           <div>
             <div class="h-32 sm:h-36 rounded-lg ${imgBg} overflow-hidden relative mb-2.5 flex items-center justify-center p-0">
-              <img src="${heroSrc}" onerror="handleImageError(this, '${b.theme}', '${b.model}', '${b.color}')" class="w-full h-full object-cover object-center transform hover:scale-105 transition duration-300">
+              ${heroSrc ? `<img src="${heroSrc}" onerror="handleImageError(this, '${b.theme}', '${b.model}', '${b.color}')" class="w-full h-full object-cover object-center transform hover:scale-105 transition duration-300">` : `<div class="text-slate-600 font-mono text-[10px]">📷 NO HERO SHOT</div>`}
               <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/85 border ${badgeColor} text-[10px] font-orbitron font-black shadow-lg">${b.id}</span>
               <span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-slate-900/90 text-[9px] font-mono text-slate-300 font-bold shadow-lg">${b.qty}</span>
             </div>
@@ -17849,44 +17816,46 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (typeof showToast === 'function') showToast('Google Sheet SSoT URL saved!', '📊');
     }
 
+    function nlgBuildSsotRow(b) {
+      const parsed = nlgParseQty(b.qty);
+      const isPkg = b.buildMode === 'package';
+      return {
+        Drop_ID: b.id,
+        Theme: b.theme || '',
+        Model: b.model || '',
+        Color: b.color || '',
+        Status: b.section === 'active' ? 'Active' : ((b.section === 'vault' || b.section === 'archived') ? 'Archived' : 'In Process'),
+        Total_Stock: isPkg ? (b.totalStock ?? 1) : parsed.total,
+        Price: b.price ?? 49.99,
+        Planned_Total: isPkg ? (b.totalStock ?? 1) : parsed.reg,
+        Planned_Chase: isPkg ? 0 : parsed.chase,
+        Drive_Folder: b.driveFolderUrl || b.folderUrl || '',
+        Hero_Image: (b.hero && new RegExp('^https?://', 'i').test(b.hero)) ? b.hero : '',
+        Mode: isPkg ? 'Package Only' : 'Full Custom',
+        Wheels: b.wheels || 'Real Riders',
+        Price_Base_Card: b.cardOnlyPrice ?? 13.99,
+        Price_Premium_Card: b.premiumCardPrice ?? 15.99,
+        Creative_Vibe: b.creativeVibe || '',
+        Print_Surface_Config: b.printSurfaceConfig || '',
+        Drive_Folder_ID: b.driveFolderId || '',
+        eBay_Card_Item_ID: b.cardOnlyEbayItemId || '',
+        eBay_Car_Item_ID: b.ebayItemId || '',
+        Unit_Progress_JSON: JSON.stringify(b.unitProgress || {})
+      };
+    }
+
     async function nlgSsotUpsertDrop(b) {
       if (!b || !b.id) return;
       try {
         const res = await fetch('/api/ssot/proxy', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'upsert',
-            drop: {
-              ID: b.id,
-              Mode: b.buildMode === 'package' ? 'Package Only' : 'Full Custom',
-              Status: b.section === 'active' ? 'Active' : ((b.section === 'vault' || b.section === 'archived') ? 'Archived' : 'In Process'),
-              Theme: b.theme || '',
-              Casting: b.model || '',
-              Color: b.color || '',
-              Wheels: b.wheels || '',
-              Reg_Qty: b.buildMode === 'package' ? (b.totalStock ?? 1) : (nlgParseQty(b.qty).reg || 1),
-              Chase_Qty: b.buildMode === 'package' ? 0 : (nlgParseQty(b.qty).chase || 0),
-              Cost_Car: b.carCost ?? 1.50,
-              Cost_Wheels: b.whlCost ?? 3.00,
-              Cost_Overhead: b.ovhCost ?? 2.00,
-              Price_Base_Card: b.cardOnlyPrice ?? 13.99,
-              Price_Premium_Card: b.premiumCardPrice ?? 15.99,
-              Price_Packaged: b.price ?? 49.99,
-              Creative_Vibe: b.creativeVibe || '',
-              Print_Surface_Config: b.printSurfaceConfig || '',
-              Hero_Shot_URL: (b.hero && /^https?:\/\//i.test(b.hero)) ? b.hero : '',
-              eBay_Card_Item_ID: b.cardOnlyEbayItemId || '',
-              eBay_Car_Item_ID: b.ebayItemId || '',
-              Completed_Steps_JSON: JSON.stringify(b.completedSteps || []),
-              Unit_Progress_JSON: JSON.stringify(b.unitProgress || {})
-            }
-          })
+          body: JSON.stringify({ action: 'upsert', drop: nlgBuildSsotRow(b) })
         });
         const out = await res.json();
-        if (out && out.success && out.drop && out.drop.Drive_Folder_URL) {
-          b.driveFolderUrl = out.drop.Drive_Folder_URL;
-          b.driveFolderId = out.drop.Drive_Folder_ID;
+        if (out && out.success && out.drop && (out.drop.Drive_Folder || out.drop.Drive_Folder_URL)) {
+          b.driveFolderUrl = out.drop.Drive_Folder || out.drop.Drive_Folder_URL;
+          b.driveFolderId = out.drop.Drive_Folder_ID || '';
           const drvLink = document.getElementById('specDriveFolderLink');
           if (drvLink && currentActiveBatchId === b.id) {
             drvLink.href = b.driveFolderUrl;
@@ -17894,7 +17863,32 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           }
           saveBatchesToStorage();
         }
-      } catch (_) {}
+      } catch (e) {
+        console.warn('SSoT upsert error:', e);
+      }
+    }
+
+    async function nlgSsotPushAllToSheet() {
+      const btn = document.getElementById('btnPushAllSheet');
+      if (btn) btn.innerText = '⏳ PUSHING...';
+      try {
+        const drops = (workshopBatches || []).map(nlgBuildSsotRow);
+        const res = await fetch('/api/ssot/proxy', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'bulkUpsert', drops })
+        });
+        const out = await res.json();
+        if (out && out.success) {
+          if (typeof showToast === 'function') showToast(`Pushed ${out.count} car(s) to Google Sheet Drops tab!`, '📊');
+        } else {
+          alert('Push failed: ' + (out?.error || 'Check GAS Web App deployment'));
+        }
+      } catch (e) {
+        alert('Push error: ' + e.message);
+      } finally {
+        if (btn) btn.innerHTML = '<span>📤</span> <span>PUSH ALL TO SHEET</span>';
+      }
     }
 
     async function nlgSsotDeleteDrop(id) {

@@ -1,10 +1,10 @@
 /**
  * NEON LLAMA GARAGE — GOOGLE SHEETS & DRIVE SSoT (Apps Script)
  * Spreadsheet ID: 17uIYU45rCi-fhNnV9AG4gLvXzpXcoJHL0EHq6mvULHQ
- * Sheet Tab: "Drops" (1 row per SKU ID, e.g. 2611-001)
+ * Sheet Tab: "Drops" (1 row per Drop_ID, e.g. D-001, B-028, 2611-001)
  * Drive Folder per ID: "(Card or Full) - ID - Theme - Car"
  *
- * Deploy as Web App:
+ * Deploy as Web App (New Version):
  *   Execute as: Me
  *   Who has access: Anyone
  */
@@ -14,32 +14,30 @@ const NLG_DROPS_TAB = 'Drops';
 const NLG_ROOT_FOLDER_NAME = 'Neon Llama Garage - Drops SSoT';
 
 const NLG_HEADERS = [
-  'ID',
-  'Mode',
-  'Status',
+  'Drop_ID',
   'Theme',
-  'Casting',
+  'Model',
   'Color',
+  'Status',
+  'Total_Stock',
+  'Launch_Date',
+  'Stripe_Link',
+  'Price',
+  'Planned_Total',
+  'Planned_Chase',
+  'Drive_Folder',
+  'Hero_Image',
+  'Mode',
   'Wheels',
-  'Reg_Qty',
-  'Chase_Qty',
-  'Cost_Car',
-  'Cost_Wheels',
-  'Cost_Overhead',
   'Price_Base_Card',
   'Price_Premium_Card',
-  'Price_Packaged',
   'Creative_Vibe',
   'Print_Surface_Config',
-  'Drive_Folder_URL',
   'Drive_Folder_ID',
-  'Hero_Shot_URL',
   'Card_Layout_JSON',
   'eBay_Card_Item_ID',
   'eBay_Car_Item_ID',
-  'Completed_Steps_JSON',
   'Unit_Progress_JSON',
-  'Social_Copy_JSON',
   'Updated_At'
 ];
 
@@ -63,8 +61,13 @@ function doPost(e) {
       const saved = upsertDrop_(body.drop || {});
       return jsonOut({ success: true, drop: saved });
     }
+    if (action === 'bulkUpsert') {
+      const list = Array.isArray(body.drops) ? body.drops : [];
+      const saved = list.map(d => upsertDrop_(d));
+      return jsonOut({ success: true, count: saved.length });
+    }
     if (action === 'delete') {
-      const removed = deleteDrop_(body.id, Boolean(body.trashFolder));
+      const removed = deleteDrop_(body.id || body.Drop_ID, Boolean(body.trashFolder));
       return jsonOut({ success: true, removed });
     }
     if (action === 'uploadAsset') {
@@ -94,7 +97,6 @@ function getDropsSheet_() {
     sh.appendRow(NLG_HEADERS);
     sh.setFrozenRows(1);
   } else {
-    // Ensure all expected columns exist without erasing existing data
     const existing = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0];
     NLG_HEADERS.forEach(h => {
       if (existing.indexOf(h) === -1) {
@@ -115,15 +117,25 @@ function getOrCreateRootFolder_() {
 function ensureDropFolder_(drop) {
   if (drop.Drive_Folder_ID) {
     try {
-      const f = DriveApp.getFolderById(drop.Drive_Folder_ID);
+      const f = DriveApp.getFolderById(String(drop.Drive_Folder_ID));
       if (f && !f.isTrashed()) return f;
     } catch (_) {}
   }
+  if (drop.Drive_Folder && String(drop.Drive_Folder).includes('/folders/')) {
+    const m = String(drop.Drive_Folder).match(/\/folders\/([a-zA-Z0-9_-]+)/);
+    if (m) {
+      try {
+        const f = DriveApp.getFolderById(m[1]);
+        if (f && !f.isTrashed()) return f;
+      } catch (_) {}
+    }
+  }
   const root = getOrCreateRootFolder_();
+  const id = drop.Drop_ID || drop.ID;
   const prefix = String(drop.Mode || '').toLowerCase().includes('pkg') || String(drop.Mode || '').toLowerCase().includes('package')
     ? 'Card'
     : 'Full';
-  const folderName = `${prefix} - ${drop.ID} - ${drop.Theme || 'Custom'} - ${drop.Casting || 'Diecast'}`
+  const folderName = `${prefix} - ${id} - ${drop.Theme || 'Custom'} - ${drop.Model || drop.Casting || 'Diecast'}`
     .replace(/[\\/:*?"<>|]/g, '')
     .trim();
   const it = root.getFoldersByName(folderName);
@@ -140,7 +152,7 @@ function computeNextSku_() {
   const drops = listAllDrops_();
   let maxN = 0;
   drops.forEach(d => {
-    const id = String(d.ID || '');
+    const id = String(d.Drop_ID || d.ID || '');
     if (id.indexOf(prefix) === 0) {
       const n = parseInt(id.slice(prefix.length), 10);
       if (!isNaN(n) && n > maxN) maxN = n;
@@ -161,21 +173,27 @@ function listAllDrops_() {
     const row = values[r];
     if (!row[0]) continue;
     const obj = {};
-    headers.forEach((h, c) => { obj[h] = row[c]; });
+    headers.forEach((h, c) => { if (h) obj[h] = row[c]; });
     out.push(obj);
   }
   return out;
 }
 
-function upsertDrop_(drop) {
+function upsertDrop_(rawDrop) {
   const sh = getDropsSheet_();
   const lastCol = sh.getLastColumn();
   const headers = sh.getRange(1, 1, 1, lastCol).getValues()[0];
-  if (!drop.ID) drop.ID = computeNextSku_();
+
+  const drop = Object.assign({}, rawDrop);
+  if (!drop.Drop_ID && drop.ID) drop.Drop_ID = drop.ID;
+  if (!drop.Model && drop.Casting) drop.Model = drop.Casting;
+  if (!drop.Hero_Image && drop.Hero_Shot_URL) drop.Hero_Image = drop.Hero_Shot_URL;
+  if (!drop.Drive_Folder && drop.Drive_Folder_URL) drop.Drive_Folder = drop.Drive_Folder_URL;
+  if (!drop.Drop_ID) drop.Drop_ID = computeNextSku_();
 
   const folder = ensureDropFolder_(drop);
   drop.Drive_Folder_ID = folder.getId();
-  drop.Drive_Folder_URL = folder.getUrl();
+  drop.Drive_Folder = folder.getUrl();
   drop.Updated_At = new Date().toISOString();
 
   const lastRow = sh.getLastRow();
@@ -183,7 +201,7 @@ function upsertDrop_(drop) {
   if (lastRow >= 2) {
     const ids = sh.getRange(2, 1, lastRow - 1, 1).getValues();
     for (let i = 0; i < ids.length; i++) {
-      if (String(ids[i][0]) === String(drop.ID)) {
+      if (String(ids[i][0]) === String(drop.Drop_ID)) {
         targetRow = i + 2;
         break;
       }
@@ -191,11 +209,11 @@ function upsertDrop_(drop) {
   }
 
   if (targetRow === -1) {
-    const newRow = headers.map(h => drop[h] !== undefined ? drop[h] : '');
+    const newRow = headers.map(h => (h && drop[h] !== undefined) ? drop[h] : '');
     sh.appendRow(newRow);
   } else {
     const existingRow = sh.getRange(targetRow, 1, 1, lastCol).getValues()[0];
-    const mergedRow = headers.map((h, i) => (drop[h] !== undefined ? drop[h] : existingRow[i]));
+    const mergedRow = headers.map((h, i) => (h && drop[h] !== undefined && drop[h] !== '') ? drop[h] : existingRow[i]);
     sh.getRange(targetRow, 1, 1, lastCol).setValues([mergedRow]);
   }
   return drop;
@@ -224,7 +242,7 @@ function deleteDrop_(id, trashFolder) {
 }
 
 function uploadDropAsset_(body) {
-  const id = String(body.id || '').trim();
+  const id = String(body.id || body.Drop_ID || '').trim();
   const tag = String(body.tag || 'ASSET').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '_');
   const dataUrl = String(body.dataUrl || '');
   if (!id || !dataUrl.startsWith('data:')) throw new Error('id and base64 dataUrl required');
@@ -237,10 +255,9 @@ function uploadDropAsset_(body) {
   const fileName = `${tag}.${ext}`;
 
   const drops = listAllDrops_();
-  const drop = drops.find(d => String(d.ID) === id) || { ID: id, Mode: body.mode || 'Package Only', Theme: body.theme || '', Casting: body.casting || '' };
+  const drop = drops.find(d => String(d.Drop_ID) === id) || { Drop_ID: id, Mode: body.mode || 'Package Only', Theme: body.theme || '', Model: body.casting || '' };
   const folder = ensureDropFolder_(drop);
 
-  // Replace any existing file with the same tag prefix so there are no stale duplicates
   const existing = folder.getFiles();
   while (existing.hasNext()) {
     const f = existing.next();
@@ -253,7 +270,7 @@ function uploadDropAsset_(body) {
   const directUrl = `https://lh3.googleusercontent.com/d/${created.getId()}=w2000`;
 
   if (tag === 'HERO_SHOT') {
-    drop.Hero_Shot_URL = directUrl;
+    drop.Hero_Image = directUrl;
     upsertDrop_(drop);
   }
   return { tag, fileName, fileId: created.getId(), url: directUrl, folderUrl: folder.getUrl() };
@@ -261,9 +278,15 @@ function uploadDropAsset_(body) {
 
 function listDropAssets_(id) {
   const drops = listAllDrops_();
-  const drop = drops.find(d => String(d.ID) === String(id));
-  if (!drop || !drop.Drive_Folder_ID) return [];
-  const folder = DriveApp.getFolderById(String(drop.Drive_Folder_ID));
+  const drop = drops.find(d => String(d.Drop_ID) === String(id));
+  if (!drop) return [];
+  let folder = null;
+  if (drop.Drive_Folder_ID) folder = DriveApp.getFolderById(String(drop.Drive_Folder_ID));
+  else if (drop.Drive_Folder && String(drop.Drive_Folder).includes('/folders/')) {
+    const m = String(drop.Drive_Folder).match(/\/folders\/([a-zA-Z0-9_-]+)/);
+    if (m) folder = DriveApp.getFolderById(m[1]);
+  }
+  if (!folder) return [];
   const files = folder.getFiles();
   const out = [];
   while (files.hasNext()) {
