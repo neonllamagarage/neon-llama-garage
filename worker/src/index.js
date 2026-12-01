@@ -2724,11 +2724,11 @@ export function calculateDonorCarPrices(setCost, targetProfit = 6.00, shippingPa
 }
 
 export function buildCardOnlyCrossLinkBanner(storeLimitedCustomsUrl) {
-  const targetUrl = storeLimitedCustomsUrl || "https://www.ebay.com/sch/i.html?_nkw=Neon+Llama+Garage";
+  if (!storeLimitedCustomsUrl) return "";
   return `<div style="border: 2px solid #ff2a85; background: #12121a; color: #ffffff; padding: 14px; border-radius: 8px; margin-bottom: 18px; font-family: Arial, sans-serif;">
   <strong>🔥 Want it sealed with the car inside a clamshell protector?</strong><br/>
   Check out our limited-run completed cars currently in stock (ships boxed in a collector protector):<br/>
-  <a href="${xmlEscape(targetUrl)}" style="color: #00f0ff; font-weight: bold; text-decoration: underline;">👉 Browse Available Complete Custom Cars in Our Store</a>
+  <a href="${xmlEscape(storeLimitedCustomsUrl)}" style="color: #00f0ff; font-weight: bold; text-decoration: underline;">👉 Browse Available Complete Custom Cars in Our Store</a>
 </div>`;
 }
 
@@ -2736,7 +2736,7 @@ export function buildWithCarCrossLinkBanner(cardOnlyItemId) {
   if (!cardOnlyItemId) return "";
   return `<div style="border: 2px solid #00f0ff; background: #12121a; color: #ffffff; padding: 14px; border-radius: 8px; margin-bottom: 18px; font-family: Arial, sans-serif;">
   <strong>🛠️ Building your own custom?</strong><br/>
-  Get just the print-to-order custom card (Standard or Premium size, no car) for <strong>$13.99–$15.99 + $2 Shipping</strong>:<br/>
+  Get just the print-to-order custom card (no car included) for <strong>$13.99 + $2 Shipping</strong>:<br/>
   <a href="https://www.ebay.com/itm/${xmlEscape(cardOnlyItemId)}" style="color: #ff2a85; font-weight: bold; text-decoration: underline;">👉 Click here to view the Card-Only Listing</a>
 </div>`;
 }
@@ -2744,11 +2744,15 @@ export function buildWithCarCrossLinkBanner(cardOnlyItemId) {
 export function buildCardOnlyEbayHtml(design, settings = {}) {
   const banner = buildCardOnlyCrossLinkBanner(settings.storeLimitedCustomsUrl);
   return `<div style="font-family:Arial,Helvetica,sans-serif;max-width:780px;margin:0 auto;background:#0b0f19;color:#e2e8f0;padding:24px;border-radius:12px;border:1px solid #1e293b;">
+  <div style="border: 2px solid #ef4444; background: #2a0a12; color: #fecaca; padding: 14px; border-radius: 8px; margin-bottom: 16px; font-size: 15px;">
+    <strong>⚠️ IMPORTANT: CUSTOM COLLECTOR CARD BACK ONLY — NO DIECAST CAR INCLUDED!</strong><br/>
+    This listing is for the custom printed collector card only (no car, no blister, no clamshell).
+  </div>
   ${banner}
-  <h2 style="margin:0 0 8px 0;color:#00f0ff;font-size:20px;">Neon Llama Garage — Custom Collector Card Back Only</h2>
-  <p style="margin:0 0 14px 0;color:#cbd5e1;font-size:14px;"><strong>${xmlEscape(design.car_name)}</strong> (${xmlEscape(design.theme_category || "Custom Series")}) — <em>Card Back Only (Diecast Car NOT Included)</em></p>
+  <h2 style="margin:0 0 8px 0;color:#00f0ff;font-size:20px;">Neon Llama Garage — Custom Collector Card Back Only (No Car)</h2>
+  <p style="margin:0 0 14px 0;color:#cbd5e1;font-size:14px;"><strong>${xmlEscape(design.car_name)}</strong> (${xmlEscape(design.theme_category || "Custom Series")}) — <em>Standard Mainline Size (4.25" x 6.5") — Car NOT Included</em></p>
   <ul style="font-size:14px;line-height:1.7;color:#cbd5e1;padding-left:18px;">
-    <li><strong>Two Sizes Available:</strong> Standard Mainline (4.25" x 6.5") or Premium Car Culture (5.25" x 6.5")</li>
+    <li><strong>Card Size:</strong> Standard Mainline (4.25" x 6.5")</li>
     <li><strong>Print Finish:</strong> High-resolution UV-cured / precision cut heavy cardstock</li>
     <li><strong>Shipping:</strong> Tracked eBay Standard Envelope in a 6x9 Kraft Envelope with rigid stiffener ($2.00)</li>
   </ul>
@@ -2786,7 +2790,7 @@ export async function createOrVerifyCardOnlyListing(env, design, settings = {}, 
   const prmSku = `NLG-CARD-${cleanId}-PRM`;
   const stdPrice = Number(design.standard_price ?? 13.99).toFixed(2);
   const prmPrice = Number(design.premium_price ?? 15.99).toFixed(2);
-  const title = `Custom Card Only: ${design.car_name} (${design.theme_category || "Custom"}) 1:64`.replace(/\s+/g, " ").trim().slice(0, 80);
+  const title = `Custom Card Only (NO CAR): ${design.car_name} (${design.theme_category || "Custom"})`.replace(/\s+/g, " ").trim().slice(0, 80);
   const gallery = (Array.isArray(design.hero_image_urls) ? design.hero_image_urls : []).filter((u) => /^https:\/\//i.test(String(u || ""))).slice(0, 12);
   if (gallery.length === 0) {
     throw new Error(`Design ${design.design_id} needs at least 1 public HTTPS image URL (upload photos to R2 first).`);
@@ -2798,25 +2802,9 @@ export async function createOrVerifyCardOnlyListing(env, design, settings = {}, 
   const postalCode = String(env.EBAY_POSTAL_CODE || "76052").trim();
   const locationText = String(env.EBAY_LOCATION || "Haslet, TX").trim();
   const dispatchDays = parseInt(env.EBAY_DISPATCH_DAYS || "2", 10) || 2;
-
-  const innerXml = `
-  <Item>
-    <Title>${xmlEscape(title)}</Title>
-    <SKU>NLG-CARD-${xmlEscape(cleanId)}</SKU>
-    <Description><![CDATA[${buildCardOnlyEbayHtml(design, settings)}]]></Description>
-    <PrimaryCategory><CategoryID>${EBAY_CARDS_CATEGORY_ID}</CategoryID></PrimaryCategory>
-    ${storefrontXml}
-    <CategoryMappingAllowed>true</CategoryMappingAllowed>
-    <ConditionID>4000</ConditionID>
-    <Country>US</Country>
-    <Currency>USD</Currency>
-    <DispatchTimeMax>${dispatchDays}</DispatchTimeMax>
-    <ListingDuration>GTC</ListingDuration>
-    <ListingType>FixedPriceItem</ListingType>
-    <Location>${xmlEscape(locationText)}</Location>
-    <PostalCode>${xmlEscape(postalCode)}</PostalCode>
-    <OutOfStockControl>true</OutOfStockControl>
-    <Variations>
+  const includePremium = Boolean(design.include_premium);
+  const pricingXml = includePremium
+    ? `<Variations>
       <Variation>
         <SKU>${xmlEscape(stdSku)}</SKU>
         <StartPrice currencyID="USD">${stdPrice}</StartPrice>
@@ -2840,7 +2828,28 @@ export async function createOrVerifyCardOnlyListing(env, design, settings = {}, 
           <Value>Premium Car Culture (5.25" x 6.5")</Value>
         </NameValueList>
       </VariationSpecificsSet>
-    </Variations>
+    </Variations>`
+    : `<StartPrice currencyID="USD">${stdPrice}</StartPrice>
+    <Quantity>10</Quantity>`;
+
+  const innerXml = `
+  <Item>
+    <Title>${xmlEscape(title)}</Title>
+    <SKU>${xmlEscape(includePremium ? `NLG-CARD-${cleanId}` : stdSku)}</SKU>
+    <Description><![CDATA[${buildCardOnlyEbayHtml(design, settings)}]]></Description>
+    <PrimaryCategory><CategoryID>${EBAY_CARDS_CATEGORY_ID}</CategoryID></PrimaryCategory>
+    ${storefrontXml}
+    <CategoryMappingAllowed>true</CategoryMappingAllowed>
+    <ConditionID>4000</ConditionID>
+    <Country>US</Country>
+    <Currency>USD</Currency>
+    <DispatchTimeMax>${dispatchDays}</DispatchTimeMax>
+    <ListingDuration>GTC</ListingDuration>
+    <ListingType>FixedPriceItem</ListingType>
+    <Location>${xmlEscape(locationText)}</Location>
+    <PostalCode>${xmlEscape(postalCode)}</PostalCode>
+    <OutOfStockControl>true</OutOfStockControl>
+    ${pricingXml}
     <PictureDetails>${pictureUrlsXml}</PictureDetails>
     <ItemSpecifics>
       <NameValueList><Name>Type</Name><Value>Non-Sport Trading Card</Value></NameValueList>
@@ -2906,24 +2915,9 @@ export async function createOrVerifyDonorCarListing(env, design, run, settings =
   const locationText = String(env.EBAY_LOCATION || "Haslet, TX").trim();
   const dispatchDays = parseInt(env.EBAY_DISPATCH_DAYS || "2", 10) || 2;
 
-  const innerXml = `
-  <Item>
-    <Title>${xmlEscape(title)}</Title>
-    <SKU>NLG-CAR-${xmlEscape(cleanRunId)}</SKU>
-    <Description><![CDATA[${buildWithCarEbayHtml(design, run, settings)}]]></Description>
-    <PrimaryCategory><CategoryID>${EBAY_DIECAST_CATEGORY_ID}</CategoryID></PrimaryCategory>
-    ${storefrontXml}
-    <CategoryMappingAllowed>true</CategoryMappingAllowed>
-    <ConditionID>1000</ConditionID>
-    <Country>US</Country>
-    <Currency>USD</Currency>
-    <DispatchTimeMax>${dispatchDays}</DispatchTimeMax>
-    <ListingDuration>GTC</ListingDuration>
-    <ListingType>FixedPriceItem</ListingType>
-    <Location>${xmlEscape(locationText)}</Location>
-    <PostalCode>${xmlEscape(postalCode)}</PostalCode>
-    <OutOfStockControl>false</OutOfStockControl>
-    <Variations>
+  const includePremium = Boolean(run.include_premium);
+  const pricingXml = includePremium
+    ? `<Variations>
       <Variation>
         <SKU>${xmlEscape(stdSku)}</SKU>
         <StartPrice currencyID="USD">${stdPrice}</StartPrice>
@@ -2947,7 +2941,28 @@ export async function createOrVerifyDonorCarListing(env, design, run, settings =
           <Value>Premium Car Culture (5.25" x 6.5")</Value>
         </NameValueList>
       </VariationSpecificsSet>
-    </Variations>
+    </Variations>`
+    : `<StartPrice currencyID="USD">${stdPrice}</StartPrice>
+    <Quantity>${totalQty}</Quantity>`;
+
+  const innerXml = `
+  <Item>
+    <Title>${xmlEscape(title)}</Title>
+    <SKU>${xmlEscape(includePremium ? `NLG-CAR-${cleanRunId}` : stdSku)}</SKU>
+    <Description><![CDATA[${buildWithCarEbayHtml(design, run, settings)}]]></Description>
+    <PrimaryCategory><CategoryID>${EBAY_DIECAST_CATEGORY_ID}</CategoryID></PrimaryCategory>
+    ${storefrontXml}
+    <CategoryMappingAllowed>true</CategoryMappingAllowed>
+    <ConditionID>1000</ConditionID>
+    <Country>US</Country>
+    <Currency>USD</Currency>
+    <DispatchTimeMax>${dispatchDays}</DispatchTimeMax>
+    <ListingDuration>GTC</ListingDuration>
+    <ListingType>FixedPriceItem</ListingType>
+    <Location>${xmlEscape(locationText)}</Location>
+    <PostalCode>${xmlEscape(postalCode)}</PostalCode>
+    <OutOfStockControl>false</OutOfStockControl>
+    ${pricingXml}
     <PictureDetails>${pictureUrlsXml}</PictureDetails>
     <ItemSpecifics>
       <NameValueList><Name>Brand</Name><Value>Hot Wheels</Value></NameValueList>

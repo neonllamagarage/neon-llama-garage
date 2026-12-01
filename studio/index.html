@@ -480,10 +480,10 @@
               </div>
               <div>
                 <div class="flex items-center justify-between mb-1">
-                  <label class="text-[9px] text-slate-400 uppercase">Run Qty</label>
+                  <label id="nlgRunQtyLabel" class="text-[9px] text-slate-400 uppercase">Run Qty</label>
                   <span id="batchQtyTotalBadge" class="text-[9px] font-mono font-bold text-cyan-300 bg-cyan-950/80 px-1 rounded border border-cyan-500/40">8 Total</span>
                 </div>
-                <div class="flex items-center justify-center gap-1 bg-black/80 border border-slate-800 rounded-lg p-1">
+                <div id="nlgFullQtyWrap" class="flex items-center justify-center gap-1 bg-black/80 border border-slate-800 rounded-lg p-1">
                   <!-- Reg Stepper -->
                   <div class="flex items-center gap-0.5" title="Regular Units">
                     <button type="button" onclick="nlgAdjustRunQty('reg', -1)" class="w-5 h-5 flex items-center justify-center rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs active:scale-95 transition">-</button>
@@ -499,6 +499,12 @@
                     <button type="button" onclick="nlgAdjustRunQty('chase', 1)" class="w-5 h-5 flex items-center justify-center rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs active:scale-95 transition">+</button>
                     <span class="text-[8px] font-mono text-amber-500 uppercase">Chs</span>
                   </div>
+                </div>
+                <div id="nlgPkgQtyWrap" class="hidden flex items-center justify-center gap-1.5 bg-black/80 border border-purple-500/40 rounded-lg p-1">
+                  <button type="button" onclick="nlgAdjustPkgQtyOnHand(-1)" class="w-5 h-5 flex items-center justify-center rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs active:scale-95 transition">-</button>
+                  <input type="number" min="0" id="inputPkgQtyOnHand" value="1" oninput="nlgSetPkgQtyOnHand(this.value)" class="w-12 bg-transparent text-center font-mono font-bold text-xs text-purple-300 outline-none">
+                  <button type="button" onclick="nlgAdjustPkgQtyOnHand(1)" class="w-5 h-5 flex items-center justify-center rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs active:scale-95 transition">+</button>
+                  <span class="text-[8px] font-mono text-purple-400 uppercase">On Hand</span>
                 </div>
                 <input type="hidden" id="inputBatchQty" value="8 Reg • 0 Chase" />
               </div>
@@ -12565,10 +12571,15 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (b.buildMode === 'package') {
         const pa = b.pipelineAssets || {};
         const assets = b.assets || {};
-        const hasPrintF = Boolean(pa.PKG_PRINT_F || assets.PKG_PRINT_F);
-        const hasPrintR = Boolean(pa.PKG_PRINT_R || assets.PKG_PRINT_R);
-        const hasPkgCar = Boolean(pa.IMG_PKG_F || assets.IMG_PKG_F || pa.IMG_PKG_WHT || assets.IMG_PKG_WHT);
-        const finalPicsCount = (hasPrintF ? 1 : 0) + (hasPrintR ? 1 : 0) + (hasPkgCar ? 1 : 0);
+        const hasRegF = Boolean(pa.PKG_PRINT_F || assets.PKG_PRINT_F);
+        const hasRegR = Boolean(pa.PKG_PRINT_R || assets.PKG_PRINT_R);
+        const hasRegPkg = Boolean(pa.IMG_PKG_F || assets.IMG_PKG_F || pa.IMG_PKG_WHT || assets.IMG_PKG_WHT);
+        const hasPrmF = Boolean(pa.PKG_PRINT_PRM_F || assets.PKG_PRINT_PRM_F);
+        const hasPrmR = Boolean(pa.PKG_PRINT_PRM_R || assets.PKG_PRINT_PRM_R);
+        const hasPrmPkg = Boolean(pa.IMG_PKG_PRM_F || assets.IMG_PKG_PRM_F);
+        const regPicsCount = (hasRegF ? 1 : 0) + (hasRegR ? 1 : 0) + (hasRegPkg ? 1 : 0);
+        const totalPicsCount = regPicsCount + (hasPrmF ? 1 : 0) + (hasPrmR ? 1 : 0) + (hasPrmPkg ? 1 : 0);
+        const pkgPrinted = Boolean(up.packagePrinted || up.fleetPackaged >= fleetTotal);
         const hasSocials = Boolean(b.socialCopy && (b.socialCopy.launch?.ig || b.socialCopy.teaser?.ig));
         steps.length = 0;
         steps.push(
@@ -12595,41 +12606,44 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             id: 'packaging',
             num: 2,
             name: 'Packaging',
-            sub: `Card Builder Front/Back & Blister Seal (${up.fleetPackaged}/${fleetTotal})`,
-            isDone: up.fleetPackaged >= fleetTotal,
-            isActionable: up.fleetPackaged < fleetTotal,
+            sub: pkgPrinted ? 'Package Printed ✓' : 'Design card & mark Package Printed',
+            isDone: pkgPrinted,
+            isActionable: !pkgPrinted,
             isUpcoming: false,
             toolName: 'Card Builder',
             toolIcon: '📦',
             toolAction: 'openPackageToolForCurrentBatch()',
-            progress: Math.round((up.fleetPackaged / Math.max(1, fleetTotal)) * 100),
+            progress: pkgPrinted ? 100 : 0,
             renderAction: () => `
               <div class="flex items-center gap-2 flex-wrap">
                 <button type="button" onclick="openPackageToolForCurrentBatch()" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-orbitron font-bold text-xs transition flex items-center gap-1.5 shadow"><span>📦</span> Card Builder ↗</button>
-                <button type="button" onclick="nlgSetFleetCounterAll('fleetPackaged')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition">Mark Boxed (${fleetTotal})</button>
+                <button type="button" onclick="nlgMarkPackagePrinted()" class="px-3 py-1.5 rounded-lg ${pkgPrinted ? 'bg-emerald-600 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'} font-bold text-xs transition">${pkgPrinted ? '✓ Package Printed' : '🖨️ Mark Package Printed'}</button>
               </div>`
           },
           {
             id: 'final_pics',
             num: 3,
             name: 'Final Pics',
-            sub: `Printed Card Front, Back & Car in Package (${finalPicsCount}/3)`,
-            isDone: finalPicsCount >= 3,
-            isActionable: finalPicsCount < 3,
+            sub: `Reg (Front, Back, Pkg) + Prm (Front, Rear, Pkg) (${totalPicsCount}/6)`,
+            isDone: regPicsCount >= 3,
+            isActionable: regPicsCount < 3,
             isUpcoming: false,
-            progress: Math.round((finalPicsCount / 3) * 100),
+            progress: Math.round((regPicsCount / 3) * 100),
             renderAction: () => `
               <div class="flex items-center gap-1.5 flex-wrap">
-                <button type="button" onclick="_nlgDirectUploadTag='PKG_PRINT_F'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2.5 py-1.5 rounded-lg ${hasPrintF ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 text-slate-200 border-slate-700'} border font-bold text-[10px]">${hasPrintF ? '✓' : '📤'} Printed Front</button>
-                <button type="button" onclick="_nlgDirectUploadTag='PKG_PRINT_R'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2.5 py-1.5 rounded-lg ${hasPrintR ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 text-slate-200 border-slate-700'} border font-bold text-[10px]">${hasPrintR ? '✓' : '📤'} Printed Back</button>
-                <button type="button" onclick="_nlgDirectUploadTag='IMG_PKG_F'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2.5 py-1.5 rounded-lg ${hasPkgCar ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 text-slate-200 border-slate-700'} border font-bold text-[10px]">${hasPkgCar ? '✓' : '📤'} Car in Pkg</button>
+                <button type="button" onclick="_nlgDirectUploadTag='PKG_PRINT_F'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2 py-1 rounded-lg ${hasRegF ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 text-slate-200 border-slate-700'} border font-bold text-[10px]">${hasRegF ? '✓' : '📤'} 1) Reg Front</button>
+                <button type="button" onclick="_nlgDirectUploadTag='PKG_PRINT_R'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2 py-1 rounded-lg ${hasRegR ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 text-slate-200 border-slate-700'} border font-bold text-[10px]">${hasRegR ? '✓' : '📤'} 2) Reg Back</button>
+                <button type="button" onclick="_nlgDirectUploadTag='IMG_PKG_F'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2 py-1 rounded-lg ${hasRegPkg ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 text-slate-200 border-slate-700'} border font-bold text-[10px]">${hasRegPkg ? '✓' : '📤'} 3) Reg Packaged</button>
+                <button type="button" onclick="_nlgDirectUploadTag='PKG_PRINT_PRM_F'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2 py-1 rounded-lg ${hasPrmF ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-900 text-slate-400 border-slate-800'} border font-bold text-[10px]">${hasPrmF ? '✓' : '📤'} 4) Prm Front</button>
+                <button type="button" onclick="_nlgDirectUploadTag='PKG_PRINT_PRM_R'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2 py-1 rounded-lg ${hasPrmR ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-900 text-slate-400 border-slate-800'} border font-bold text-[10px]">${hasPrmR ? '✓' : '📤'} 5) Prm Rear</button>
+                <button type="button" onclick="_nlgDirectUploadTag='IMG_PKG_PRM_F'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2 py-1 rounded-lg ${hasPrmPkg ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-900 text-slate-400 border-slate-800'} border font-bold text-[10px]">${hasPrmPkg ? '✓' : '📤'} 6) Prm Packaged</button>
               </div>`
           },
           {
             id: 'socials',
             num: 4,
             name: 'Socials',
-            sub: hasSocials ? 'Package-Only 4-Phase Social Copy Ready ✓' : 'Generate Package-Only Social Copy ($49.99 / $14.99)',
+            sub: hasSocials ? 'Package-Only 4-Phase Social Copy Ready ✓' : 'Generate Package-Only Social Copy ($49.99 / $13.99)',
             isDone: hasSocials,
             isActionable: !hasSocials,
             isUpcoming: false,
@@ -12641,7 +12655,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             id: 'storefront',
             num: 5,
             name: 'List',
-            sub: 'List Packaged ($49.99) + Card Back Only ($14.99, Qty 3)',
+            sub: 'List Packaged ($49.99 + Ship) & Card Only ($13.99 + $2 ESE)',
             isDone: b.section === 'active',
             isActionable: b.section !== 'active',
             isUpcoming: false,
@@ -17233,6 +17247,54 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         bf.className = m === 'full' ? 'px-2.5 py-1 rounded-md bg-cyan-600 text-white font-orbitron font-bold text-[10px] transition' : 'px-2.5 py-1 rounded-md text-slate-300 hover:text-white font-orbitron font-bold text-[10px] transition';
         bp.className = m === 'package' ? 'px-2.5 py-1 rounded-md bg-purple-600 text-white font-orbitron font-bold text-[10px] transition' : 'px-2.5 py-1 rounded-md text-slate-300 hover:text-white font-orbitron font-bold text-[10px] transition';
       }
+      const fullWrap = document.getElementById('nlgFullQtyWrap');
+      const pkgWrap = document.getElementById('nlgPkgQtyWrap');
+      const qtyLabel = document.getElementById('nlgRunQtyLabel');
+      const badgeTotal = document.getElementById('batchQtyTotalBadge');
+      if (fullWrap) fullWrap.classList.toggle('hidden', m === 'package');
+      if (pkgWrap) pkgWrap.classList.toggle('hidden', m !== 'package');
+      if (qtyLabel) qtyLabel.innerText = m === 'package' ? 'Qty On Hand' : 'Run Qty';
+      const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
+      if (m === 'package' && b) {
+        const q = Math.max(0, parseInt(b.totalStock ?? (String(b.qty || '').match(/\d+/)?.[0] || 1), 10) || 0);
+        const inp = document.getElementById('inputPkgQtyOnHand');
+        if (inp) inp.value = q;
+        if (badgeTotal) badgeTotal.innerText = `${q} On Hand`;
+      }
+    }
+
+    function nlgSetPkgQtyOnHand(val) {
+      const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
+      if (!b) return;
+      const q = Math.max(0, parseInt(val || '0', 10) || 0);
+      b.totalStock = q;
+      b.plannedTotal = q;
+      b.plannedChase = 0;
+      b.qty = q === 0 ? '0 Available (Vaulted)' : `${q} On Hand`;
+      const badgeTotal = document.getElementById('batchQtyTotalBadge');
+      if (badgeTotal) badgeTotal.innerText = `${q} On Hand`;
+      const inpHidden = document.getElementById('inputBatchQty');
+      if (inpHidden) inpHidden.value = b.qty;
+      if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+      if (typeof renderFleetRows === 'function') renderFleetRows();
+    }
+
+    function nlgAdjustPkgQtyOnHand(delta) {
+      const inp = document.getElementById('inputPkgQtyOnHand');
+      const cur = Math.max(0, parseInt(inp?.value || '0', 10) || 0);
+      const next = Math.max(0, cur + delta);
+      if (inp) inp.value = next;
+      nlgSetPkgQtyOnHand(next);
+    }
+
+    function nlgMarkPackagePrinted() {
+      const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
+      if (!b) return;
+      if (!b.unitProgress) b.unitProgress = {};
+      b.unitProgress.packagePrinted = !b.unitProgress.packagePrinted;
+      if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+      if (typeof renderMasterChecklist === 'function') renderMasterChecklist(b);
+      if (typeof showToast === 'function') showToast(b.unitProgress.packagePrinted ? 'Marked Package Printed! 🖨️' : 'Unmarked Package Printed', '✓');
     }
 
     function nlgSetBatchBuildMode(mode) {
@@ -17243,14 +17305,19 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         if (m === 'package') {
           if (!b.price || b.price === 50) b.price = 49.99;
           b.sellCardOnlyVariant = true;
-          if (!b.cardOnlyPrice) b.cardOnlyPrice = 14.99;
+          b.cardOnlyPrice = 13.99;
+          const curQ = Math.max(0, parseInt(b.totalStock ?? (String(b.qty || '').match(/\d+/)?.[0] || 1), 10) || 0);
+          b.totalStock = curQ;
+          b.plannedChase = 0;
+          b.qty = curQ === 0 ? '0 Available (Vaulted)' : `${curQ} On Hand`;
         }
         if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
         if (typeof renderFleetRows === 'function') renderFleetRows();
+        if (typeof renderMasterChecklist === 'function') renderMasterChecklist(b);
       }
       nlgSyncBatchBuildModeUI(m);
       if (typeof nlgSetBackCopyMode === 'function') nlgSetBackCopyMode(m);
-      if (typeof showToast === 'function') showToast(m === 'package' ? 'Switched to 📦 Package-Only ($49.99 pkg / $14.99 card)' : 'Switched to 🏎️ Full Custom Build', '⚙️');
+      if (typeof showToast === 'function') showToast(m === 'package' ? 'Switched to 📦 Package-Only (Single Qty On Hand)' : 'Switched to 🏎️ Full Custom Build', '⚙️');
     }
 
     // Direct Asset Upload, Make Hero, Move to Album, Delete, and Album -> Car
@@ -17448,8 +17515,9 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             progress: 40,
             price: isPkg ? 49.99 : 50,
             sellCardOnlyVariant: isPkg,
-            cardOnlyPrice: 14.99,
-            qty: '10 Reg • 1 Chase',
+            cardOnlyPrice: 13.99,
+            totalStock: isPkg ? 1 : undefined,
+            qty: isPkg ? '1 On Hand' : '10 Reg • 1 Chase',
             hero: heroImg,
             completedSteps: [1]
           };
@@ -17479,8 +17547,9 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             progress: 40,
             price: isPkg ? 49.99 : 50,
             sellCardOnlyVariant: isPkg,
-            cardOnlyPrice: 14.99,
-            qty: '10 Reg • 1 Chase',
+            cardOnlyPrice: 13.99,
+            totalStock: isPkg ? 1 : undefined,
+            qty: isPkg ? '1 On Hand' : '10 Reg • 1 Chase',
             hero: heroImg,
             completedSteps: [1]
           };
@@ -17635,7 +17704,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         <div id="csPane_settings" class="hidden space-y-4">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-3">
-              <div class="font-orbitron font-bold text-cyan-300 text-xs">EBAY STORE CATEGORY SETTINGS</div>
+              <div class="font-orbitron font-bold text-cyan-300 text-xs">EBAY STORE CATEGORY SETTINGS <span class="text-slate-400 font-normal">(ON HOLD — OPTIONAL)</span></div>
               <div><label class="text-[10px] text-slate-400">Store "Limited Customs" Category URL (for Card-Only Cross-Link)</label><input id="csSetLimitedUrl" placeholder="https://www.ebay.com/str/neonllamagarage/..." class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white"></div>
               <div class="grid grid-cols-2 gap-2">
                 <div><label class="text-[10px] text-slate-400">Custom Cards Store Cat ID</label><input id="csSetCustomCatId" placeholder="e.g. 42910851018" class="w-full mt-0.5 px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-white font-mono"></div>
