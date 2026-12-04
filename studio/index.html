@@ -11261,8 +11261,12 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     }
 
     async function nlgConfirmSaveTemplate() {
-      nlgEnsureLayersLoaded();
-      nlgBaseStore[nlgCardSide] = nlgReadBaseUI();
+      const btn = document.querySelector('#nlgSaveTemplateModal button[onclick*="nlgConfirmSaveTemplate"]');
+      const origTxt = btn ? btn.innerText : '';
+      if (btn) { btn.disabled = true; btn.innerText = '⏳ SAVING TO SHEET & DRIVE...'; }
+      try {
+        nlgEnsureLayersLoaded();
+        nlgBaseStore[nlgCardSide] = nlgReadBaseUI();
       const sel = document.getElementById('nlgSaveTplOverwrite');
       const cleanName = (document.getElementById('nlgSaveTplName')?.value || '').trim();
       if (!cleanName) { alert('Please enter a template name.'); return; }
@@ -11313,7 +11317,9 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         toggleModal('nlgSaveTemplateModal');
         if (typeof showToast === 'function') showToast(`Saved template "${cleanName}" to Google Sheet!`, '📊');
       } catch (e) {
-        if (typeof showToast === 'function') showToast('Could not save template.', '⚠️');
+        if (typeof showToast === 'function') showToast('Could not save template: ' + (e?.message || e), '⚠️');
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = origTxt || '💾 SAVE TEMPLATE'; }
       }
     }
 
