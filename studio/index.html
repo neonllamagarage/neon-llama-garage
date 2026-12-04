@@ -178,26 +178,17 @@
 
       <!-- GLOBAL CONTROLS -->
       <div class="flex items-center gap-2 flex-wrap">
-        <button onclick="nlgOpenChronosDrawer()" id="btnChronosTimeline" class="px-2.5 py-1.5 rounded-lg bg-pink-950/80 hover:bg-pink-900 text-pink-300 font-orbitron font-bold text-xs border border-pink-500/40 flex items-center gap-1.5 transition active:scale-95 shadow-sm" title="Open Autonomous Chronos Social Auto-Post Queue & Alerts">
-          <span>⏱️</span> <span>CHRONOS</span> <span id="chronosBadgeCount" class="px-1.5 py-0.2 rounded-full bg-pink-500/30 text-[10px] font-mono">LIVE</span>
-        </button>
-        <button onclick="syncWithLiveGASFeed()" id="btnSyncSheets" class="px-2.5 py-1.5 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 font-orbitron font-bold text-xs border border-emerald-500/40 flex items-center gap-1.5 transition active:scale-95 shadow-sm" title="Sync live inventory with Google Sheets">
-          <span id="gasSyncIcon">📊</span> <span id="gasSyncText">SYNC SHEETS</span>
-        </button>
-        <button onclick="nlgSsotPushAllToSheet()" id="btnPushAllSheet" class="px-2.5 py-1.5 rounded-lg bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 font-orbitron font-bold text-xs border border-cyan-500/40 flex items-center gap-1.5 transition active:scale-95 shadow-sm" title="Push all existing cars to Google Sheet Drops tab & create Drive folders">
-          <span>📤</span> <span>PUSH ALL TO SHEET</span>
-        </button>
+        <div class="px-2.5 py-1.5 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 font-orbitron font-bold text-[10px] flex items-center gap-1.5" title="Auto-synced live with Google Sheet Drops SSoT">
+          <span id="gasSyncIcon">🟢</span> <span id="gasSyncText">SHEET SSoT LIVE</span>
+        </div>
         <button onclick="showFleetView()" id="navFleetBtn" class="px-3.5 py-1.5 rounded-lg bg-cyan-600/30 text-cyan-300 font-orbitron font-bold text-xs border border-cyan-500/50 shadow-lg transition">
-          📂 ALL BATCHES
+          📂 ALL CARS
         </button>
         <button onclick="openLlamaCamModal()" class="px-3 py-1.5 rounded-lg bg-yellow-600/20 hover:bg-yellow-500/30 text-yellow-300 font-orbitron font-bold text-xs border border-yellow-500/30 transition">
           📸 LLAMA CAM
         </button>
         <button onclick="openCastingAlbumsModal()" class="px-3 py-1.5 rounded-lg bg-purple-600/20 hover:bg-purple-500/30 text-purple-300 font-orbitron font-bold text-xs border border-purple-500/40 transition flex items-center gap-1.5">
           <span>🖼️</span> ALBUMS <span id="albumsCountBadge" class="px-1.5 py-0.2 rounded bg-purple-950 text-purple-200 text-[10px] font-mono border border-purple-500/40">0</span>
-        </button>
-        <button onclick="openCardBuilderStandalone()" id="navCardBuilderBtn" class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-purple-600/80 to-fuchsia-600/80 hover:from-purple-500 hover:to-fuchsia-500 text-white font-orbitron font-bold text-xs border border-purple-400/50 shadow-lg transition active:scale-95 flex items-center gap-1.5" title="Open standalone Card Builder">
-          <span>📦</span> CARD BUILDER
         </button>
         <button onclick="nlgOpenNewCarModal()" id="navNewCarBtn" class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-orbitron font-black text-xs border border-pink-400/50 shadow-lg shadow-pink-900/40 transition active:scale-95 flex items-center gap-1.5">
           <span>✨</span> + NEW CAR
@@ -306,17 +297,11 @@
             <button type="button" id="btnBatchModeFull" onclick="nlgSetBatchBuildMode('full')" class="px-2.5 py-1 rounded-md bg-cyan-600 text-white font-orbitron font-bold text-[10px] transition">🏎️ FULL CUSTOM</button>
             <button type="button" id="btnBatchModePkg" onclick="nlgSetBatchBuildMode('package')" class="px-2.5 py-1 rounded-md text-slate-300 hover:text-white font-orbitron font-bold text-[10px] transition">📦 PKG ONLY</button>
           </div>
-          <span id="headerLaneBadge" class="px-2.5 py-1 rounded-lg text-xs font-orbitron font-bold bg-cyan-950/80 text-cyan-300 border border-cyan-500/40" title="Lane is automatically driven by checklist">
+          <span id="headerLaneBadge" class="px-2.5 py-1 rounded-lg text-xs font-orbitron font-bold bg-cyan-950/80 text-cyan-300 border border-cyan-500/40" title="Status synced with Drops Sheet">
             ⚡ WIP
           </span>
           <button type="button" onclick="nlgToggleAssetDrawer()" id="btnAssetMenuToggle" class="px-3.5 py-1.5 rounded-lg bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 font-orbitron font-bold text-xs border border-cyan-400/60 flex items-center gap-1.5 transition active:scale-95 shadow" title="Expand / collapse assets tray">
             <span>📁</span> ASSETS <span id="assetMenuArrow">▾</span> (<span id="stickyAssetCount">0</span>)
-          </button>
-          <button type="button" onclick="nlgArchiveCurrentCar()" id="btnHeaderArchive" class="px-3 py-1.5 rounded-lg bg-purple-950/80 hover:bg-purple-900 text-purple-300 font-orbitron font-bold text-xs border border-purple-500/50 flex items-center gap-1.5 transition active:scale-95" title="Archive this completed production run to The Vault">
-            <span>🏛️</span> ARCHIVE
-          </button>
-          <button type="button" onclick="nlgDeleteCurrentCar()" id="btnHeaderDelete" class="px-3 py-1.5 rounded-lg bg-red-950/80 hover:bg-red-900 text-red-300 font-orbitron font-bold text-xs border border-red-500/50 flex items-center gap-1.5 transition active:scale-95" title="Permanently delete this car/batch">
-            <span>🗑</span> DELETE
           </button>
         </div>
       </div>
@@ -461,32 +446,79 @@
             </div>
           </div>
 
-          <!-- COMPACT UNIT SPECS & LIVE MARGIN CALCULATOR (NO TITLE REPETITION) -->
+          <!-- COMPACT UNIT SPECS & 5-QUANTITY SSoT TRACKER -->
           <div class="bg-[#0b101d] border border-slate-800 rounded-2xl p-4 space-y-3">
             <div class="flex items-center justify-between pb-2 border-b border-slate-800 gap-2 flex-wrap">
               <h3 class="font-orbitron font-bold text-xs text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                <span>⚙️</span> PROD SPECS &amp; SSoT
+                <span>⚙️</span> SPECS &amp; INVENTORY
               </h3>
               <div class="flex items-center gap-1.5">
+                <a id="specDriveFolderLink" href="#" target="_blank" class="hidden py-1 px-2 rounded bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 font-bold text-[10px] hover:bg-emerald-900/60 truncate">📁 Drive Folder ↗</a>
                 <select id="specStatusSelect" onchange="nlgHandleSpecStatusChange(this.value)" class="bg-slate-900 border border-cyan-500/40 rounded px-2 py-1 text-[10px] font-orbitron font-bold text-cyan-300 outline-none">
-                  <option value="wip">⚡ In Process</option>
-                  <option value="active">🚀 Active</option>
-                  <option value="vault">🏛️ Archived</option>
+                  <option value="wip">🔧 In Process</option>
+                  <option value="active">🟢 Active / Live</option>
+                  <option value="vault">🔒 Sold Out / Vault</option>
+                  <option value="ideas">💡 Idea</option>
                   <option value="delete">🗑️ Delete Car</option>
                 </select>
-                <button type="button" onclick="saveCurrentBatchSpecs()" class="px-2.5 py-1 rounded bg-cyan-500 hover:bg-cyan-400 text-black font-orbitron font-black text-[10px] shadow transition active:scale-95">
-                  💾 SAVE
-                </button>
               </div>
             </div>
-            <div class="grid grid-cols-2 gap-2 text-[10px]">
+
+            <!-- 5-QUANTITY SSoT MATRIX: Planned | Finished (Avail + Sold) | Available | Sold | Left to Finish -->
+            <div class="bg-black/70 border border-slate-800 rounded-xl p-2.5 space-y-2">
+              <div class="flex items-center justify-between text-[10px] font-mono">
+                <span class="text-slate-400 uppercase font-bold">Quantity SSoT <span class="text-slate-600">(Finished = Avail + Sold)</span></span>
+                <label class="flex items-center gap-1 text-purple-300 cursor-pointer">
+                  <input type="checkbox" id="chkQtyUnlimited" onchange="nlgToggleUnlimitedPlanned(this.checked)" class="accent-purple-500">
+                  <span>∞ Unlimited Plan</span>
+                </label>
+              </div>
+              <div class="grid grid-cols-5 gap-1.5 text-center font-mono">
+                <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-1.5">
+                  <label class="text-[8px] text-slate-400 block uppercase">1. Planned</label>
+                  <input type="number" min="0" id="inpQtyPlanned" oninput="nlgUpdateQtyMatrix('planned', this.value)" class="w-full bg-transparent text-center font-bold text-xs text-white outline-none" value="10">
+                  <div id="lblQtyUnlimited" class="hidden font-bold text-xs text-purple-300">∞</div>
+                </div>
+                <div class="bg-slate-950/90 border border-slate-800/80 rounded-lg p-1.5" title="Finished = Available + Sold">
+                  <span class="text-[8px] text-slate-500 block uppercase">2. Finished</span>
+                  <div id="dispQtyFinished" class="font-bold text-xs text-cyan-300">0</div>
+                </div>
+                <div class="bg-emerald-950/30 border border-emerald-500/40 rounded-lg p-1.5">
+                  <label class="text-[8px] text-emerald-400 block uppercase">3. Avail</label>
+                  <input type="number" min="0" id="inpQtyAvail" oninput="nlgUpdateQtyMatrix('avail', this.value)" class="w-full bg-transparent text-center font-bold text-xs text-emerald-300 outline-none" value="0">
+                </div>
+                <div class="bg-amber-950/30 border border-amber-500/40 rounded-lg p-1.5">
+                  <label class="text-[8px] text-amber-400 block uppercase">4. Sold</label>
+                  <input type="number" min="0" id="inpQtySold" oninput="nlgUpdateQtyMatrix('sold', this.value)" class="w-full bg-transparent text-center font-bold text-xs text-amber-300 outline-none" value="0">
+                </div>
+                <div class="bg-slate-950/90 border border-slate-800/80 rounded-lg p-1.5" title="Left to Finish = Planned - Finished">
+                  <span class="text-[8px] text-slate-500 block uppercase">5. Left</span>
+                  <div id="dispQtyLeft" class="font-bold text-xs text-pink-300">10</div>
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-1.5 pt-1">
+                <button type="button" onclick="nlgQuickQtyAction(currentActiveBatchId, 'done')" class="flex-1 py-1.5 px-2 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/50 text-emerald-300 font-orbitron font-bold text-[10px] transition active:scale-95">
+                  ✅ +1 UNIT DONE
+                </button>
+                <button type="button" onclick="nlgQuickQtyAction(currentActiveBatchId, 'sold')" class="flex-1 py-1.5 px-2 rounded-lg bg-amber-600/20 hover:bg-amber-600/40 border border-amber-500/50 text-amber-300 font-orbitron font-bold text-[10px] transition active:scale-95">
+                  💰 +1 MARK SOLD
+                </button>
+              </div>
+              <input type="hidden" id="inputBatchQty" value="10 Plan • 0 Avail" />
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-[10px]">
+              <div>
+                <label class="text-[9px] text-slate-400 block uppercase mb-0.5">Base Color</label>
+                <input type="text" id="inputBatchColor" oninput="saveCurrentBatchSpecs()" class="w-full bg-black/70 border border-slate-800 rounded-lg p-1.5 text-white font-bold text-xs focus:border-cyan-400 outline-none">
+              </div>
               <div>
                 <label class="text-[9px] text-slate-400 block uppercase mb-0.5">Wheels</label>
-                <input type="text" id="inputBatchWheels" placeholder="e.g. Real Riders 5-Spoke" oninput="saveBatchesToStorage()" class="w-full bg-black/70 border border-slate-800 rounded-lg p-1.5 text-white font-bold text-xs focus:border-cyan-400 outline-none">
+                <input type="text" id="inputBatchWheels" placeholder="Real Riders" oninput="saveCurrentBatchSpecs()" class="w-full bg-black/70 border border-slate-800 rounded-lg p-1.5 text-white font-bold text-xs focus:border-cyan-400 outline-none">
               </div>
-              <div class="flex items-end justify-between gap-1">
-                <a id="specDriveFolderLink" href="#" target="_blank" class="hidden w-full text-center py-1.5 px-2 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 font-bold text-[10px] hover:bg-emerald-900/60 truncate">📁 Open Drive Folder ↗</a>
-                <button type="button" id="specSsotConfigBtn" onclick="nlgConfigureSsotUrl()" class="w-full py-1.5 px-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 hover:text-white font-bold text-[10px]">🔗 Sheet SSoT</button>
+              <div>
+                <label class="text-[9px] text-slate-400 block uppercase mb-0.5">Packaged ($)</label>
+                <input type="number" step="0.01" id="inputBatchPrice" oninput="recalcMargins(); saveCurrentBatchSpecs()" class="w-full bg-black/70 border border-slate-800 rounded-lg p-1.5 text-center text-emerald-400 font-mono font-bold text-xs focus:border-cyan-400 outline-none">
               </div>
             </div>
             <div id="specPkgPricesRow" class="hidden grid grid-cols-2 gap-2 text-center">
@@ -511,49 +543,7 @@
               </div>
               <div>
                 <label class="text-[9px] text-slate-400 block uppercase mb-0.5">Creative Vibe</label>
-                <input type="text" id="inputBatchVibe" placeholder="Vibe / Theme notes" oninput="saveBatchesToStorage()" class="w-full bg-black/70 border border-slate-800 rounded-lg p-1.5 text-white text-[11px] outline-none">
-              </div>
-            </div>
-
-            <!-- SPECS ROW: COLOR, QTY, RETAIL -->
-            <div class="grid grid-cols-3 gap-2 text-center">
-              <div>
-                <label class="text-[9px] text-slate-400 block uppercase mb-1">Base Color</label>
-                <input type="text" id="inputBatchColor" oninput="saveBatchesToStorage()" class="w-full bg-black/70 border border-slate-800 rounded-lg p-1.5 text-center text-white font-bold text-xs focus:border-cyan-400 outline-none">
-              </div>
-              <div>
-                <div class="flex items-center justify-between mb-1">
-                  <label id="nlgRunQtyLabel" class="text-[9px] text-slate-400 uppercase">Run Qty</label>
-                  <span id="batchQtyTotalBadge" class="text-[9px] font-mono font-bold text-cyan-300 bg-cyan-950/80 px-1 rounded border border-cyan-500/40">8 Total</span>
-                </div>
-                <div id="nlgFullQtyWrap" class="flex items-center justify-center gap-1 bg-black/80 border border-slate-800 rounded-lg p-1">
-                  <!-- Reg Stepper -->
-                  <div class="flex items-center gap-0.5" title="Regular Units">
-                    <button type="button" onclick="nlgAdjustRunQty('reg', -1)" class="w-5 h-5 flex items-center justify-center rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs active:scale-95 transition">-</button>
-                    <span id="displayRegQty" class="min-w-[18px] text-center font-mono font-bold text-xs text-white">8</span>
-                    <button type="button" onclick="nlgAdjustRunQty('reg', 1)" class="w-5 h-5 flex items-center justify-center rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs active:scale-95 transition">+</button>
-                    <span class="text-[8px] font-mono text-slate-500 uppercase">Reg</span>
-                  </div>
-                  <span class="text-slate-700 text-xs">|</span>
-                  <!-- Chase Stepper -->
-                  <div class="flex items-center gap-0.5" title="Chase Units">
-                    <button type="button" onclick="nlgAdjustRunQty('chase', -1)" class="w-5 h-5 flex items-center justify-center rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs active:scale-95 transition">-</button>
-                    <span id="displayChaseQty" class="min-w-[14px] text-center font-mono font-bold text-xs text-amber-400">0</span>
-                    <button type="button" onclick="nlgAdjustRunQty('chase', 1)" class="w-5 h-5 flex items-center justify-center rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs active:scale-95 transition">+</button>
-                    <span class="text-[8px] font-mono text-amber-500 uppercase">Chs</span>
-                  </div>
-                </div>
-                <div id="nlgPkgQtyWrap" class="hidden flex items-center justify-center gap-1.5 bg-black/80 border border-purple-500/40 rounded-lg p-1">
-                  <button type="button" onclick="nlgAdjustPkgQtyOnHand(-1)" class="w-5 h-5 flex items-center justify-center rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs active:scale-95 transition">-</button>
-                  <input type="number" min="0" id="inputPkgQtyOnHand" value="1" oninput="nlgSetPkgQtyOnHand(this.value)" class="w-12 bg-transparent text-center font-mono font-bold text-xs text-purple-300 outline-none">
-                  <button type="button" onclick="nlgAdjustPkgQtyOnHand(1)" class="w-5 h-5 flex items-center justify-center rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs active:scale-95 transition">+</button>
-                  <span class="text-[8px] font-mono text-purple-400 uppercase">On Hand</span>
-                </div>
-                <input type="hidden" id="inputBatchQty" value="8 Reg • 0 Chase" />
-              </div>
-              <div>
-                <label class="text-[9px] text-slate-400 block uppercase mb-1">MSRP ($)</label>
-                <input type="number" step="1" id="inputBatchPrice" oninput="recalcMargins()" class="w-full bg-black/70 border border-slate-800 rounded-lg p-1.5 text-center text-emerald-400 font-mono font-bold text-xs focus:border-cyan-400 outline-none">
+                <input type="text" id="inputBatchVibe" placeholder="Vibe / Theme notes" oninput="saveCurrentBatchSpecs()" class="w-full bg-black/70 border border-slate-800 rounded-lg p-1.5 text-white text-[11px] outline-none">
               </div>
             </div>
 
@@ -5619,29 +5609,63 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         const isSvg = heroSrc.startsWith('data:image/svg');
         const imgBg = (!heroSrc || isSvg) ? 'bg-[#07090e] border border-slate-800' : 'bg-gradient-to-b from-slate-100 to-slate-200 border border-slate-300/40';
 
+        const isPkg = b.buildMode === 'package' || String(b.mode || '').toLowerCase().includes('package');
+        const availQ = Math.max(0, Number(b.totalStock) || 0);
+        const soldQ = Math.max(0, Number(b.soldQty) || 0);
+        const finQ = availQ + soldQ;
+        const isUnlim = b.plannedTotal === 0 || b.plannedTotal === 'Unlimited' || (isPkg && b.plannedTotal === undefined);
+        const planQ = isUnlim ? '∞' : Math.max(0, Number(b.plannedTotal) || 8);
+        const leftQ = isUnlim ? '∞' : Math.max(0, planQ - finQ);
+        const qtyPill = `${availQ} Avail • ${soldQ} Sold • ${leftQ} Left`;
+
+        const up = b.unitProgress || {};
+        let nextLabel = '';
+        if (b.section === 'vault' || b.section === 'archived') {
+          nextLabel = '🔒 Sold Out / Vaulted';
+        } else if (b.section === 'active') {
+          nextLabel = `🟢 Live (${availQ} Available)`;
+        } else if (isPkg) {
+          if (!up.heroPhoto && !b.hero) nextLabel = 'NEXT: 1) Glory Shot';
+          else if (!up.packagePrinted) nextLabel = 'NEXT: 2) Print Card';
+          else nextLabel = 'NEXT: 3) Final Pics / List';
+        } else {
+          const ft = Math.max(1, (typeof planQ === 'number' ? planQ : 8) - 1);
+          if ((up.fleetPrepped || 0) < ft) nextLabel = `NEXT: Strip & Paint (${up.fleetPrepped || 0}/${ft})`;
+          else if (!up.decalDesignDone) nextLabel = 'NEXT: Design Decals';
+          else if ((up.fleetDecaled || 0) < ft) nextLabel = `NEXT: Apply Decals (${up.fleetDecaled || 0}/${ft})`;
+          else if ((up.fleetAssembled || 0) < ft) nextLabel = `NEXT: Assemble (${up.fleetAssembled || 0}/${ft})`;
+          else if (!up.heroPhoto && !b.hero) nextLabel = 'NEXT: Glory Shot';
+          else nextLabel = 'NEXT: Package & List';
+        }
+
         card.innerHTML = `
           <div>
             <div class="h-32 sm:h-36 rounded-lg ${imgBg} overflow-hidden relative mb-2.5 flex items-center justify-center p-0">
               ${heroSrc ? `<img src="${heroSrc}" onerror="handleImageError(this, '${b.theme}', '${b.model}', '${b.color}')" class="w-full h-full object-cover object-center transform hover:scale-105 transition duration-300">` : `<div class="text-slate-600 font-mono text-[10px]">📷 NO HERO SHOT</div>`}
               <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/85 border ${badgeColor} text-[10px] font-orbitron font-black shadow-lg">${b.id}</span>
-              <span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-slate-900/90 text-[9px] font-mono text-slate-300 font-bold shadow-lg">${b.qty}</span>
+              <span class="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-slate-950/90 border border-slate-700 text-[9px] font-mono ${isPkg ? 'text-purple-300' : 'text-cyan-300'} font-bold">${isPkg ? 'PKG' : 'CUSTOM'}</span>
+              <span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-slate-900/95 text-[9px] font-mono text-slate-200 font-bold shadow-lg">${qtyPill}</span>
             </div>
             <div class="space-y-1">
-              <div class="font-orbitron font-black text-sm text-white flex items-center justify-between">
+              <div class="font-orbitron font-black text-sm text-white flex items-center justify-between gap-1">
                 <span class="truncate">${b.theme}</span>
-                <span class="text-emerald-400 font-mono text-xs">${typeof b.price === 'number' ? '$' + b.price.toFixed(2) : b.price}</span>
+                <span class="text-emerald-400 font-mono text-xs shrink-0">${typeof b.price === 'number' ? '$' + b.price.toFixed(2) : b.price}</span>
               </div>
-              <div class="text-[11px] text-slate-400 truncate">${b.model} • ${b.color}</div>
+              <div class="text-[11px] text-slate-400 truncate">${b.model}${b.color ? ' • ' + b.color : ''}</div>
+              <div class="text-[10px] font-mono text-cyan-300 truncate pt-0.5">${nextLabel}</div>
             </div>
           </div>
-          <div class="pt-2 mt-2 border-t border-slate-800/80 flex items-center justify-between gap-2 text-[10px]">
-            <select onclick="event.stopPropagation()" onchange="nlgQuickMoveBatch('${b.id}', this.value)" class="bg-slate-900/90 border border-slate-700 hover:border-cyan-400 rounded px-1.5 py-0.5 text-[10px] font-orbitron font-bold text-slate-200 outline-none cursor-pointer">
+          <div class="pt-2 mt-2 border-t border-slate-800/80 flex items-center justify-between gap-1 text-[10px]">
+            <select onclick="event.stopPropagation()" onchange="nlgQuickMoveBatch('${b.id}', this.value)" class="bg-slate-900/90 border border-slate-700 hover:border-cyan-400 rounded px-1.5 py-0.5 text-[10px] font-orbitron font-bold text-slate-200 outline-none cursor-pointer max-w-[125px]">
               <option value="wip" ${b.section === 'wip' ? 'selected' : ''}>🔧 In Process</option>
-              <option value="active" ${b.section === 'active' ? 'selected' : ''}>🟢 Active / Live</option>
-              <option value="vault" ${(b.section === 'vault' || b.section === 'archived') ? 'selected' : ''}>🔒 Sold Out / Vault</option>
+              <option value="active" ${b.section === 'active' ? 'selected' : ''}>🟢 Active</option>
+              <option value="vault" ${(b.section === 'vault' || b.section === 'archived') ? 'selected' : ''}>🔒 Sold Out</option>
               <option value="ideas" ${(b.section === 'ideas' || b.section === 'idea') ? 'selected' : ''}>💡 Idea</option>
             </select>
-            <span class="text-slate-400 font-mono font-bold">${b.progress || 0}%</span>
+            <div class="flex items-center gap-1" onclick="event.stopPropagation()">
+              <button type="button" onclick="nlgQuickQtyAction('${b.id}', 'done')" title="Mark +1 Unit Finished (Adds 1 to Available)" class="px-1.5 py-0.5 rounded bg-emerald-950/80 hover:bg-emerald-800 border border-emerald-500/40 text-emerald-300 font-mono font-bold text-[9px] transition active:scale-95">+1 Done</button>
+              <button type="button" onclick="nlgQuickQtyAction('${b.id}', 'sold')" title="Mark +1 Unit Sold (Moves 1 from Available to Sold)" class="px-1.5 py-0.5 rounded bg-amber-950/80 hover:bg-amber-800 border border-amber-500/40 text-amber-300 font-mono font-bold text-[9px] transition active:scale-95">+1 Sold</button>
+            </div>
           </div>
         `;
         return card;
@@ -5654,12 +5678,95 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         b.status = val === 'active' ? 'Active' : (val === 'vault' ? 'Sold Out' : (val === 'ideas' ? 'Idea' : 'In Process'));
         if (val === 'vault') {
           b.totalStock = 0;
-          b.qty = '0 Available (Vaulted)';
         }
+        nlgSyncBatchQtyString(b);
         saveBatchesToStorage();
         renderFleetRows();
         if (typeof nlgSsotUpsertDrop === 'function') nlgSsotUpsertDrop(b);
         if (typeof showToast === 'function') showToast(`Moved ${b.id} to ${b.status}`, '✓');
+      };
+
+      window.nlgSyncBatchQtyString = function(b) {
+        if (!b) return;
+        const avail = Math.max(0, Number(b.totalStock) || 0);
+        const sold = Math.max(0, Number(b.soldQty) || 0);
+        const fin = avail + sold;
+        b.finishedQty = fin;
+        const isUnlim = b.plannedTotal === 0 || b.plannedTotal === 'Unlimited';
+        b.leftToFinish = isUnlim ? 'Unlimited' : Math.max(0, (Number(b.plannedTotal) || 8) - fin);
+        b.qty = isUnlim ? `${avail} Avail • ${sold} Sold (∞ Plan)` : `${b.plannedTotal || 8} Plan • ${avail} Avail • ${sold} Sold`;
+      };
+
+      window.nlgRefreshQtyMatrixUI = function(b) {
+        if (!b) return;
+        nlgSyncBatchQtyString(b);
+        const isUnlim = b.plannedTotal === 0 || b.plannedTotal === 'Unlimited';
+        const chk = document.getElementById('chkQtyUnlimited');
+        const inpPlan = document.getElementById('inpQtyPlanned');
+        const lblUnlim = document.getElementById('lblQtyUnlimited');
+        const dispFin = document.getElementById('dispQtyFinished');
+        const inpAvail = document.getElementById('inpQtyAvail');
+        const inpSold = document.getElementById('inpQtySold');
+        const dispLeft = document.getElementById('dispQtyLeft');
+        if (chk) chk.checked = isUnlim;
+        if (inpPlan) {
+          inpPlan.classList.toggle('hidden', isUnlim);
+          if (!isUnlim) inpPlan.value = Number(b.plannedTotal) || 8;
+        }
+        if (lblUnlim) lblUnlim.classList.toggle('hidden', !isUnlim);
+        if (dispFin) dispFin.innerText = b.finishedQty;
+        if (inpAvail) inpAvail.value = Math.max(0, Number(b.totalStock) || 0);
+        if (inpSold) inpSold.value = Math.max(0, Number(b.soldQty) || 0);
+        if (dispLeft) dispLeft.innerText = isUnlim ? '∞' : b.leftToFinish;
+      };
+
+      window.nlgToggleUnlimitedPlanned = function(checked) {
+        const b = (workshopBatches || []).find(x => x.id === currentActiveBatchId);
+        if (!b) return;
+        b.plannedTotal = checked ? 'Unlimited' : Math.max(1, (Number(b.totalStock) || 0) + (Number(b.soldQty) || 0) || 10);
+        nlgRefreshQtyMatrixUI(b);
+        saveBatchesToStorage();
+        renderFleetRows();
+        if (typeof renderMasterChecklist === 'function') renderMasterChecklist(b);
+        if (typeof nlgSsotUpsertDrop === 'function') nlgSsotUpsertDrop(b);
+      };
+
+      window.nlgUpdateQtyMatrix = function(field, rawVal) {
+        const b = (workshopBatches || []).find(x => x.id === currentActiveBatchId);
+        if (!b) return;
+        const n = Math.max(0, parseInt(rawVal || '0', 10) || 0);
+        if (field === 'planned') b.plannedTotal = n === 0 ? 'Unlimited' : n;
+        else if (field === 'avail') b.totalStock = n;
+        else if (field === 'sold') b.soldQty = n;
+        nlgRefreshQtyMatrixUI(b);
+        recalcMargins();
+        saveBatchesToStorage();
+        renderFleetRows();
+        if (typeof nlgSsotUpsertDrop === 'function') nlgSsotUpsertDrop(b);
+      };
+
+      window.nlgQuickQtyAction = function(id, act) {
+        const b = (workshopBatches || []).find(x => x.id === id);
+        if (!b) return;
+        b.totalStock = Math.max(0, Number(b.totalStock) || 0);
+        b.soldQty = Math.max(0, Number(b.soldQty) || 0);
+        if (act === 'done') {
+          b.totalStock += 1;
+          if (typeof showToast === 'function') showToast(`${b.id}: +1 Finished (${b.totalStock} Available)`, '✅');
+        } else if (act === 'sold') {
+          if (b.totalStock > 0) b.totalStock -= 1;
+          b.soldQty += 1;
+          if (b.totalStock === 0 && b.plannedTotal !== 0 && b.plannedTotal !== 'Unlimited' && (b.totalStock + b.soldQty) >= Number(b.plannedTotal || 0)) {
+            b.section = 'vault';
+            b.status = 'Sold Out';
+          }
+          if (typeof showToast === 'function') showToast(`${b.id}: +1 Sold (${b.totalStock} Avail • ${b.soldQty} Sold)`, '💰');
+        }
+        if (currentActiveBatchId === b.id && typeof nlgRefreshQtyMatrixUI === 'function') nlgRefreshQtyMatrixUI(b);
+        else nlgSyncBatchQtyString(b);
+        saveBatchesToStorage();
+        renderFleetRows();
+        if (typeof nlgSsotUpsertDrop === 'function') nlgSsotUpsertDrop(b);
       };
 
       if (row1El) activeBatches.forEach(b => { row1El.appendChild(makeCard(b)); c1++; });
@@ -7037,26 +7144,29 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         );
       }
 
-      // Checklist drives lane automatically
-      if (b.section === 'vault') {
+      // Respect manual lane selection (Active / Sold Out / Idea / In Process)
+      if (b.section === 'vault' || b.section === 'archived') {
         if (laneBadge) {
           laneBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-orbitron font-bold bg-purple-950/80 text-purple-300 border border-purple-500/40';
-          laneBadge.innerText = '🏛️ THE VAULT';
+          laneBadge.innerText = '🔒 SOLD OUT / VAULT';
         }
-      } else if (b.section === 'active' || steps[steps.length - 1].isDone) {
-        b.section = 'active';
+      } else if (b.section === 'active') {
         if (laneBadge) {
           laneBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-orbitron font-bold bg-emerald-950/80 text-emerald-400 border border-emerald-500/50';
-          laneBadge.innerText = '🔮 ACTIVE DROP';
+          laneBadge.innerText = '🟢 ACTIVE / LIVE';
+        }
+      } else if (b.section === 'ideas' || b.section === 'idea') {
+        if (laneBadge) {
+          laneBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-orbitron font-bold bg-yellow-950/80 text-yellow-300 border border-yellow-500/40';
+          laneBadge.innerText = '💡 IDEA';
         }
       } else {
         b.section = 'wip';
         if (laneBadge) {
           laneBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-orbitron font-bold bg-cyan-950/80 text-cyan-300 border border-cyan-500/40';
-          laneBadge.innerText = '⚡ WIP';
+          laneBadge.innerText = '🔧 IN PROCESS';
         }
       }
-      saveBatchesToStorage();
 
       const completedCount = steps.filter(s => s.isDone).length;
       const overallPercent = Math.round((completedCount / steps.length) * 100);
@@ -7071,19 +7181,38 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           : `Show Completed Steps (${completedCount})`;
       }
 
+      const isPkgMode = b.buildMode === 'package' || String(b.mode || '').toLowerCase().includes('package');
+      const availUnits = Math.max(0, Number(b.totalStock) || 0);
+      const soldUnits = Math.max(0, Number(b.soldQty) || 0);
+      const finUnits = availUnits + soldUnits;
+      const unlimPlan = b.plannedTotal === 0 || b.plannedTotal === 'Unlimited';
+      const planLabel = unlimPlan ? '∞ UNLIMITED' : `${Number(b.plannedTotal) || totalUnits} PLANNED`;
+      const leftLabel = unlimPlan ? '∞ LEFT' : `${Math.max(0, (Number(b.plannedTotal) || totalUnits) - finUnits)} LEFT`;
+
       // BUILD HTML: Visual Run Pipeline Summary Bar + Steps
-      let html = `
+      let html = isPkgMode ? `
+        <div class="bg-black/80 border border-purple-500/30 rounded-xl p-3 flex items-center justify-between flex-wrap gap-2 mb-3 shadow-lg">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs font-orbitron font-bold text-purple-300">📦 PACKAGE-ONLY RUN:</span>
+            <span class="px-2 py-0.5 rounded bg-purple-950/80 border border-purple-500/50 text-purple-200 font-mono font-bold text-xs">
+              ${planLabel} • ${finUnits} FINISHED (${availUnits} AVAIL / ${soldUnits} SOLD) • ${leftLabel}
+            </span>
+          </div>
+          <div class="text-[11px] font-mono text-emerald-400 font-bold">
+            ${completedCount} of ${steps.length} Steps Complete (${overallPercent}%)
+          </div>
+        </div>
+      ` : `
         <div class="bg-black/80 border border-slate-800 rounded-xl p-3 space-y-2 mb-3 shadow-lg">
           <div class="flex items-center justify-between flex-wrap gap-2">
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-orbitron font-bold text-slate-300">BATCH RUN:</span>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-xs font-orbitron font-bold text-slate-300">🏎️ CUSTOM RUN:</span>
               <span class="px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-500/50 text-cyan-300 font-mono font-bold text-xs">
-                ${parsed.reg} REG${parsed.chase > 0 ? ` • ${parsed.chase} CHASE` : ''} (${totalUnits} TOTAL)
+                ${planLabel} • ${finUnits} FINISHED (${availUnits} AVAIL / ${soldUnits} SOLD) • ${leftLabel}
               </span>
-              <span class="text-[10px] font-mono text-slate-500">(1 Hero Prototype + ${fleetTotal} Fleet)</span>
             </div>
             <div class="text-[11px] font-mono text-emerald-400 font-bold">
-              ${completedCount} of 8 Steps Complete (${overallPercent}%)
+              ${completedCount} of ${steps.length} Steps Complete (${overallPercent}%)
             </div>
           </div>
           <!-- PIPELINE STAGE PILLS -->
@@ -7252,19 +7381,11 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         }
       }
 
-      // Populate Editable Input Fields
       const inputColor = document.getElementById('inputBatchColor');
       if (inputColor) inputColor.value = b.color;
+      if (typeof nlgRefreshQtyMatrixUI === 'function') nlgRefreshQtyMatrixUI(b);
       const inputQty = document.getElementById('inputBatchQty');
       if (inputQty) inputQty.value = b.qty;
-
-      const parsedQty = nlgParseQty(b.qty);
-      const dispReg = document.getElementById('displayRegQty');
-      if (dispReg) dispReg.innerText = parsedQty.reg;
-      const dispChase = document.getElementById('displayChaseQty');
-      if (dispChase) dispChase.innerText = parsedQty.chase;
-      const badgeTotal = document.getElementById('batchQtyTotalBadge');
-      if (badgeTotal) badgeTotal.innerText = `${parsedQty.total} Total`;
       const inputPrice = document.getElementById('inputBatchPrice');
       if (inputPrice) inputPrice.value = typeof b.price === 'number' ? b.price : parseFloat(String(b.price).replace(/[^0-9.]/g, '')) || 50;
 
@@ -7349,7 +7470,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (tagsEl) tagsEl.value = b.tags || '';
 
       const statusSel = document.getElementById('specStatusSelect');
-      if (statusSel) statusSel.value = (b.section === 'archived' || b.section === 'vault') ? 'vault' : (b.section === 'active' ? 'active' : 'wip');
+      if (statusSel) statusSel.value = (b.section === 'archived' || b.section === 'vault') ? 'vault' : (b.section === 'active' ? 'active' : ((b.section === 'ideas' || b.section === 'idea') ? 'ideas' : 'wip'));
       const whlEl = document.getElementById('inputBatchWheels');
       if (whlEl) whlEl.value = b.wheels || 'Real Riders';
       const baseCardEl = document.getElementById('inputBatchBaseCardPrice');
@@ -12247,9 +12368,12 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         return;
       }
       b.section = val;
-      b.status = val === 'active' ? 'Active' : (val === 'vault' ? 'Archived' : 'In Process');
+      b.status = val === 'active' ? 'Active' : (val === 'vault' ? 'Sold Out' : (val === 'ideas' ? 'Idea' : 'In Process'));
+      if (val === 'vault') b.totalStock = 0;
+      if (typeof nlgRefreshQtyMatrixUI === 'function') nlgRefreshQtyMatrixUI(b);
       saveBatchesToStorage();
       renderFleetRows();
+      if (typeof renderMasterChecklist === 'function') renderMasterChecklist(b);
       nlgSsotUpsertDrop(b);
       if (typeof showToast === 'function') showToast(`Moved ${b.id} to ${b.status}`, '✓');
     }
@@ -12274,21 +12398,26 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const layoutObj = b.cardLayout || (typeof _nlgCardLayersCache !== 'undefined' && _nlgCardLayersCache[layerCacheKey]) || (() => {
         try { const s = localStorage.getItem(layerCacheKey); return s ? JSON.parse(s) : null; } catch (_) { return null; }
       })();
+      const isUnlim = b.plannedTotal === 0 || b.plannedTotal === 'Unlimited' || (isPkg && b.plannedTotal === undefined);
+      const planOut = isUnlim ? 'Unlimited' : Number(b.plannedTotal ?? parsed.reg ?? 10);
+      const availOut = Math.max(0, Number(b.totalStock ?? 0));
+      const soldOut = Math.max(0, Number(b.soldQty ?? 0));
+      const finOut = availOut + soldOut;
       return {
         Drop_ID: b.id,
         Theme: b.theme || '',
         Model: b.model || '',
         Color: b.color || '',
-        Status: b.status || (b.section === 'active' ? 'Active' : ((b.section === 'vault' || b.section === 'archived') ? 'Archived' : 'In Process')),
-        Total_Stock: b.totalStock ?? (isPkg ? 0 : parsed.total),
-        Finished_Qty: (Number(b.totalStock ?? 0) + Number(b.soldQty ?? 0)),
-        Sold_Qty: Number(b.soldQty ?? 0),
-        Left_To_Finish: (b.plannedTotal === 0 || b.plannedTotal === 'Unlimited') ? 'Unlimited' : Math.max(0, Number(b.plannedTotal ?? parsed.reg ?? 0) - (Number(b.totalStock ?? 0) + Number(b.soldQty ?? 0))),
+        Status: b.status || (b.section === 'active' ? 'Active' : ((b.section === 'vault' || b.section === 'archived') ? 'Sold Out' : ((b.section === 'ideas' || b.section === 'idea') ? 'Idea' : 'In Process'))),
+        Total_Stock: availOut,
+        Finished_Qty: finOut,
+        Sold_Qty: soldOut,
+        Left_To_Finish: isUnlim ? 'Unlimited' : Math.max(0, planOut - finOut),
         Launch_Date: b.launchDate || '',
         Stripe_Link: b.stripeLink || '',
         Price: b.price ?? 49.99,
-        Planned_Total: isPkg ? (b.totalStock ?? 1) : (b.plannedTotal ?? parsed.reg),
-        Planned_Chase: isPkg ? 0 : (b.plannedChase ?? parsed.chase),
+        Planned_Total: planOut,
+        Planned_Chase: isPkg ? 0 : (b.plannedChase ?? parsed.chase ?? 0),
         Title: b.title || '',
         Description: b.desc || '',
         Tags: b.tags || '',
@@ -12435,9 +12564,9 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
           // 2. Hydrate all Car Drops from Sheet rows (100% SSoT)
           const mapped = out.drops.filter(d => d.Drop_ID && String(d.Status || '').toLowerCase() !== 'template').map(d => {
-            const st = String(d.Status || 'Idea');
+            const st = String(d.Status || 'Idea').trim();
             const stLow = st.toLowerCase();
-            const sec = (stLow === 'ready' || stLow === 'active' || stLow === 'live') ? 'active' : ((stLow === 'sold' || stLow === 'archived' || stLow === 'vault') ? 'vault' : 'wip');
+            const sec = (stLow === 'ready' || stLow === 'active' || stLow === 'live') ? 'active' : ((stLow === 'sold' || stLow === 'sold out' || stLow === 'archived' || stLow === 'vault') ? 'vault' : (stLow === 'idea' || stLow === 'ideas' ? 'ideas' : 'wip'));
             const cardLayout = (() => { try { return d.Card_Layout_JSON ? JSON.parse(d.Card_Layout_JSON) : undefined; } catch(_) { return undefined; } })();
             if (cardLayout) {
               const lKey = 'nlg_card_layers_v1_' + d.Drop_ID;
@@ -12449,6 +12578,13 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             const unitProgress = (() => { try { return d.Unit_Progress_JSON ? JSON.parse(d.Unit_Progress_JSON) : {}; } catch(_) { return {}; } })();
             const socialCopy = (() => { try { return d.Social_Copy_JSON ? JSON.parse(d.Social_Copy_JSON) : undefined; } catch(_) { return undefined; } })();
             const isPkg = String(d.Mode || '').toLowerCase().includes('package');
+            const rawPlan = String(d.Planned_Total ?? '').trim();
+            const isUnlimPlan = rawPlan.toLowerCase() === 'unlimited' || rawPlan === '0' || (isPkg && rawPlan === '');
+            const planNum = isUnlimPlan ? 'Unlimited' : (Number(rawPlan) || 10);
+            const availNum = Math.max(0, Number(d.Total_Stock) || 0);
+            const soldNum = Math.max(0, Number(d.Sold_Qty) || 0);
+            const finNum = availNum + soldNum;
+            const leftVal = isUnlimPlan ? 'Unlimited' : Math.max(0, planNum - finNum);
             return {
               id: d.Drop_ID,
               theme: d.Theme || '',
@@ -12458,18 +12594,18 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
               section: sec,
               buildMode: isPkg ? 'package' : 'custom',
               mode: d.Mode || (isPkg ? 'Package Only' : 'Full Custom'),
-              totalStock: Number(d.Total_Stock) || 0,
-              soldQty: Number(d.Sold_Qty) || 0,
-              finishedQty: (d.Finished_Qty !== undefined && d.Finished_Qty !== '') ? Number(d.Finished_Qty) : ((Number(d.Total_Stock) || 0) + (Number(d.Sold_Qty) || 0)),
-              leftToFinish: (d.Left_To_Finish === 'Unlimited' || Number(d.Planned_Total) === 0) ? 'Unlimited' : Math.max(0, (Number(d.Planned_Total) || 0) - ((Number(d.Total_Stock) || 0) + (Number(d.Sold_Qty) || 0))),
-              qty: isPkg ? `${Number(d.Total_Stock) || 0} Avail • ${Number(d.Sold_Qty) || 0} Sold` : `${Number(d.Planned_Total) || 8} Plan • ${Number(d.Total_Stock) || 0} Avail`,
+              totalStock: availNum,
+              soldQty: soldNum,
+              finishedQty: finNum,
+              leftToFinish: leftVal,
+              qty: isUnlimPlan ? `${availNum} Avail • ${soldNum} Sold (∞ Plan)` : `${planNum} Plan • ${availNum} Avail • ${soldNum} Sold`,
               launchDate: d.Launch_Date || '',
               stripeLink: d.Stripe_Link || '',
               price: Number(d.Price) || 49.99,
               cardOnlyPrice: Number(d.Price_Base_Card) || 13.99,
               premiumCardPrice: Number(d.Price_Premium_Card) || 15.99,
-              plannedTotal: Number(d.Planned_Total) || 10,
-              plannedChase: Number(d.Planned_Chase) || 1,
+              plannedTotal: planNum,
+              plannedChase: Number(d.Planned_Chase) || 0,
               title: d.Title || '',
               desc: d.Description || '',
               tags: d.Tags || '',
