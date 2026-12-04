@@ -437,7 +437,7 @@ export default {
           const qs = url.search || "";
           const resp = await fetch(gasUrl + qs, { redirect: "follow" });
           const text = await resp.text();
-          return new Response(text, { status: resp.status, headers: { "Content-Type": "application/json", ...CORS_HEADERS } });
+          return new Response(text, { status: resp.status, headers: { "Content-Type": "application/json", ...corsHeaders } });
         }
         if (request.method === "POST") {
           const payload = await request.text();
@@ -448,7 +448,7 @@ export default {
             redirect: "follow",
           });
           const text = await resp.text();
-          return new Response(text, { status: resp.status, headers: { "Content-Type": "application/json", ...CORS_HEADERS } });
+          return new Response(text, { status: resp.status, headers: { "Content-Type": "application/json", ...corsHeaders } });
         }
       } catch (err) {
         return jsonResp({ success: false, error: err.message }, 500);
