@@ -479,20 +479,20 @@
                   <input type="number" min="0" id="inpQtyPlanned" oninput="nlgUpdateQtyMatrix('planned', this.value)" class="w-full bg-transparent text-center font-bold text-xs text-white outline-none" value="10">
                   <div id="lblQtyUnlimited" class="hidden font-bold text-xs text-purple-300">∞</div>
                 </div>
-                <div class="bg-slate-950/90 border border-slate-800/80 rounded-lg p-1.5" title="Finished = Available + Sold">
+                <div class="bg-slate-950/90 border border-slate-800/80 rounded-lg p-1.5" title="Finished = Avail to Sale + Sold">
                   <span class="text-[8px] text-slate-500 block uppercase">2. Finished</span>
                   <div id="dispQtyFinished" class="font-bold text-xs text-cyan-300">0</div>
                 </div>
                 <div class="bg-emerald-950/30 border border-emerald-500/40 rounded-lg p-1.5">
-                  <label class="text-[8px] text-emerald-400 block uppercase">3. Avail</label>
+                  <label class="text-[8px] text-emerald-400 block uppercase">3. Avail to Sale</label>
                   <input type="number" min="0" id="inpQtyAvail" oninput="nlgUpdateQtyMatrix('avail', this.value)" class="w-full bg-transparent text-center font-bold text-xs text-emerald-300 outline-none" value="0">
                 </div>
                 <div class="bg-amber-950/30 border border-amber-500/40 rounded-lg p-1.5">
                   <label class="text-[8px] text-amber-400 block uppercase">4. Sold</label>
                   <input type="number" min="0" id="inpQtySold" oninput="nlgUpdateQtyMatrix('sold', this.value)" class="w-full bg-transparent text-center font-bold text-xs text-amber-300 outline-none" value="0">
                 </div>
-                <div class="bg-slate-950/90 border border-slate-800/80 rounded-lg p-1.5" title="Left to Finish = Planned - Finished">
-                  <span class="text-[8px] text-slate-500 block uppercase">5. Left</span>
+                <div class="bg-slate-950/90 border border-slate-800/80 rounded-lg p-1.5" title="Left to Make = Planned - Finished">
+                  <span class="text-[8px] text-slate-500 block uppercase">5. Left to Make</span>
                   <div id="dispQtyLeft" class="font-bold text-xs text-pink-300">10</div>
                 </div>
               </div>
@@ -503,6 +503,41 @@
                 <button type="button" onclick="nlgQuickQtyAction(currentActiveBatchId, 'sold')" class="flex-1 py-1.5 px-2 rounded-lg bg-amber-600/20 hover:bg-amber-600/40 border border-amber-500/50 text-amber-300 font-orbitron font-bold text-[10px] transition active:scale-95">
                   💰 +1 MARK SOLD
                 </button>
+              </div>
+
+              <!-- CHASE QTY TRACKING ROW -->
+              <div id="nlgChaseQtyRow" class="pt-2 border-t border-slate-800/80 space-y-1.5">
+                <div class="text-[9px] font-mono text-amber-400 uppercase font-bold">🏆 Chase Qty Tracking</div>
+                <div class="grid grid-cols-5 gap-1.5 text-center font-mono">
+                  <div class="bg-slate-900/90 border border-amber-500/30 rounded-lg p-1.5">
+                    <label class="text-[8px] text-amber-300/80 block uppercase">1. Planned</label>
+                    <input type="number" min="0" id="inpChasePlanned" oninput="nlgUpdateChaseMatrix('planned', this.value)" class="w-full bg-transparent text-center font-bold text-xs text-amber-300 outline-none" value="1">
+                  </div>
+                  <div class="bg-slate-950/90 border border-slate-800/80 rounded-lg p-1.5" title="Chase Finished = Avail to Sale + Sold">
+                    <span class="text-[8px] text-slate-500 block uppercase">2. Finished</span>
+                    <div id="dispChaseFinished" class="font-bold text-xs text-cyan-300">0</div>
+                  </div>
+                  <div class="bg-emerald-950/30 border border-emerald-500/40 rounded-lg p-1.5">
+                    <label class="text-[8px] text-emerald-400 block uppercase">3. Avail to Sale</label>
+                    <input type="number" min="0" id="inpChaseAvail" oninput="nlgUpdateChaseMatrix('avail', this.value)" class="w-full bg-transparent text-center font-bold text-xs text-emerald-300 outline-none" value="0">
+                  </div>
+                  <div class="bg-amber-950/30 border border-amber-500/40 rounded-lg p-1.5">
+                    <label class="text-[8px] text-amber-400 block uppercase">4. Sold</label>
+                    <input type="number" min="0" id="inpChaseSold" oninput="nlgUpdateChaseMatrix('sold', this.value)" class="w-full bg-transparent text-center font-bold text-xs text-amber-300 outline-none" value="0">
+                  </div>
+                  <div class="bg-slate-950/90 border border-slate-800/80 rounded-lg p-1.5" title="Chase Left to Make = Planned - Finished">
+                    <span class="text-[8px] text-slate-500 block uppercase">5. Left to Make</span>
+                    <div id="dispChaseLeft" class="font-bold text-xs text-pink-300">1</div>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between gap-1.5">
+                  <button type="button" onclick="nlgQuickChaseAction(currentActiveBatchId, 'done')" class="flex-1 py-1 px-2 rounded-lg bg-emerald-950/60 hover:bg-emerald-800/50 border border-emerald-500/40 text-emerald-300 font-orbitron font-bold text-[9px] transition active:scale-95">
+                    ✅ +1 CHASE DONE
+                  </button>
+                  <button type="button" onclick="nlgQuickChaseAction(currentActiveBatchId, 'sold')" class="flex-1 py-1 px-2 rounded-lg bg-amber-950/60 hover:bg-amber-800/50 border border-amber-500/40 text-amber-300 font-orbitron font-bold text-[9px] transition active:scale-95">
+                    💰 +1 CHASE SOLD
+                  </button>
+                </div>
               </div>
               <input type="hidden" id="inputBatchQty" value="10 Plan • 0 Avail" />
             </div>
@@ -5718,6 +5753,52 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         if (inpAvail) inpAvail.value = Math.max(0, Number(b.totalStock) || 0);
         if (inpSold) inpSold.value = Math.max(0, Number(b.soldQty) || 0);
         if (dispLeft) dispLeft.innerText = isUnlim ? '∞' : b.leftToFinish;
+
+        const isPkg = b.buildMode === 'package' || String(b.mode || '').toLowerCase().includes('package');
+        const chaseRow = document.getElementById('nlgChaseQtyRow');
+        if (chaseRow) chaseRow.classList.toggle('hidden', isPkg);
+        const cPlan = Math.max(0, Number(b.plannedChase) || 0);
+        const cAvail = Math.max(0, Number(b.chaseAvail) || 0);
+        const cSold = Math.max(0, Number(b.chaseSold) || 0);
+        const cFin = cAvail + cSold;
+        const cLeft = Math.max(0, cPlan - cFin);
+        const elCP = document.getElementById('inpChasePlanned'); if (elCP) elCP.value = cPlan;
+        const elCF = document.getElementById('dispChaseFinished'); if (elCF) elCF.innerText = cFin;
+        const elCA = document.getElementById('inpChaseAvail'); if (elCA) elCA.value = cAvail;
+        const elCS = document.getElementById('inpChaseSold'); if (elCS) elCS.value = cSold;
+        const elCL = document.getElementById('dispChaseLeft'); if (elCL) elCL.innerText = cLeft;
+      };
+
+      window.nlgUpdateChaseMatrix = function(field, rawVal) {
+        const b = (workshopBatches || []).find(x => x.id === currentActiveBatchId);
+        if (!b) return;
+        const n = Math.max(0, parseInt(rawVal || '0', 10) || 0);
+        if (field === 'planned') b.plannedChase = n;
+        else if (field === 'avail') b.chaseAvail = n;
+        else if (field === 'sold') b.chaseSold = n;
+        nlgRefreshQtyMatrixUI(b);
+        saveBatchesToStorage();
+        renderFleetRows();
+        if (typeof nlgSsotUpsertDrop === 'function') nlgSsotUpsertDrop(b);
+      };
+
+      window.nlgQuickChaseAction = function(id, act) {
+        const b = (workshopBatches || []).find(x => x.id === id);
+        if (!b) return;
+        b.chaseAvail = Math.max(0, Number(b.chaseAvail) || 0);
+        b.chaseSold = Math.max(0, Number(b.chaseSold) || 0);
+        if (act === 'done') {
+          b.chaseAvail += 1;
+          if (typeof showToast === 'function') showToast(`${b.id}: +1 Chase Finished (${b.chaseAvail} Avail)`, '🏆');
+        } else if (act === 'sold') {
+          if (b.chaseAvail > 0) b.chaseAvail -= 1;
+          b.chaseSold += 1;
+          if (typeof showToast === 'function') showToast(`${b.id}: +1 Chase Sold (${b.chaseAvail} Avail • ${b.chaseSold} Sold)`, '💰');
+        }
+        if (currentActiveBatchId === b.id) nlgRefreshQtyMatrixUI(b);
+        saveBatchesToStorage();
+        renderFleetRows();
+        if (typeof nlgSsotUpsertDrop === 'function') nlgSsotUpsertDrop(b);
       };
 
       window.nlgToggleUnlimitedPlanned = function(checked) {
