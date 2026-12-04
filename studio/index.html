@@ -2428,132 +2428,14 @@
       }
     });
 
-    // SVG Badges for Concepts
-    function createConceptSvg(theme, model, primaryColor, secondaryColor, accentColor, iconSvg) {
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="500" height="300" viewBox="0 0 500 300">
-        <defs>
-          <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stop-color="#080c14"/>
-            <stop offset="100%" stop-color="#0f172a"/>
-          </linearGradient>
-          <linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="${primaryColor}"/>
-            <stop offset="100%" stop-color="${secondaryColor}"/>
-          </linearGradient>
-          <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
-          </pattern>
-        </defs>
-        <rect width="500" height="300" fill="url(#bgGrad)"/>
-        <rect width="500" height="300" fill="url(#grid)"/>
-        <rect x="15" y="15" width="470" height="270" rx="14" fill="rgba(0,0,0,0.4)" stroke="url(#lineGrad)" stroke-width="2" stroke-opacity="0.7"/>
-        <g transform="translate(250, 115)">${iconSvg}</g>
-        <text x="250" y="190" font-family="'Orbitron', sans-serif" font-size="20" font-weight="900" fill="#ffffff" text-anchor="middle" letter-spacing="2">${theme.toUpperCase()}</text>
-        <text x="250" y="218" font-family="'Rajdhani', sans-serif" font-size="14" font-weight="700" fill="${accentColor}" text-anchor="middle" letter-spacing="1">${model.toUpperCase()}</text>
-        <text x="250" y="248" font-family="'Share Tech Mono', monospace" font-size="10" fill="#64748b" text-anchor="middle">CONCEPT SPECIFICATION • SOURCING STAGE</text>
-      </svg>`;
-      return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
-    }
-
-    const svgArtemisS15 = createConceptSvg(
-      'Artemis Space', 'Nissan Silvia S15', '#6366f1', '#a855f7', '#c084fc',
-      '<circle cx="0" cy="0" r="35" fill="none" stroke="#a855f7" stroke-width="2" stroke-dasharray="4 3"/><path d="M -45 10 L -25 -15 L 20 -15 L 45 10 Z" fill="none" stroke="#c084fc" stroke-width="3"/><circle cx="-25" cy="15" r="8" fill="#a855f7"/><circle cx="25" cy="15" r="8" fill="#a855f7"/>'
-    );
-
-    const svgFlamingoC8 = createConceptSvg(
-      'Flamingo Sunset', 'Corvette C8', '#f43f5e', '#06b6d4', '#fb7185',
-      '<circle cx="0" cy="-5" r="30" fill="#f43f5e" fill-opacity="0.2"/><path d="M -50 12 L -30 -12 L 25 -12 L 50 12 Z" fill="none" stroke="#06b6d4" stroke-width="3"/><circle cx="-30" cy="15" r="8" fill="#f43f5e"/><circle cx="30" cy="15" r="8" fill="#f43f5e"/>'
-    );
-
-    const svgBlueEagleChevy = createConceptSvg(
-      'Blue Eagle', '1962 Chevy Truck', '#0284c7', '#38bdf8', '#7dd3fc',
-      '<rect x="-45" y="-18" width="90" height="30" rx="6" fill="none" stroke="#0284c7" stroke-width="3"/><circle cx="-25" cy="16" r="9" fill="#38bdf8"/><circle cx="25" cy="16" r="9" fill="#38bdf8"/>'
-    );
-
-    const svgCyberSurgeCamaro = createConceptSvg(
-      'Cyber Surge', "'13 COPO Camaro", '#00f0ff', '#a855f7', '#38bdf8',
-      '<path d="M -50 12 L -25 -15 L 25 -15 L 50 12 Z" fill="none" stroke="#00f0ff" stroke-width="3"/><circle cx="-28" cy="15" r="8" fill="#a855f7"/><circle cx="28" cy="15" r="8" fill="#a855f7"/>'
-    );
-
-    function handleImageError(imgEl, theme, model, color) {
+    function handleImageError(imgEl) {
+      if (!imgEl) return;
       imgEl.onerror = null;
       imgEl.src = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="100%" height="100%" fill="#07090e"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#475569" font-family="monospace" font-size="13">NO IMAGE</text></svg>');
     }
 
-    const GAS_ENDPOINT = 'https://script.google.com/macros/s/AKfycbxe1WwM8zoYYR1aU4N2EcsqvAjh0PXgVzPwIh1ZnwaB4YYdfwI-fd8eJysx37lgMplHwQ/exec';
-
-    // DEFAULT FLEET DATABASE
     const defaultBatches = [];
-
-    // DEFAULT IDEA ALBUM MOCKUPS (Unpicked concepts & creative starters)
-    const defaultIdeaBankMockups = [
-      {
-        title: 'Blue Banana (Original Decal Concept)',
-        casting: 'Dairy Delivery',
-        stage: 'concept idea',
-        image: 'assets/dairy_delivery_blue_banana_1795649212580.jpg'
-      },
-      {
-        title: 'Blue Banana (Roof & Side Flow)',
-        casting: 'Dairy Delivery',
-        stage: 'concept idea',
-        image: 'assets/dairy_delivery_side_flow_1795649303778.jpg'
-      },
-      {
-        title: 'Dairy Delivery 8-Pack Showcase',
-        casting: 'Dairy Delivery',
-        stage: '8-Pack Showcase',
-        image: 'assets/showcase_8_dairy_purple.jpg'
-      },
-      {
-        title: "'67 Chevy Camaro 8-Pack Showcase",
-        casting: "'67 Chevy Camaro",
-        stage: '8-Pack Showcase',
-        image: 'assets/showcase_camaro_green.jpg'
-      },
-      {
-        title: 'White & Purple Donor Showcase',
-        casting: 'Dairy Delivery',
-        stage: 'concept idea',
-        image: 'assets/showcase_white_purple_dairy.png'
-      },
-      {
-        title: 'Acid Bone Skyline Concept',
-        casting: 'Nissan Skyline GT-R',
-        stage: 'concept idea',
-        image: 'assets/acid_bone_skyline.png'
-      },
-      {
-        title: 'Tech Water Dragon',
-        casting: 'Custom Otto',
-        stage: 'concept idea',
-        image: 'assets/tech_water_dragon.png'
-      },
-      {
-        title: 'Artemis Space',
-        casting: 'Nissan Silvia S15',
-        stage: 'concept idea',
-        image: svgArtemisS15
-      },
-      {
-        title: 'Flamingo Sunset',
-        casting: 'Corvette C8',
-        stage: 'concept idea',
-        image: svgFlamingoC8
-      },
-      {
-        title: 'Blue Eagle',
-        casting: '1962 Chevy Truck',
-        stage: 'concept idea',
-        image: svgBlueEagleChevy
-      },
-      {
-        title: 'Cyber Surge',
-        casting: "'13 COPO Camaro",
-        stage: 'concept idea',
-        image: svgCyberSurgeCamaro
-      }
-    ];
+    const defaultIdeaBankMockups = [];
 
     let currentActiveBatchId = null;
     let workshopBatches = [];
@@ -8268,7 +8150,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       else if (stepNum === 6 || stepNum === 9) openLlamaCamModal();
       else if (stepNum === 7 || stepNum === 8) openCardModal();
       else if (stepNum === 10) alert("🎬 CapCut Storyboard:\n• T-72h: Macro Headlights -> Deep Synthwave\n• T-48h: UV Printer pass sounds -> Waterslide float\n• T-24h: 360 Turntable Reveal");
-      else if (stepNum === 11) deployStorefront();
+      else if (stepNum === 11 && typeof nlgDeployBatchToLiveStore === 'function') nlgDeployBatchToLiveStore(currentActiveBatchId);
       else alert("Opening workbench for Step " + stepNum);
     }
 
@@ -8317,48 +8199,8 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       document.body.removeChild(a);
     }
 
-    function deployStorefront() {
-      const btn = document.getElementById('btnLockDeploy');
-      btn.innerText = "DEPLOYING LIVE TO NEONLLAMAGARAGE.COM...";
-      setTimeout(() => {
-        btn.innerText = "BATCH DEPLOYED! 🚀";
-        showToast('Batch synced live to neonllamagarage.com!', '🚀');
-      }, 1000);
-    }
-
     function submitNewBatch() {
-      const id = document.getElementById('newBatchId').value.trim() || ('B-0' + (workshopBatches.length + 1));
-      const section = document.getElementById('newBatchSection').value;
-      const theme = document.getElementById('newBatchTheme').value.trim() || 'Custom Theme';
-      const model = document.getElementById('newBatchModel').value.trim() || 'Custom Casting';
-      const color = document.getElementById('newBatchColor').value.trim() || 'Custom Finish';
-      const qty = document.getElementById('newBatchQty').value.trim() || '10 Reg • 1 Chase';
-      const price = parseFloat(document.getElementById('newBatchPrice').value) || 50;
-
-      const newB = {
-        id: id,
-        theme: theme,
-        model: model,
-        color: color,
-        status: section === 'ideas' ? 'Concept Sourcing' : 'In Production',
-        section: section,
-        currentStep: section === 'ideas' ? 1 : 3,
-        progress: section === 'ideas' ? 10 : 30,
-        price: price,
-        qty: qty,
-        carCost: 1.50,
-        whlCost: 3.00,
-        ovhCost: 2.00,
-        hero: createConceptSvg(theme, model, '#00f0ff', '#ff107a', '#38bdf8', '<circle cx="0" cy="0" r="25" fill="none" stroke="#00f0ff" stroke-width="2"/>'),
-        completedSteps: section === 'ideas' ? [] : [1, 2]
-      };
-
-      workshopBatches.unshift(newB);
-      saveBatchesToStorage();
-      toggleModal('newBatchModal');
-      renderFleetRows();
-      openBatchDetail(newB.id);
-      showToast('Created new batch ' + newB.id + ' (' + newB.theme + ')!', '✨');
+      if (typeof nlgOpenNewCarModal === 'function') nlgOpenNewCarModal();
     }
 
     // Live Feed Synchronization (Unified SSoT with Google Apps Script Sheets Feed)
@@ -8533,7 +8375,6 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         if (newTheme) activeBatch.theme = newTheme;
         try {
           if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
-          else localStorage.setItem('neonLlamaWorkshopBatches_v2', JSON.stringify(workshopBatches));
           if (typeof renderBatchSidebar === 'function') renderBatchSidebar();
         } catch (e) {}
       }
