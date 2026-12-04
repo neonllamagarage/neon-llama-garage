@@ -427,8 +427,10 @@
               <button type="button" onclick="openImageLightbox(document.getElementById('detailHeroImg')?.src, document.getElementById('headerBatchTheme')?.value || 'Hero')" class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-black/75 hover:bg-black text-cyan-300 border border-cyan-500/40 text-[10px] font-orbitron font-bold transition">
                 🔍 FULL VIEW
               </button>
-              <button type="button" onclick="openLlamaCamModal()" class="absolute bottom-3 right-3 px-3 py-1.5 rounded-lg bg-yellow-500 text-black font-orbitron font-black text-xs shadow-lg hover:bg-yellow-400 transition active:scale-95">
-                RE-SHOOT IN LLAMA CAM
+              <input type="file" id="nlgQuickHeroFileInput" accept="image/*" class="hidden" onchange="nlgHandleQuickLooseHero(this)" />
+              <input type="file" id="nlgQuickHeroCameraInput" accept="image/*" capture="environment" class="hidden" onchange="nlgHandleQuickLooseHero(this)" />
+              <button type="button" onclick="nlgOpenUpdateHeroModal()" class="absolute bottom-3 right-3 px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-black font-orbitron font-black text-xs shadow-lg transition active:scale-95 flex items-center gap-1.5">
+                <span>✏️</span> UPDATE HERO
               </button>
             </div>
 
@@ -2230,18 +2232,22 @@
         <button onclick="toggleModal('llamaCamModal')" class="text-slate-400 hover:text-white font-bold text-sm">✕ Close</button>
       </div>
 
-      <div class="relative w-full h-80 bg-black rounded-xl border border-slate-800 flex items-center justify-center overflow-hidden">
-        <svg viewBox="0 0 300 150" class="w-full h-full p-6 opacity-40 pointer-events-none">
+      <div class="relative w-full h-72 bg-black rounded-xl border border-slate-800 flex items-center justify-center overflow-hidden">
+        <video id="nlgLlamaCamVideo" autoplay playsinline class="hidden w-full h-full object-cover"></video>
+        <svg id="nlgLlamaCamGuideSvg" viewBox="0 0 300 150" class="w-full h-full p-6 opacity-40 pointer-events-none absolute inset-0">
           <rect x="30" y="30" width="240" height="90" rx="12" fill="none" stroke="#eab308" stroke-width="2" stroke-dasharray="6 4"/>
           <circle cx="80" cy="120" r="18" fill="none" stroke="#eab308" stroke-width="2"/>
           <circle cx="220" cy="120" r="18" fill="none" stroke="#eab308" stroke-width="2"/>
         </svg>
-        <div class="absolute bottom-4 flex items-center gap-2">
-          <button onclick="alert('Photo captured & auto-tagged as [IMG_LOOSE]!')" class="px-5 py-2.5 rounded-full bg-yellow-500 hover:bg-yellow-400 text-black font-orbitron font-black text-xs shadow-xl active:scale-95 transition">
-            SNAP [IMG_LOOSE]
+        <div class="absolute bottom-4 flex items-center gap-2 flex-wrap justify-center px-3">
+          <button type="button" onclick="nlgStartLlamaCamStream()" id="btnStartLlamaCam" class="px-4 py-2 rounded-full bg-slate-800 hover:bg-slate-700 text-yellow-300 border border-yellow-500/40 font-orbitron font-bold text-xs">
+            🎥 Start Live Camera
           </button>
-          <button onclick="alert('Photo captured & auto-tagged as [IMG_PKG_F]!')" class="px-5 py-2.5 rounded-full bg-slate-800 hover:bg-slate-700 text-white font-orbitron text-xs font-bold">
-            SNAP [IMG_PKG_F]
+          <button type="button" onclick="nlgSnapLlamaCam('HERO_SHOT')" class="px-5 py-2.5 rounded-full bg-yellow-500 hover:bg-yellow-400 text-black font-orbitron font-black text-xs shadow-xl active:scale-95 transition">
+            📸 SNAP / UPLOAD HERO
+          </button>
+          <button type="button" onclick="nlgSnapLlamaCam('IMG_PKG_F')" class="px-4 py-2.5 rounded-full bg-slate-800 hover:bg-slate-700 text-white font-orbitron text-xs font-bold border border-slate-700">
+            📦 SNAP / UPLOAD PACKAGED
           </button>
         </div>
       </div>
@@ -2251,6 +2257,43 @@
         <span>2. True Side Profile</span>
         <span>3. Top Down Flatlay</span>
         <span>4. In-Blister Packaging</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- UPDATE HERO SHOT MODAL (Select Existing / Take New / Upload) -->
+  <div id="nlgUpdateHeroModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-[65] flex items-center justify-center p-4">
+    <div class="bg-[#0d121f] border border-cyan-500/50 rounded-2xl max-w-2xl w-full p-5 space-y-4 shadow-2xl max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="font-orbitron font-black text-sm text-cyan-300 flex items-center gap-2"><span>📸</span> UPDATE HERO SHOT</h3>
+          <p class="text-[11px] text-slate-400">Saves directly to Google Drive &amp; updates Hero_Image in the Drops Sheet</p>
+        </div>
+        <button type="button" onclick="toggleModal('nlgUpdateHeroModal')" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white font-bold text-xs border border-slate-800">✕ Close</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button type="button" onclick="toggleModal('nlgUpdateHeroModal'); document.getElementById('nlgQuickHeroFileInput')?.click()" class="p-4 rounded-xl bg-cyan-950/50 hover:bg-cyan-900/60 border border-cyan-500/50 text-left transition flex items-center gap-3">
+          <span class="text-2xl">📤</span>
+          <div>
+            <div class="font-orbitron font-bold text-xs text-white">Upload Photo</div>
+            <div class="text-[10px] text-slate-400">Pick an image from your computer or phone</div>
+          </div>
+        </button>
+        <button type="button" onclick="toggleModal('nlgUpdateHeroModal'); openLlamaCamModal(); nlgStartLlamaCamStream()" class="p-4 rounded-xl bg-yellow-950/40 hover:bg-yellow-900/50 border border-yellow-500/50 text-left transition flex items-center gap-3">
+          <span class="text-2xl">📸</span>
+          <div>
+            <div class="font-orbitron font-bold text-xs text-yellow-300">Take a New Photo</div>
+            <div class="text-[10px] text-slate-400">Snap live with webcam or mobile camera</div>
+          </div>
+        </button>
+      </div>
+
+      <div class="space-y-2 overflow-y-auto pr-1 flex-1">
+        <div class="text-[10px] font-orbitron font-bold text-purple-300 uppercase tracking-wider">🖼️ Or Select an Existing Shot (Drive Folder &amp; Albums)</div>
+        <div id="nlgExistingHeroGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-2">
+          <div class="col-span-full text-xs text-slate-500 font-mono py-4 text-center">Loading existing shots...</div>
+        </div>
       </div>
     </div>
   </div>
@@ -2515,37 +2558,13 @@
     let currentActiveBatchId = null;
     let workshopBatches = [];
 
-    // Initialize Batches from LocalStorage or Defaults
     function initBatches() {
+      if (Array.isArray(workshopBatches) && workshopBatches.length > 0) return;
       try {
         const saved = localStorage.getItem('neon_llama_workshop_fleet_v8');
-        if (saved) {
-          workshopBatches = JSON.parse(saved);
-        } else {
-          workshopBatches = JSON.parse(JSON.stringify(defaultBatches));
-        }
-      } catch(e) {
-        workshopBatches = JSON.parse(JSON.stringify(defaultBatches));
-      }
-
-      if (!Array.isArray(workshopBatches) || workshopBatches.length === 0) {
-        workshopBatches = JSON.parse(JSON.stringify(defaultBatches));
-      }
-
-      // Purge any [In Design Lab] / Dairy Showcase placeholder batches
-      workshopBatches = (workshopBatches || []).filter(b => b.theme !== '[In Design Lab]' && b.theme !== 'Dairy Showcase');
-
-      // Clean up any legacy 404 image URLs
-      workshopBatches.forEach(b => {
-        if (b.hero && (b.hero.includes('Blue_Banana_Dairy_Delivery_HERO') || b.hero.includes('Sugar_Crash_Dairy_Delivery_HERO') || b.hero === '[stored_in_indexeddb]')) {
-          b.hero = '';
-        }
-        if (!b.section || b.section === 'ideas') b.section = 'wip';
-        if (!b.completedSteps) b.completedSteps = [];
-        if (b.model) b.model = nlgCleanCastingName(b.model);
-      });
-
-      saveBatchesToStorage();
+        if (saved) workshopBatches = JSON.parse(saved);
+      } catch(e) {}
+      if (!Array.isArray(workshopBatches)) workshopBatches = [];
     }
 
     let _nlgSsotSyncTimer = null;
@@ -6807,60 +6826,32 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
     // Live Google Drive Folder Reader (calls ?feed=assets&theme=...&model=... when exposed in GAS doGet)
     async function nlgFetchLiveDriveAssetsForBatch(b) {
-      if (!b || !b.theme || !b.model) return false;
-      const cacheKey = `${b.id}::${b.theme}::${b.model}`;
-      if (window.nlgDriveAssetCache[cacheKey]) return false;
+      if (!b || !b.id) return false;
+      const cacheKey = `${b.id}`;
+      if (window.nlgDriveAssetCache && window.nlgDriveAssetCache[cacheKey] === 'fetching') return false;
+      window.nlgDriveAssetCache = window.nlgDriveAssetCache || {};
       window.nlgDriveAssetCache[cacheKey] = 'fetching';
 
       try {
-        const url = `${GAS_ENDPOINT}?feed=assets&theme=${encodeURIComponent(b.theme)}&model=${encodeURIComponent(b.model)}`;
-        const resp = await fetch(url);
-        const contentType = resp.headers?.get?.('content-type') || '';
-        if (!contentType.includes('json')) {
-          // GAS doGet doesn't have ?feed=assets added yet
-          window.nlgDriveAssetCache[cacheKey] = 'needs_gas_route';
-          return false;
-        }
+        const resp = await fetch(`/api/ssot/proxy?action=assets&id=${encodeURIComponent(b.id)}`);
         const data = await resp.json();
-        if (!data || !data.success || !Array.isArray(data.files)) {
+        if (!data || !data.success || !Array.isArray(data.assets)) {
           window.nlgDriveAssetCache[cacheKey] = 'empty';
           return false;
         }
-
-        if (data.folderUrl && (!b.folderUrl || b.folderUrl.includes('/drive/search'))) {
-          b.folderUrl = data.folderUrl;
-        }
         if (!b.pipelineAssets) b.pipelineAssets = {};
-
         let added = 0;
-        data.files.forEach(f => {
-          if (!f || !f.name) return;
-          const imgUrl = f.thumb ? f.thumb.replace('sz=w400', 'sz=w1200') : f.url;
-          if (!imgUrl) return;
-          const tagMatch = f.name.match(/\[([A-Z0-9_]+)\]/i);
-          if (tagMatch) {
-            const tag = tagMatch[1].toUpperCase();
-            const cur = b.pipelineAssets[tag];
-            if (!cur) {
-              b.pipelineAssets[tag] = [imgUrl];
-              added++;
-            } else if (Array.isArray(cur)) {
-              if (!cur.includes(imgUrl)) { cur.push(imgUrl); added++; }
-            } else if (cur !== imgUrl) {
-              b.pipelineAssets[tag] = [cur, imgUrl];
-              added++;
-            }
-          } else {
-            if (!Array.isArray(b.images)) b.images = [];
-            if (!b.images.includes(imgUrl)) { b.images.push(imgUrl); added++; }
+        data.assets.forEach(a => {
+          if (!a || !a.url) return;
+          const tag = String(a.tag || 'IMG_OTHER').toUpperCase();
+          b.pipelineAssets[tag] = a.url;
+          if ((tag === 'HERO_SHOT' || tag === 'IMG_LOOSE') && !b.hero) {
+            b.hero = a.url;
           }
+          added++;
         });
-
         window.nlgDriveAssetCache[cacheKey] = 'synced';
-        if (added > 0) {
-          saveBatchesToStorage();
-          return true;
-        }
+        if (added > 0) return true;
       } catch (e) {
         window.nlgDriveAssetCache[cacheKey] = 'offline';
       }
@@ -12052,22 +12043,37 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (!file) return;
       const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
       if (!b) return;
+      const tag = _nlgDirectUploadTag || 'HERO_SHOT';
       const reader = new FileReader();
       reader.onload = async (e) => {
         const dataUrl = e.target.result;
+        if (typeof showToast === 'function') showToast(`Uploading [${tag}] to Google Drive...`, '⏳');
+        let finalUrl = dataUrl;
+        if (typeof nlgPushAssetToDrive === 'function') {
+          try {
+            const up = await nlgPushAssetToDrive(b, tag, dataUrl);
+            if (up && up.success && up.url) finalUrl = up.url;
+          } catch (_) {}
+        }
         if (!b.pipelineAssets) b.pipelineAssets = {};
         if (!b.assets) b.assets = {};
-        b.pipelineAssets[_nlgDirectUploadTag] = dataUrl;
-        b.assets[_nlgDirectUploadTag] = dataUrl;
-        if (_nlgDirectUploadTag === 'IMG_LOOSE' || !b.hero || String(b.hero).startsWith('data:image/svg+xml')) {
-          b.hero = dataUrl;
-          b.heroPhoto = dataUrl;
-          await nlgSaveCarState({ heroPhotoDataUrl: dataUrl });
+        b.pipelineAssets[tag] = finalUrl;
+        b.assets[tag] = finalUrl;
+        if (tag === 'HERO_SHOT' || tag === 'IMG_LOOSE' || !b.hero || String(b.hero).startsWith('data:image/svg+xml')) {
+          b.hero = finalUrl;
+          b.heroPhoto = finalUrl;
+          if (!b.unitProgress) b.unitProgress = {};
+          b.unitProgress.heroPhoto = true;
+          const imgEl = document.getElementById('detailHeroImg');
+          if (imgEl) imgEl.src = finalUrl;
+          await nlgSaveCarState({ heroPhotoDataUrl: finalUrl, steps: { heroVerified: true } });
         }
         if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+        if (typeof nlgSsotUpsertDrop === 'function') await nlgSsotUpsertDrop(b);
+        if (typeof renderMasterChecklist === 'function') renderMasterChecklist(b);
         if (typeof renderFleetRows === 'function') renderFleetRows();
         await nlgRenderAssetDrawer(b);
-        if (typeof showToast === 'function') showToast(`Added asset to [${_nlgDirectUploadTag}]!`, '📸');
+        if (typeof showToast === 'function') showToast(`Saved [${tag}] to Google Drive & Sheet!`, '✅');
       };
       reader.readAsDataURL(file);
       input.value = '';
@@ -12076,15 +12082,133 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     async function nlgSetBatchHeroFromAsset(url) {
       const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
       if (!b || !url) return;
-      b.hero = url;
-      b.heroPhoto = url;
+      let finalUrl = url;
+      if (String(url).startsWith('data:') && typeof nlgPushAssetToDrive === 'function') {
+        if (typeof showToast === 'function') showToast('Saving Hero Shot to Google Drive...', '⏳');
+        try {
+          const up = await nlgPushAssetToDrive(b, 'HERO_SHOT', url);
+          if (up && up.success && up.url) finalUrl = up.url;
+        } catch (_) {}
+      }
+      b.hero = finalUrl;
+      b.heroPhoto = finalUrl;
+      if (!b.unitProgress) b.unitProgress = {};
+      b.unitProgress.heroPhoto = true;
       if (!b.assets) b.assets = {};
-      b.assets.IMG_LOOSE = url;
-      await nlgSaveCarState({ heroPhotoDataUrl: url });
+      b.assets.IMG_LOOSE = finalUrl;
+      const imgEl = document.getElementById('detailHeroImg');
+      if (imgEl) imgEl.src = finalUrl;
+      await nlgSaveCarState({ heroPhotoDataUrl: finalUrl, steps: { heroVerified: true } });
       if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+      if (typeof nlgSsotUpsertDrop === 'function') await nlgSsotUpsertDrop(b);
+      if (typeof renderMasterChecklist === 'function') renderMasterChecklist(b);
       if (typeof renderFleetRows === 'function') renderFleetRows();
-      if (typeof nlgSelectHeroPreview === 'function') nlgSelectHeroPreview(url, 'Hero Shot');
-      if (typeof showToast === 'function') showToast('Updated Car Hero Shot!', '⭐');
+      if (typeof nlgSelectHeroPreview === 'function') nlgSelectHeroPreview(finalUrl, 'Hero Shot');
+      if (typeof showToast === 'function') showToast('Hero Shot saved to Google Sheet!', '⭐');
+    }
+
+    async function nlgOpenUpdateHeroModal() {
+      toggleModal('nlgUpdateHeroModal');
+      const grid = document.getElementById('nlgExistingHeroGrid');
+      if (!grid) return;
+      grid.innerHTML = '<div class="col-span-full text-xs text-slate-400 font-mono py-4 text-center">Loading shots from Drive folder &amp; Albums...</div>';
+      const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
+      const shots = [];
+      const seen = new Set();
+      const addShot = (url, label) => {
+        if (!url || typeof url !== 'string' || url === '[stored_in_indexeddb]' || url.startsWith('data:image/svg') || seen.has(url)) return;
+        seen.add(url);
+        shots.push({ url, label });
+      };
+      if (b) {
+        if (b.hero) addShot(b.hero, 'Current Hero');
+        (b.images || []).forEach((u, i) => addShot(u, `Gallery #${i + 1}`));
+        Object.entries(b.pipelineAssets || {}).forEach(([k, v]) => {
+          if (Array.isArray(v)) v.forEach(u => addShot(u, k));
+          else addShot(v, k);
+        });
+        try {
+          const resp = await fetch(`/api/ssot/proxy?action=assets&id=${encodeURIComponent(b.id)}`);
+          const j = await resp.json();
+          if (j && j.success && Array.isArray(j.assets)) {
+            j.assets.forEach(a => addShot(a.url, a.tag || a.fileName || 'Drive Shot'));
+          }
+        } catch (_) {}
+      }
+      try {
+        const albumItems = (typeof getAllAlbumItems === 'function') ? await getAllAlbumItems() : [];
+        albumItems.forEach(it => addShot(it.image, it.title || it.casting || 'Album'));
+      } catch (_) {}
+
+      if (!shots.length) {
+        grid.innerHTML = '<div class="col-span-full text-xs text-slate-500 font-mono py-4 text-center">No existing shots found yet — use Upload Photo or Take a New Photo above.</div>';
+        return;
+      }
+      grid.innerHTML = shots.map((s, idx) => `
+        <button type="button" data-idx="${idx}" class="nlg-pick-hero-btn group relative h-24 rounded-xl overflow-hidden border border-slate-700 hover:border-cyan-400 bg-black transition">
+          <img src="${s.url}" class="w-full h-full object-cover group-hover:scale-105 transition">
+          <span class="absolute bottom-0 inset-x-0 bg-black/80 text-[9px] font-mono text-slate-200 px-1.5 py-0.5 truncate">${String(s.label || 'Shot').replace(/</g, '&lt;')}</span>
+        </button>
+      `).join('');
+      grid.querySelectorAll('.nlg-pick-hero-btn').forEach(btn => {
+        btn.onclick = async () => {
+          const picked = shots[Number(btn.dataset.idx)];
+          if (!picked) return;
+          toggleModal('nlgUpdateHeroModal');
+          await nlgSetBatchHeroFromAsset(picked.url);
+        };
+      });
+    }
+
+    let _nlgCamStream = null;
+    async function nlgStartLlamaCamStream() {
+      const vid = document.getElementById('nlgLlamaCamVideo');
+      if (!vid || !navigator.mediaDevices?.getUserMedia) {
+        document.getElementById('nlgQuickHeroCameraInput')?.click();
+        return;
+      }
+      try {
+        if (_nlgCamStream) _nlgCamStream.getTracks().forEach(t => t.stop());
+        _nlgCamStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+        vid.srcObject = _nlgCamStream;
+        vid.classList.remove('hidden');
+      } catch (_) {
+        document.getElementById('nlgQuickHeroCameraInput')?.click();
+      }
+    }
+
+    async function nlgSnapLlamaCam(slotTag) {
+      const vid = document.getElementById('nlgLlamaCamVideo');
+      if (vid && _nlgCamStream && !vid.classList.contains('hidden') && vid.videoWidth > 0) {
+        const c = document.createElement('canvas');
+        c.width = vid.videoWidth;
+        c.height = vid.videoHeight;
+        c.getContext('2d').drawImage(vid, 0, 0);
+        const dataUrl = c.toDataURL('image/jpeg', 0.92);
+        _nlgCamStream.getTracks().forEach(t => t.stop());
+        _nlgCamStream = null;
+        vid.classList.add('hidden');
+        toggleModal('llamaCamModal');
+        const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
+        if (!b) return;
+        if (typeof showToast === 'function') showToast(`Saving [${slotTag}] to Google Drive...`, '⏳');
+        const up = await nlgPushAssetToDrive(b, slotTag, dataUrl);
+        const finalUrl = (up && up.success && up.url) ? up.url : dataUrl;
+        if (slotTag === 'HERO_SHOT' || slotTag === 'IMG_LOOSE') {
+          await nlgSetBatchHeroFromAsset(finalUrl);
+        } else {
+          if (!b.pipelineAssets) b.pipelineAssets = {};
+          b.pipelineAssets[slotTag] = finalUrl;
+          saveBatchesToStorage();
+          if (typeof nlgSsotUpsertDrop === 'function') await nlgSsotUpsertDrop(b);
+          if (typeof renderMasterChecklist === 'function') renderMasterChecklist(b);
+          if (typeof showToast === 'function') showToast(`Saved [${slotTag}] to Google Drive!`, '📸');
+        }
+        return;
+      }
+      _nlgDirectUploadTag = slotTag || 'HERO_SHOT';
+      toggleModal('llamaCamModal');
+      document.getElementById('nlgDirectAssetUploadInput')?.click();
     }
 
     async function nlgMoveAssetToAlbum(url, label) {

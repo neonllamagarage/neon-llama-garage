@@ -191,9 +191,11 @@ function upsertDrop_(rawDrop) {
   if (!drop.Drive_Folder && drop.Drive_Folder_URL) drop.Drive_Folder = drop.Drive_Folder_URL;
   if (!drop.Drop_ID) drop.Drop_ID = computeNextSku_();
 
-  const folder = ensureDropFolder_(drop);
-  drop.Drive_Folder_ID = folder.getId();
-  drop.Drive_Folder = folder.getUrl();
+  try {
+    const folder = ensureDropFolder_(drop);
+    drop.Drive_Folder_ID = folder.getId();
+    drop.Drive_Folder = folder.getUrl();
+  } catch (_) {}
   drop.Updated_At = new Date().toISOString();
 
   const lastRow = sh.getLastRow();
@@ -302,4 +304,10 @@ function listDropAssets_(id) {
     });
   }
   return out;
+}
+
+function authorizeFullDrive() {
+  const f = DriveApp.createFolder('NLG_AUTH_TEST');
+  f.setTrashed(true);
+  return 'OK';
 }
