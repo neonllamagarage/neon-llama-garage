@@ -2697,7 +2697,15 @@
       saveBatchesToStorage();
     }
 
+    let _nlgSsotSyncTimer = null;
     function saveBatchesToStorage() {
+      if (typeof currentActiveBatchId !== 'undefined' && currentActiveBatchId && typeof nlgSsotUpsertDrop === 'function') {
+        clearTimeout(_nlgSsotSyncTimer);
+        _nlgSsotSyncTimer = setTimeout(() => {
+          const active = (workshopBatches || []).find(x => x.id === currentActiveBatchId);
+          if (active) nlgSsotUpsertDrop(active);
+        }, 1500);
+      }
       try {
         // Strip heavy base64 strings (>25KB) before saving to localStorage & KV to prevent QuotaExceededError
         const trimImg = (v) => (typeof v === 'string' && v.startsWith('data:image/') && v.length > 25000) ? '[stored_in_indexeddb]' : v;
@@ -12511,7 +12519,8 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             mode: d.Mode || '',
             wheels: d.Wheels || '',
             cardOnlyEbayItemId: d.eBay_Card_Item_ID || '',
-            ebayItemId: d.eBay_Car_Item_ID || ''
+            ebayItemId: d.eBay_Car_Item_ID || '',
+            cardLayout: (() => { try { return d.Card_Layout_JSON ? JSON.parse(d.Card_Layout_JSON) : undefined; } catch(_) { return undefined; } })()
           }));
           if (mapped.length > 0) {
             if (!Array.isArray(workshopBatches) || workshopBatches.length === 0) {
