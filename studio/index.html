@@ -10813,13 +10813,26 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         const b = workshopBatches.find(x => x.id === currentActiveBatchId);
         if (b) {
           b.hero = dataUrl;
+          if (!b.unitProgress) b.unitProgress = {};
+          b.unitProgress.heroPhoto = true;
           const imgEl = document.getElementById('detailHeroImg');
           if (imgEl) imgEl.src = dataUrl;
-          try { localStorage.setItem('neonLlamaWorkshopBatches_v2', JSON.stringify(workshopBatches)); } catch (err) {}
+          if (typeof nlgPushAssetToDrive === 'function') {
+            nlgPushAssetToDrive(b, 'HERO_SHOT', dataUrl).then(res => {
+              if (res && res.success && res.asset && res.asset.url) {
+                b.hero = res.asset.url;
+                saveBatchesToStorage();
+                renderFleetRows();
+              }
+            }).catch(() => {});
+          }
+          saveBatchesToStorage();
+          renderMasterChecklist(b);
+          renderFleetRows();
         }
         await nlgSaveCarState({ heroPhotoDataUrl: dataUrl, steps: { heroVerified: true } });
-        nlgSetHeroReference(dataUrl, '✓ Loose Hero Photo Saved');
-        if (typeof showToast === 'function') showToast('Loose Hero Photo verified & saved!', '📸');
+        if (typeof nlgSetHeroReference === 'function') nlgSetHeroReference(dataUrl, '✓ Loose Hero Photo Saved');
+        if (typeof showToast === 'function') showToast('Glory Shot saved & step marked done!', '📸');
         input.value = '';
       };
       reader.readAsDataURL(input.files[0]);
