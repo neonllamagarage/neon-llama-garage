@@ -12514,7 +12514,14 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             ebayItemId: d.eBay_Car_Item_ID || ''
           }));
           if (mapped.length > 0) {
-            workshopBatches = mapped;
+            if (!Array.isArray(workshopBatches) || workshopBatches.length === 0) {
+              workshopBatches = mapped;
+            } else {
+              mapped.forEach(m => {
+                const idx = workshopBatches.findIndex(x => x.id === m.id);
+                if (idx === -1) workshopBatches.push(m);
+              });
+            }
             if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
             if (typeof renderBatches === 'function') renderBatches();
           }
