@@ -11290,7 +11290,6 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         showSerial: !!document.getElementById('nlgChkShowSerial')?.checked,
         lightBack: !!document.getElementById('nlgChkLightBack')?.checked
       };
-      try {
         await fetch('/api/ssot/proxy', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
