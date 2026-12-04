@@ -5634,13 +5634,33 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
               <div class="text-[11px] text-slate-400 truncate">${b.model} • ${b.color}</div>
             </div>
           </div>
-          <div class="pt-2 mt-2 border-t border-slate-800/80 flex items-center justify-between text-[10px]">
-            ${statusBadge}
-            <span class="text-slate-400 font-mono font-bold">${b.progress}%</span>
+          <div class="pt-2 mt-2 border-t border-slate-800/80 flex items-center justify-between gap-2 text-[10px]">
+            <select onclick="event.stopPropagation()" onchange="nlgQuickMoveBatch('${b.id}', this.value)" class="bg-slate-900/90 border border-slate-700 hover:border-cyan-400 rounded px-1.5 py-0.5 text-[10px] font-orbitron font-bold text-slate-200 outline-none cursor-pointer">
+              <option value="wip" ${b.section === 'wip' ? 'selected' : ''}>🔧 In Process</option>
+              <option value="active" ${b.section === 'active' ? 'selected' : ''}>🟢 Active / Live</option>
+              <option value="vault" ${(b.section === 'vault' || b.section === 'archived') ? 'selected' : ''}>🔒 Sold Out / Vault</option>
+              <option value="ideas" ${(b.section === 'ideas' || b.section === 'idea') ? 'selected' : ''}>💡 Idea</option>
+            </select>
+            <span class="text-slate-400 font-mono font-bold">${b.progress || 0}%</span>
           </div>
         `;
         return card;
       }
+
+      window.nlgQuickMoveBatch = function(id, val) {
+        const b = (workshopBatches || []).find(x => x.id === id);
+        if (!b) return;
+        b.section = val;
+        b.status = val === 'active' ? 'Active' : (val === 'vault' ? 'Sold Out' : (val === 'ideas' ? 'Idea' : 'In Process'));
+        if (val === 'vault') {
+          b.totalStock = 0;
+          b.qty = '0 Available (Vaulted)';
+        }
+        saveBatchesToStorage();
+        renderFleetRows();
+        if (typeof nlgSsotUpsertDrop === 'function') nlgSsotUpsertDrop(b);
+        if (typeof showToast === 'function') showToast(`Moved ${b.id} to ${b.status}`, '✓');
+      };
 
       if (row1El) activeBatches.forEach(b => { row1El.appendChild(makeCard(b)); c1++; });
       if (row2El) wipBatches.forEach(b => { row2El.appendChild(makeCard(b)); c2++; });
