@@ -11292,7 +11292,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         showSerial: !!document.getElementById('nlgChkShowSerial')?.checked,
         lightBack: !!document.getElementById('nlgChkLightBack')?.checked
       };
-        await fetch('/api/ssot/proxy', {
+        const ssotRes = await fetch('/api/ssot/proxy', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -11308,6 +11308,10 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             }
           })
         });
+        const ssotOut = await ssotRes.json();
+        if (!ssotOut || !ssotOut.success) {
+          throw new Error(ssotOut?.error || 'Failed to save template to Drops sheet');
+        }
         const rec = { id, name: cleanName, payload, ts: Date.now() };
         const existingIdx = (window._nlgSheetTemplates || []).findIndex(t => t.id === id);
         if (existingIdx >= 0) window._nlgSheetTemplates[existingIdx] = rec;
