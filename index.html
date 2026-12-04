@@ -271,73 +271,46 @@
     const tabList = document.getElementById('seriesTabs');
 
     try {
-        let data = null;
-        try {
-            const wRes = await fetch('/api/storefront-feed');
-            if (wRes.ok) {
-                const wJson = await wRes.json();
-                if (wJson && wJson.success && Array.isArray(wJson.batches) && wJson.batches.length > 0) {
-                    data = wJson;
-                }
-            }
-        } catch (_wErr) {}
-        if (!data) {
-            const res = await fetch(GAS_ENDPOINT + '?feed=public');
-            data = await res.json();
-        }
-        
-        if(!data.success) {
-            grid.innerHTML = `<div class="text-center w-100"><h4 class="text-danger" style="font-family:'Orbitron';">SYSTEM ERROR: Failed to parse inventory.</h4></div>`;
+        const res = await fetch('/api/ssot/proxy?action=list');
+        const out = await res.json();
+        if (!out || !out.success || !Array.isArray(out.drops)) {
+            grid.innerHTML = `<div class="text-center w-100"><h4 class="text-danger" style="font-family:'Orbitron';">SYSTEM ERROR: Failed to parse inventory from Drops Sheet.</h4></div>`;
             return;
         }
-        
-        globalBatches = data.batches || [];
 
-        // Seamlessly merge any active/deployed batches and enforce SSoT Vault/Sold Out status from Studio!
-        try {
-          const localSaved = localStorage.getItem('neon_llama_workshop_fleet_v8');
-          if (localSaved) {
-            const studioBatches = JSON.parse(localSaved);
-            if (Array.isArray(studioBatches)) {
-              // 1. Process active studio drops
-              studioBatches.filter(b => b.section === 'active').forEach(sb => {
-                const existingIdx = globalBatches.findIndex(x => x.id === sb.id);
-                const mappedBatch = {
-                  id: sb.id,
-                  theme: sb.theme,
-                  model: sb.model,
-                  color: sb.color || 'Custom',
-                  totalStock: typeof sb.totalStock === 'number' ? sb.totalStock : (parseInt(sb.qty) || 8),
-                  plannedTotal: parseInt(sb.qty) || 8,
-                  plannedChase: (sb.qty && sb.qty.includes('Chase')) ? 1 : 0,
-                  launchDate: sb.launchDate || new Date(Date.now() + 86400000 * 2).toISOString(),
-                  heroImg: sb.hero,
-                  images: [sb.hero],
-                  title: `Neon Llama Garage: "${sb.theme}" - ${sb.model} 1/64 Custom Diecast`,
-                  desc: sb.desc || `<p>Exclusive limited edition custom 1/64 diecast build from Neon Llama Garage. Upgraded with authentic Real Riders rubber wheels, bespoke livery, and custom packaging.</p>`,
-                  minPrice: typeof sb.price === 'number' ? sb.price : 50,
-                  stripeLink: sb.stripeLink || ''
-                };
-                if (existingIdx !== -1) {
-                  globalBatches[existingIdx] = { ...globalBatches[existingIdx], ...mappedBatch };
-                } else {
-                  globalBatches.unshift(mappedBatch);
-                }
-              });
-
-              // 2. SSoT: Enforce Vaulted / Sold Out batches from Studio (e.g. B-024 VW Bug, B-026 Dairy Delivery)
-              studioBatches.filter(b => b.section === 'vault' || String(b.status || '').toLowerCase().includes('sold out') || String(b.qty || '').includes('0 Available')).forEach(vb => {
-                const existing = globalBatches.find(x => x.id === vb.id || (x.model && vb.model && x.model.toLowerCase() === vb.model.toLowerCase() && x.theme === vb.theme));
-                if (existing) {
-                  existing.totalStock = 0;
-                  existing.isSoldOut = true;
-                }
-              });
-            }
-          }
-        } catch (e) {
-          console.warn("Studio local active batch merge note:", e);
-        }
+        // Filter to Ready / Active / Live / Sold / Archived drops from the Drops SSoT sheet
+        globalBatches = out.drops
+          .filter(d => {
+            if (!d.Drop_ID) return false;
+            const st = String(d.Status || '').trim().toLowerCase();
+            return st === 'ready' || st === 'active' || st === 'live' || st === 'sold' || st === 'sold out' || st === 'archived' || st === 'vault';
+          })
+          .map(d => {
+            const st = String(d.Status || '').trim().toLowerCase();
+            const soldOut = st === 'sold' || st === 'sold out' || st === 'archived' || st === 'vault' || Number(d.Total_Stock) <= 0;
+            let imgs = [];
+            try { imgs = d.R2_Media_Cache ? JSON.parse(d.R2_Media_Cache) : []; } catch (_) {}
+            const hero = d.Hero_Image || d.Hero_Shot_URL || (Array.isArray(imgs) && imgs[0]) || '';
+            if (hero && (!Array.isArray(imgs) || !imgs.includes(hero))) imgs = [hero, ...(Array.isArray(imgs) ? imgs : [])];
+            return {
+              id: d.Drop_ID,
+              theme: d.Theme || '',
+              model: d.Model || d.Casting || '',
+              color: d.Color || 'Custom',
+              status: d.Status || '',
+              totalStock: soldOut ? 0 : (Number(d.Total_Stock) || 0),
+              isSoldOut: soldOut,
+              plannedTotal: Number(d.Planned_Total) || 10,
+              plannedChase: Number(d.Planned_Chase) || 1,
+              launchDate: d.Launch_Date || '',
+              heroImg: hero,
+              images: imgs.filter(Boolean),
+              title: d.Title || `Neon Llama Garage: "${d.Theme}" - ${d.Model} 1/64 Custom Diecast`,
+              desc: d.Description || `<p>Exclusive limited edition custom 1/64 diecast build from Neon Llama Garage. Upgraded with authentic Real Riders rubber wheels, bespoke livery, and custom packaging.</p>`,
+              minPrice: Number(d.Price) || 50,
+              stripeLink: d.Stripe_Link || ''
+            };
+          });
 
         processTimeData(); 
         

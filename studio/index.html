@@ -2508,183 +2508,9 @@
       }
 
       // Purge any [In Design Lab] / Dairy Showcase placeholder batches
-      workshopBatches = workshopBatches.filter(b => b.theme !== '[In Design Lab]' && b.theme !== 'Dairy Showcase');
-      defaultBatches.forEach(def => {
-        if (!workshopBatches.some(x => x.id === def.id)) {
-          workshopBatches.push(JSON.parse(JSON.stringify(def)));
-        }
-      });
+      workshopBatches = (workshopBatches || []).filter(b => b.theme !== '[In Design Lab]' && b.theme !== 'Dairy Showcase');
 
-      // Backfill rich GAS metadata & 14-slot pipelineAssets from defaultBatches into cached localStorage batches
-      workshopBatches.forEach(b => {
-        const def = defaultBatches.find(d => d.id === b.id);
-        if (def) {
-          if (!b.stripeLink && def.stripeLink) b.stripeLink = def.stripeLink;
-          if (!b.title && def.title) b.title = def.title;
-          if (!b.desc && def.desc) b.desc = def.desc;
-          if (!b.tags && def.tags) b.tags = def.tags;
-          if (!b.launchDate && def.launchDate) b.launchDate = def.launchDate;
-          if (b.plannedTotal === undefined && def.plannedTotal !== undefined) b.plannedTotal = def.plannedTotal;
-          if (b.plannedChase === undefined && def.plannedChase !== undefined) b.plannedChase = def.plannedChase;
-          if (!b.folderUrl && def.folderUrl) b.folderUrl = def.folderUrl;
-          if (!b.cardArtDataUrl && def.cardArtDataUrl) b.cardArtDataUrl = def.cardArtDataUrl;
-          if (!b.wordmarkDataUrl && def.wordmarkDataUrl) b.wordmarkDataUrl = def.wordmarkDataUrl;
-          if (!b.heroPhoto && def.heroPhoto) b.heroPhoto = def.heroPhoto;
-          if (def.images && Array.isArray(def.images)) {
-            const existingImgs = Array.isArray(b.images) ? b.images : [];
-            const mergedImgs = [...existingImgs];
-            def.images.forEach(u => { if (u && !mergedImgs.includes(u)) mergedImgs.push(u); });
-            b.images = mergedImgs;
-          }
-          if (def.folderUrl && (!b.folderUrl || b.folderUrl.includes('/drive/search'))) {
-            b.folderUrl = def.folderUrl;
-          }
-          if (def.driveFiles) {
-            b.driveFiles = def.driveFiles;
-          }
-          if (def.pipelineAssets) {
-            const mergedPA = { ...(b.pipelineAssets || {}) };
-            for (const [pk, pv] of Object.entries(def.pipelineAssets)) {
-              const defArr = Array.isArray(pv) ? pv : (pv ? [pv] : []);
-              const curVal = mergedPA[pk];
-              const curArr = Array.isArray(curVal) ? [...curVal] : (curVal ? [curVal] : []);
-              defArr.forEach(u => { if (u && !curArr.includes(u)) curArr.push(u); });
-              mergedPA[pk] = curArr;
-            }
-            b.pipelineAssets = mergedPA;
-          }
-        }
-      });
-
-      // SSoT LOCK 2: Ensure B-018 (Neon Freeze Ice Cream Dairy) has its hero concept, donor photo, decals, and card art
-      const dairyBatch = workshopBatches.find(b => b.id === 'B-018');
-      if (dairyBatch) {
-        dairyBatch.theme = 'Neon Freeze';
-        dairyBatch.model = 'Dairy Delivery';
-        dairyBatch.hero = 'assets/neon_freeze_ice_cream_hero.png';
-        dairyBatch.donorPhoto = 'assets/dairy_donor_side_cutout.png';
-        dairyBatch.heroPhotoDataUrl = 'assets/neon_freeze_ice_cream_hero.png';
-        dairyBatch.cardArtDataUrl = 'assets/neon_freeze_card_bg_art_1795718086574.jpg';
-        dairyBatch.wordmarkDataUrl = 'assets/neon_freeze_title_logo_clean.png';
-        dairyBatch.subIdeas = [
-          { title: 'Neon Freeze Ice Cream Truck', img: 'assets/neon_freeze_ice_cream_hero.png' },
-          { title: 'Ice Cream Dairy Donor', img: 'assets/dairy_donor_side_cutout.png' },
-          { title: 'Cyber Ice Cream Track', img: 'assets/sub_idea_dairy_track.jpg' },
-          { title: 'Neon Drip Tuner', img: 'assets/sub_idea_dairy_tuner.jpg' },
-          { title: '8-Pack Acrylic Showcase', img: 'assets/showcase_8_dairy_purple.jpg' }
-        ];
-        dairyBatch.savedDecals = [
-          { key: 'side_driver', label: 'DRIVER SIDE (LEFT)', mode: 'direct', cmykPng: 'assets/Side_Driver_CMYK.png', underbasePng: 'assets/Side_Driver_White_Underbase.png' },
-          { key: 'side_passenger', label: 'PASSENGER SIDE (RIGHT)', mode: 'direct', cmykPng: 'assets/Side_Passenger_CMYK.png', underbasePng: 'assets/Side_Passenger_White_Underbase.png' },
-          { key: 'roof', label: 'ROOF PANEL (TOP-DOWN)', mode: 'direct', cmykPng: 'assets/Roof_CMYK.png', underbasePng: 'assets/Roof_White_Underbase.png' },
-          { key: 'driver_clean', label: 'DRIVER CLEAN VECTOR', mode: 'direct', cmykPng: 'assets/neon_freeze_driver_decal_clean_1795718334556.jpg', underbasePng: null }
-        ];
-        if (typeof nlgSaveCarState === 'function') {
-          setTimeout(() => {
-            const oldId = currentActiveBatchId;
-            currentActiveBatchId = 'B-018';
-            nlgSaveCarState({
-              heroPhotoDataUrl: 'assets/neon_freeze_ice_cream_hero.png',
-              cardArtDataUrl: 'assets/neon_freeze_card_bg_art_1795718086574.jpg',
-              wordmarkDataUrl: 'assets/neon_freeze_title_logo_clean.png',
-              savedDecals: dairyBatch.savedDecals,
-              subIdeas: dairyBatch.subIdeas
-            }).finally(() => { currentActiveBatchId = oldId; });
-          }, 300);
-        }
-      }
-
-      // SSoT LOCK 3: Ensure B-011 (Green Camaro) is PERMANENTLY LOCKED in WIP with ALL 10 concept pictures
-      const allCamaroSubIdeas = [
-        { title: 'Pixel Glitch Livery (Hero Spec)', img: 'assets/camaro_pixel_glitch_hero.png' },
-        { title: 'Acid Glitch Livery', img: 'assets/camaro_acid_splash.png' },
-        { title: "'67 Chevy Camaro 8-Car Showcase", img: 'assets/showcase_camaro_green.jpg' },
-        { title: 'Dual Angle Concept View', img: 'assets/camaro_dual_view.jpg' },
-        { title: 'Cyberpunk Neon Livery', img: 'assets/camaro_cyberpunk_neon.png' },
-        { title: 'Tokyo Midnight Livery', img: 'assets/camaro_tokyo_midnight.png' },
-        { title: 'Track Day 13 Livery', img: 'assets/camaro_track_day_13.png' },
-        { title: 'Retro Horizon Livery', img: 'assets/camaro_retro_horizon.png' },
-        { title: 'Ghost Pearl Custom', img: 'assets/camaro_ghost_pearl.png' },
-        { title: 'Vintage Scallops Hot Rod', img: 'assets/camaro_vintage_scallops.png' },
-        { title: 'Raw Zamac Stealth Spec', img: 'assets/camaro_raw_stealth.png' }
-      ];
-
-      let camaroBatch = workshopBatches.find(b => b.id === 'B-011' || (b.model && b.model.toLowerCase().includes('camaro') && b.section === 'wip'));
-      if (!camaroBatch) {
-        camaroBatch = {
-          id: 'B-011',
-          theme: 'Pixel Glitch',
-          model: "'67 Chevy Camaro",
-          color: 'Acid Green Body • Black Livery',
-          status: 'Stage 3: Decals Design',
-          section: 'wip',
-          currentStep: 3,
-          progress: 60,
-          price: 50.00,
-          qty: '8 Reg • 1 Chase',
-          carCost: 1.50,
-          whlCost: 3.00,
-          ovhCost: 2.00,
-          hero: 'assets/camaro_pixel_glitch_hero.png',
-          subIdeas: allCamaroSubIdeas,
-          completedSteps: [1, 2]
-        };
-        const firstWip = workshopBatches.findIndex(b => b.section === 'wip');
-        if (firstWip !== -1) {
-          workshopBatches.splice(firstWip, 0, camaroBatch);
-        } else {
-          workshopBatches.push(camaroBatch);
-        }
-      } else {
-        camaroBatch.hero = 'assets/camaro_pixel_glitch_hero.png';
-        camaroBatch.subIdeas = allCamaroSubIdeas;
-      }
-      if (typeof nlgSaveCarState === 'function') {
-        setTimeout(() => {
-          const oldId = currentActiveBatchId;
-          currentActiveBatchId = 'B-011';
-          nlgSaveCarState({
-            heroMock: 'assets/camaro_pixel_glitch_hero.png',
-            subIdeas: allCamaroSubIdeas
-          }).finally(() => { currentActiveBatchId = oldId; });
-        }, 500);
-      }
-
-      // SSoT LOCK 4: Ensure B-006 (Acid Llama Porsche 935) has authentic physical assets mapped
-      const acidBatch = workshopBatches.find(b => b.id === 'B-006' || (b.theme && b.theme.toLowerCase().includes('acid llama')));
-      if (acidBatch) {
-        acidBatch.theme = 'Acid Llama';
-        acidBatch.model = 'Porsche 935';
-        acidBatch.color = 'Hot Pink & Cyan';
-        acidBatch.hero = 'assets/acid_llama_935.png';
-        acidBatch.heroPhoto = 'assets/acid_llama_935.png';
-        acidBatch.heroPhotoDataUrl = 'assets/acid_llama_935.png';
-        acidBatch.images = ['assets/acid_llama_935.png'];
-        delete acidBatch.cardArtDataUrl;
-        delete acidBatch.wordmarkDataUrl;
-        if (acidBatch.pipelineAssets) {
-          delete acidBatch.pipelineAssets.ART_CARD;
-          delete acidBatch.pipelineAssets.ART_LOGO;
-          delete acidBatch.pipelineAssets.DCL_SIDE_D;
-          delete acidBatch.pipelineAssets.DCL_SIDE_P;
-          delete acidBatch.pipelineAssets.PKG_MASTER_F;
-        }
-        acidBatch.subIdeas = [
-          { title: 'Acid Llama Finished Prototype', img: 'assets/acid_llama_935.png' }
-        ];
-        if (typeof nlgSaveCarState === 'function') {
-          setTimeout(() => {
-            const oldId = currentActiveBatchId;
-            currentActiveBatchId = 'B-006';
-            nlgSaveCarState({
-              heroPhotoDataUrl: 'assets/acid_llama_935.png',
-              subIdeas: acidBatch.subIdeas
-            }).finally(() => { currentActiveBatchId = oldId; });
-          }, 350);
-        }
-      }
-
-      // Clean up any legacy 404 image URLs (no fake fallback car photos)
+      // Clean up any legacy 404 image URLs
       workshopBatches.forEach(b => {
         if (b.hero && (b.hero.includes('Blue_Banana_Dairy_Delivery_HERO') || b.hero.includes('Sugar_Crash_Dairy_Delivery_HERO') || b.hero === '[stored_in_indexeddb]')) {
           b.hero = '';
@@ -2699,15 +2525,14 @@
 
     let _nlgSsotSyncTimer = null;
     function saveBatchesToStorage() {
-      if (typeof currentActiveBatchId !== 'undefined' && currentActiveBatchId && typeof nlgSsotUpsertDrop === 'function') {
+      if (!window._suppressSsotAutoSync && typeof currentActiveBatchId !== 'undefined' && currentActiveBatchId && typeof nlgSsotUpsertDrop === 'function') {
         clearTimeout(_nlgSsotSyncTimer);
         _nlgSsotSyncTimer = setTimeout(() => {
           const active = (workshopBatches || []).find(x => x.id === currentActiveBatchId);
           if (active) nlgSsotUpsertDrop(active);
-        }, 1500);
+        }, 1200);
       }
       try {
-        // Strip heavy base64 strings (>25KB) before saving to localStorage & KV to prevent QuotaExceededError
         const trimImg = (v) => (typeof v === 'string' && v.startsWith('data:image/') && v.length > 25000) ? '[stored_in_indexeddb]' : v;
         const sanitized = workshopBatches.map(b => {
           const copy = { ...b };
@@ -2747,16 +2572,6 @@
           return copy;
         });
         localStorage.setItem('neon_llama_workshop_fleet_v8', JSON.stringify(sanitized));
-        if (!window._suppressCloudSync) {
-          clearTimeout(window._nlgCloudSyncTimer);
-          window._nlgCloudSyncTimer = setTimeout(() => {
-            fetch('/api/sync-batches', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ batches: sanitized })
-            }).catch(() => {});
-          }, 900);
-        }
       } catch(e) {
         console.warn('localStorage quota warning:', e);
       }
@@ -5191,79 +5006,14 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (syncIcon) syncIcon.innerText = '⏳';
 
       try {
-        // Pull from Single-Source Cloudflare KV (/api/storefront-feed?scope=studio)
-        const res = await fetch('/api/storefront-feed?scope=studio');
-        const data = await res.json();
-        if (data && data.success && Array.isArray(data.batches) && data.batches.length > 0) {
-          let mergedCount = 0;
-          data.batches.forEach(remote => {
-            let local = workshopBatches.find(x => x.id === remote.id);
-            if (!local) {
-              workshopBatches.push(remote);
-              mergedCount++;
-              return;
-            }
-            if (remote.title) local.title = remote.title;
-            if (remote.ebayTitle) local.ebayTitle = remote.ebayTitle;
-            if (remote.visualBreakdown) local.visualBreakdown = remote.visualBreakdown;
-            if (remote.stripeLink) local.stripeLink = remote.stripeLink;
-            if (remote.launchDate) local.launchDate = remote.launchDate;
-            if (remote.desc) local.desc = remote.desc;
-            if (remote.tags) local.tags = remote.tags;
-            if (remote.plannedTotal !== undefined) local.plannedTotal = remote.plannedTotal;
-            if (remote.plannedChase !== undefined) local.plannedChase = remote.plannedChase;
-            if (remote.price) local.price = remote.price;
-            if (remote.socialCopy) local.socialCopy = remote.socialCopy;
-            if (remote.ebayItemId) local.ebayItemId = remote.ebayItemId;
-            if (remote.ebayUrl) local.ebayUrl = remote.ebayUrl;
-            if (remote.ebayStatus) local.ebayStatus = remote.ebayStatus;
-            ['teaserVideoUrl', 'processVideoUrl', 'revealVideoUrl', 'launchVideoUrl'].forEach(vk => {
-              if (remote[vk]) local[vk] = remote[vk];
-            });
-            if (Array.isArray(remote.images) && remote.images.length > 0) local.images = remote.images;
-            if (remote.heroImg && remote.heroImg.includes('media.neonllamagarage.com')) {
-              local.hero = remote.heroImg;
-              local.heroPhoto = remote.heroImg;
-            }
-
-            // Honor Sell-Out / Vault transitions from Stripe Webhook OR Permanent Vault Lock
-            if (remote.section === 'vault' || remote.status === 'Sold' || (remote.section === 'active' && remote.totalStock === 0) || local.id === 'B-024' || local.id === 'B-026') {
-              local.section = 'vault';
-              local.status = 'Sold Out';
-              local.qty = '0 Available (Vaulted)';
-              local.totalStock = 0;
-            } else if (remote.section === 'active') {
-              local.section = 'active';
-              local.status = 'Live / Ready';
-              if (remote.totalStock !== undefined) {
-                local.totalStock = remote.totalStock;
-                local.qty = `${remote.totalStock} In Stock`;
-              }
-            } else {
-              if (remote.totalStock !== undefined && remote.totalStock !== null) local.totalStock = remote.totalStock;
-              if (remote.status) local.status = remote.status;
-              if (remote.qty) local.qty = remote.qty;
-              if (remote.completedSteps) local.completedSteps = remote.completedSteps;
-              if (remote.unitProgress) local.unitProgress = remote.unitProgress;
-            }
-            mergedCount++;
-          });
-
-          window._suppressCloudSync = true;
-          saveBatchesToStorage();
-          window._suppressCloudSync = false;
-
-          renderFleetRows();
-          if (currentActiveBatchId) {
-            const cur = workshopBatches.find(x => x.id === currentActiveBatchId);
-            if (cur) renderMasterChecklist(cur);
-          }
-          if (syncText) syncText.innerText = 'SSoT SYNCED ✅';
-          if (syncIcon) syncIcon.innerText = '☁️';
-          if (syncInd) syncInd.innerText = `CLOUD SSoT LIVE (${mergedCount} CARS) ✅`;
+        if (typeof nlgSsotPullFromSheet === 'function') {
+          await nlgSsotPullFromSheet();
         }
+        if (syncText) syncText.innerText = 'SHEET SSoT LIVE ✅';
+        if (syncIcon) syncIcon.innerText = '📊';
+        if (syncInd) syncInd.innerText = `DROPS SHEET SSoT (${(workshopBatches || []).length} CARS) ✅`;
       } catch (e) {
-        if (syncText) syncText.innerText = 'LOCAL CACHE ⚠️';
+        if (syncText) syncText.innerText = 'SYNC RETRY ⚠️';
         if (syncIcon) syncIcon.innerText = '⚪';
       }
     }
@@ -9320,23 +9070,53 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         for (const L of (nlgLayers[sd] || [])) {
           const c = Object.assign({}, L);
           delete c._img;
-          if (c.type === 'image' && c.src && String(c.src).startsWith('data:') && !c.assetId) {
-            const id = await nlgAssetSave(c.name || 'layer', c.src);
-            if (id) { L.assetId = id; c.assetId = id; }
+          if (c.type === 'image' && c.src && String(c.src).startsWith('data:')) {
+            // Upload base64 image directly to Google Drive folder so URL is permanent in Card_Layout_JSON
+            try {
+              const upRes = await fetch('/api/ssot/proxy', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  action: 'uploadAsset',
+                  id: currentActiveBatchId || 'TPL-ASSETS',
+                  tag: 'LAYER_' + (c.name || 'IMG').replace(/[^a-zA-Z0-9]/g, '_') + '_' + (c.id || Date.now()),
+                  dataUrl: c.src
+                })
+              });
+              const upJson = await upRes.json();
+              if (upJson && upJson.success && upJson.asset && upJson.asset.url) {
+                L.src = upJson.asset.url;
+                c.src = upJson.asset.url;
+                delete L.assetId;
+                delete c.assetId;
+              }
+            } catch (_) {}
+            if (String(c.src).startsWith('data:') && !c.assetId) {
+              const id = await nlgAssetSave(c.name || 'layer', c.src);
+              if (id) { L.assetId = id; c.assetId = id; }
+            }
           }
-          if (c.assetId) delete c.src;
+          if (c.assetId && (!c.src || String(c.src).startsWith('data:'))) delete c.src;
           out[sd].push(c);
         }
       }
       out.base = { front: nlgBaseCfg('front'), back: nlgBaseCfg('back') };
+      out.format = nlgCardFormat;
       _nlgCardLayersCache[key] = out;
       try {
         await nlgAssetTx('readwrite', st => st.put({ id: '__layers__' + key, name: key, payload: out, ts: Date.now() }));
-        if (typeof nlgMarkAutoSaved === 'function') nlgMarkAutoSaved('☁️ Auto-saved');
+        if (typeof nlgMarkAutoSaved === 'function') nlgMarkAutoSaved('📊 Saved to Sheet');
       } catch (e) {
         if (typeof nlgMarkAutoSaved === 'function') nlgMarkAutoSaved('⚠️ Save failed');
       }
       try { localStorage.setItem(key, JSON.stringify(out)); } catch (e) {}
+      if (typeof currentActiveBatchId !== 'undefined' && currentActiveBatchId && Array.isArray(workshopBatches)) {
+        const active = workshopBatches.find(x => x.id === currentActiveBatchId);
+        if (active) {
+          active.cardLayout = out;
+          if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+        }
+      }
     }
     function nlgSaveLayers() {
       if (typeof nlgMarkAutoSaved === 'function') nlgMarkAutoSaved('⏳ Saving...');
@@ -11088,7 +10868,11 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       return newB;
     }
 
+    window._nlgSheetTemplates = [];
     async function nlgListSavedTemplates() {
+      if (Array.isArray(window._nlgSheetTemplates) && window._nlgSheetTemplates.length > 0) {
+        return window._nlgSheetTemplates;
+      }
       try {
         const all = (await nlgAssetTx('readonly', st => st.getAll())) || [];
         return all.filter(a => String(a.id || '').startsWith('__tpl__')).sort((a, b) => (b.ts || 0) - (a.ts || 0));
@@ -11119,12 +10903,12 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const tpls = await nlgListSavedTemplates();
       let defId = nlgGetDefaultTemplateId();
       if (!defId && tpls.length) {
-        const mbs = tpls.find(t => /mattel\s*brick\s*shop\s*v3/i.test(t.name || ''));
+        const mbs = tpls.find(t => /mattel\s*brick\s*shop\s*v3/i.test(t.name || '')) || tpls[0];
         if (mbs) { defId = mbs.id; nlgSetDefaultTemplateId(defId); }
       }
       let html = '';
       if (tpls.length) {
-        html += `<optgroup label="★ Saved Templates">${tpls.map(t => {
+        html += `<optgroup label="★ Sheet Templates (SSoT)">${tpls.map(t => {
           const dt = nlgFmtShortDate(t.ts);
           const star = t.id === defId ? '★ ' : '';
           return `<option value="${t.id}" ${t.id === defId ? 'selected' : ''}>${star}${String(t.name || 'Template').replace(/</g, '&lt;')} (${String(t.payload?.format || 'premium').toUpperCase()}${dt ? ' • ' + dt : ''})</option>`;
@@ -11136,7 +10920,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         <option value="__blank">Blank Slate (Empty Canvas)</option>
       </optgroup>`;
       sel.innerHTML = html;
-      const syncDel = () => { if (delBtn) delBtn.classList.toggle('hidden', !String(sel.value || '').startsWith('__tpl__')); };
+      const syncDel = () => { if (delBtn) delBtn.classList.toggle('hidden', !sel.value || sel.value.startsWith('__factory') || sel.value === '__blank'); };
       sel.onchange = syncDel;
       syncDel();
     }
@@ -11144,12 +10928,14 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     async function nlgDeleteSelectedTemplate() {
       const sel = document.getElementById('cbTemplateSelect');
       const id = sel?.value;
-      if (!id || !id.startsWith('__tpl__')) return;
-      if (!confirm('Delete this saved template?')) return;
+      if (!id || id.startsWith('__factory') || id === '__blank') return;
+      if (!confirm('Delete this template from Google Sheet?')) return;
       try { await nlgAssetTx('readwrite', st => st.delete(id)); } catch (e) {}
+      window._nlgSheetTemplates = (window._nlgSheetTemplates || []).filter(t => t.id !== id);
+      if (typeof nlgSsotDeleteDrop === 'function') await nlgSsotDeleteDrop(id);
       if (nlgGetDefaultTemplateId() === id) nlgSetDefaultTemplateId('');
       await nlgPopulateTemplateDropdown();
-      if (typeof showToast === 'function') showToast('Template deleted.', '🗑');
+      if (typeof showToast === 'function') showToast('Template deleted from Sheet.', '🗑');
     }
 
     async function nlgSaveAsTemplate() {
@@ -11181,6 +10967,45 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (sel.value && opt?.dataset?.name) inp.value = opt.dataset.name;
     }
 
+    async function nlgUploadTemplateLayersToDrive(tplSku, layersObj) {
+      const out = { front: [], back: [] };
+      for (const sd of ['front', 'back']) {
+        for (const L of (layersObj[sd] || [])) {
+          const c = Object.assign({}, L);
+          delete c._img;
+          if (c.type === 'image') {
+            let dataUrl = (c.src && String(c.src).startsWith('data:')) ? c.src : null;
+            if (!dataUrl && c.assetId) {
+              try { const a = await nlgAssetGet(c.assetId); if (a && a.dataUrl) dataUrl = a.dataUrl; } catch (_) {}
+            }
+            if (dataUrl) {
+              try {
+                const upRes = await fetch('/api/ssot/proxy', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    action: 'uploadAsset',
+                    id: tplSku,
+                    tag: 'TPL_' + (c.name || 'IMG').replace(/[^a-zA-Z0-9]/g, '_') + '_' + (c.id || Date.now()),
+                    dataUrl
+                  })
+                });
+                const upJson = await upRes.json();
+                if (upJson && upJson.success && upJson.asset && upJson.asset.url) {
+                  c.src = upJson.asset.url;
+                  L.src = upJson.asset.url;
+                  delete c.assetId;
+                  delete L.assetId;
+                }
+              } catch (_) {}
+            }
+          }
+          out[sd].push(c);
+        }
+      }
+      return out;
+    }
+
     async function nlgConfirmSaveTemplate() {
       nlgEnsureLayersLoaded();
       nlgBaseStore[nlgCardSide] = nlgReadBaseUI();
@@ -11189,24 +11014,12 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (!cleanName) { alert('Please enter a template name.'); return; }
       const tpls = await nlgListSavedTemplates();
       const sameName = tpls.find(t => (t.name || '').trim().toLowerCase() === cleanName.toLowerCase());
-      const id = (sel?.value && sel.value.startsWith('__tpl__'))
+      const slug = cleanName.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 20);
+      const id = (sel?.value && !sel.value.startsWith('__'))
         ? sel.value
-        : (sameName ? sameName.id : ('__tpl__' + cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_' + Date.now().toString(36)));
+        : ((sameName && !String(sameName.id).startsWith('__')) ? sameName.id : ('TPL-' + (slug || Date.now().toString(36).toUpperCase())));
 
-      const layersOut = {};
-      for (const sd of ['front', 'back']) {
-        layersOut[sd] = [];
-        for (const L of (nlgLayers[sd] || [])) {
-          const c = Object.assign({}, L);
-          delete c._img;
-          if (c.type === 'image' && c.src && String(c.src).startsWith('data:') && !c.assetId) {
-            const aid = await nlgAssetSave(c.name || 'tpl_img', c.src);
-            if (aid) { L.assetId = aid; c.assetId = aid; }
-          }
-          if (c.assetId) delete c.src;
-          layersOut[sd].push(c);
-        }
-      }
+      const layersOut = await nlgUploadTemplateLayersToDrive(id, nlgLayers);
       const payload = {
         format: nlgCardFormat,
         layers: layersOut,
@@ -11220,10 +11033,31 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         lightBack: !!document.getElementById('nlgChkLightBack')?.checked
       };
       try {
-        await nlgAssetTx('readwrite', st => st.put({ id, name: cleanName, payload, ts: Date.now() }));
+        await fetch('/api/ssot/proxy', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'upsert',
+            drop: {
+              Drop_ID: id,
+              Theme: 'Card Template',
+              Model: cleanName,
+              Color: (payload.format || 'mainline').toUpperCase(),
+              Status: 'Template',
+              Mode: 'Template',
+              Card_Layout_JSON: JSON.stringify(payload)
+            }
+          })
+        });
+        const rec = { id, name: cleanName, payload, ts: Date.now() };
+        const existingIdx = (window._nlgSheetTemplates || []).findIndex(t => t.id === id);
+        if (existingIdx >= 0) window._nlgSheetTemplates[existingIdx] = rec;
+        else (window._nlgSheetTemplates = window._nlgSheetTemplates || []).unshift(rec);
+        await nlgAssetTx('readwrite', st => st.put(rec));
         if (document.getElementById('nlgSaveTplSetDefault')?.checked) nlgSetDefaultTemplateId(id);
+        await nlgPopulateTemplateDropdown();
         toggleModal('nlgSaveTemplateModal');
-        if (typeof showToast === 'function') showToast(`Saved template "${cleanName}"!`, '📑');
+        if (typeof showToast === 'function') showToast(`Saved template "${cleanName}" to Google Sheet!`, '📊');
       } catch (e) {
         if (typeof showToast === 'function') showToast('Could not save template.', '⚠️');
       }
@@ -11248,9 +11082,10 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         const key = 'nlg_card_layers_v1_' + newB.id;
         _nlgCardLayersCache[key] = emptyLayers;
         try { await nlgAssetTx('readwrite', st => st.put({ id: '__layers__' + key, name: key, payload: emptyLayers, ts: Date.now() })); } catch (e) {}
-      } else if (tplId.startsWith('__tpl__')) {
+      } else if (!tplId.startsWith('__factory')) {
         nlgIsBlankSlateNew = false;
-        const tplRec = await nlgAssetGet(tplId);
+        const sheetMatch = (window._nlgSheetTemplates || []).find(t => t.id === tplId);
+        const tplRec = sheetMatch || await nlgAssetGet(tplId);
         const p = tplRec?.payload;
         if (p) {
           const key = 'nlg_card_layers_v1_' + newB.id;
@@ -11798,14 +11633,18 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     }
 
     async function nlgDeleteSavedTemplateFromModal(tplId) {
-      if (!confirm('Delete this saved template?')) return;
+      if (!confirm('Delete this template from Google Sheet?')) return;
       try { await nlgAssetTx('readwrite', st => st.delete(tplId)); } catch (e) {}
+      window._nlgSheetTemplates = (window._nlgSheetTemplates || []).filter(t => t.id !== tplId);
+      if (typeof nlgSsotDeleteDrop === 'function') await nlgSsotDeleteDrop(tplId);
       await nlgRenderLoadTemplateModal();
-      if (typeof showToast === 'function') showToast('Template deleted.', '🗑');
+      await nlgPopulateTemplateDropdown();
+      if (typeof showToast === 'function') showToast('Template deleted from Sheet.', '🗑');
     }
 
     async function nlgApplySavedTemplateById(tplId, scope) {
-      const rec = await nlgAssetGet(tplId);
+      const sheetMatch = (window._nlgSheetTemplates || []).find(t => t.id === tplId);
+      const rec = sheetMatch || await nlgAssetGet(tplId);
       const p = rec?.payload;
       if (!p) return;
       nlgEnsureLayersLoaded();
@@ -12410,19 +12249,31 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
     function nlgBuildSsotRow(b) {
       const parsed = nlgParseQty(b.qty);
-      const isPkg = b.buildMode === 'package';
+      const isPkg = b.buildMode === 'package' || b.mode === 'Package Only';
+      const layerCacheKey = 'nlg_card_layers_v1_' + b.id;
+      const layoutObj = b.cardLayout || (typeof _nlgCardLayersCache !== 'undefined' && _nlgCardLayersCache[layerCacheKey]) || (() => {
+        try { const s = localStorage.getItem(layerCacheKey); return s ? JSON.parse(s) : null; } catch (_) { return null; }
+      })();
       return {
         Drop_ID: b.id,
         Theme: b.theme || '',
         Model: b.model || '',
         Color: b.color || '',
-        Status: b.section === 'active' ? 'Active' : ((b.section === 'vault' || b.section === 'archived') ? 'Archived' : 'In Process'),
-        Total_Stock: isPkg ? (b.totalStock ?? 1) : parsed.total,
+        Status: b.status || (b.section === 'active' ? 'Active' : ((b.section === 'vault' || b.section === 'archived') ? 'Archived' : 'In Process')),
+        Total_Stock: isPkg ? (b.totalStock ?? 1) : (b.totalStock ?? parsed.total),
+        Launch_Date: b.launchDate || '',
+        Stripe_Link: b.stripeLink || '',
         Price: b.price ?? 49.99,
-        Planned_Total: isPkg ? (b.totalStock ?? 1) : parsed.reg,
-        Planned_Chase: isPkg ? 0 : parsed.chase,
+        Planned_Total: isPkg ? (b.totalStock ?? 1) : (b.plannedTotal ?? parsed.reg),
+        Planned_Chase: isPkg ? 0 : (b.plannedChase ?? parsed.chase),
+        Title: b.title || '',
+        Description: b.desc || '',
+        Tags: b.tags || '',
         Drive_Folder: b.driveFolderUrl || b.folderUrl || '',
         Hero_Image: (b.hero && new RegExp('^https?://', 'i').test(b.hero)) ? b.hero : '',
+        R2_Media_Cache: Array.isArray(b.images) && b.images.length ? JSON.stringify(b.images) : '',
+        BOM_JSON: JSON.stringify({ car: b.carCost ?? 1.5, wheels: b.whlCost ?? 3, overhead: b.ovhCost ?? 2 }),
+        Social_Copy_JSON: b.socialCopy ? JSON.stringify(b.socialCopy) : '',
         Mode: isPkg ? 'Package Only' : 'Full Custom',
         Wheels: b.wheels || 'Real Riders',
         Price_Base_Card: b.cardOnlyPrice ?? 13.99,
@@ -12430,8 +12281,10 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         Creative_Vibe: b.creativeVibe || '',
         Print_Surface_Config: b.printSurfaceConfig || '',
         Drive_Folder_ID: b.driveFolderId || '',
+        Card_Layout_JSON: layoutObj ? JSON.stringify(layoutObj) : '',
         eBay_Card_Item_ID: b.cardOnlyEbayItemId || '',
         eBay_Car_Item_ID: b.ebayItemId || '',
+        Completed_Steps_JSON: Array.isArray(b.completedSteps) ? JSON.stringify(b.completedSteps) : '',
         Unit_Progress_JSON: JSON.stringify(b.unitProgress || {})
       };
     }
@@ -12453,7 +12306,9 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             drvLink.href = b.driveFolderUrl;
             drvLink.classList.remove('hidden');
           }
-          saveBatchesToStorage();
+          try {
+            localStorage.setItem('neon_llama_workshop_fleet_v8', JSON.stringify(workshopBatches));
+          } catch (_) {}
         }
       } catch (e) {
         console.warn('SSoT upsert error:', e);
@@ -12498,40 +12353,121 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         const res = await fetch('/api/ssot/proxy?action=list');
         const out = await res.json();
         if (out && out.success && Array.isArray(out.drops)) {
-          const mapped = out.drops.filter(d => d.Drop_ID && d.Status !== 'Template').map(d => ({
-            id: d.Drop_ID,
-            theme: d.Theme || '',
-            model: d.Model || d.Casting || '',
-            color: d.Color || '',
-            status: d.Status || 'Idea',
-            totalStock: Number(d.Total_Stock) || 0,
-            launchDate: d.Launch_Date || '',
-            stripeLink: d.Stripe_Link || '',
-            price: Number(d.Price) || 50,
-            plannedTotal: Number(d.Planned_Total) || 10,
-            plannedChase: Number(d.Planned_Chase) || 1,
-            title: d.Title || '',
-            desc: d.Description || '',
-            tags: d.Tags || '',
-            driveFolderUrl: d.Drive_Folder || d.Drive_Folder_URL || '',
-            driveFolderId: d.Drive_Folder_ID || '',
-            hero: d.Hero_Image || d.Hero_Shot_URL || '',
-            mode: d.Mode || '',
-            wheels: d.Wheels || '',
-            cardOnlyEbayItemId: d.eBay_Card_Item_ID || '',
-            ebayItemId: d.eBay_Car_Item_ID || '',
-            cardLayout: (() => { try { return d.Card_Layout_JSON ? JSON.parse(d.Card_Layout_JSON) : undefined; } catch(_) { return undefined; } })()
-          }));
-          if (mapped.length > 0) {
-            if (!Array.isArray(workshopBatches) || workshopBatches.length === 0) {
-              workshopBatches = mapped;
-            } else {
-              mapped.forEach(m => {
-                const idx = workshopBatches.findIndex(x => x.id === m.id);
-                if (idx === -1) workshopBatches.push(m);
+          // 1. Hydrate Card Templates 1-to-1 from Sheet rows where Status === 'Template'
+          const tplRows = out.drops.filter(d => d.Drop_ID && String(d.Status || '').toLowerCase() === 'template');
+          const parsedTpls = [];
+          for (const tr of tplRows) {
+            let payload = null;
+            try { payload = tr.Card_Layout_JSON ? JSON.parse(tr.Card_Layout_JSON) : null; } catch (_) {}
+            if (payload) {
+              parsedTpls.push({
+                id: tr.Drop_ID,
+                name: tr.Model || tr.Theme || tr.Drop_ID,
+                payload,
+                ts: tr.Updated_At ? new Date(tr.Updated_At).getTime() : Date.now()
               });
             }
-            if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+          }
+          if (parsedTpls.length > 0) {
+            window._nlgSheetTemplates = parsedTpls.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+          } else {
+            // One-time auto-migration: push ONLY the newest local template (e.g. Mattel Brick Shop V3) to the Drops Sheet
+            try {
+              const allLocal = (await nlgAssetTx('readonly', st => st.getAll())) || [];
+              const localTpls = allLocal.filter(a => String(a.id || '').startsWith('__tpl__')).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+              if (localTpls.length > 0) {
+                const newest = localTpls[0];
+                const slug = String(newest.name || 'DEFAULT').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 20);
+                const tplSku = 'TPL-' + (slug || 'MBS-V3');
+                const cleanLayers = await nlgUploadTemplateLayersToDrive(tplSku, newest.payload?.layers || { front: [], back: [] });
+                const migratedPayload = Object.assign({}, newest.payload, { layers: cleanLayers });
+                await fetch('/api/ssot/proxy', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    action: 'upsert',
+                    drop: {
+                      Drop_ID: tplSku,
+                      Theme: 'Card Template',
+                      Model: newest.name || 'Mattel Brick Shop V3',
+                      Color: String(migratedPayload.format || 'mainline').toUpperCase(),
+                      Status: 'Template',
+                      Mode: 'Template',
+                      Card_Layout_JSON: JSON.stringify(migratedPayload)
+                    }
+                  })
+                });
+                window._nlgSheetTemplates = [{ id: tplSku, name: newest.name || 'Mattel Brick Shop V3', payload: migratedPayload, ts: Date.now() }];
+                nlgSetDefaultTemplateId(tplSku);
+                // Purge old local __tpl__ entries so Sheet is the single source
+                for (const oldT of localTpls) {
+                  try { await nlgAssetTx('readwrite', st => st.delete(oldT.id)); } catch (_) {}
+                }
+              }
+            } catch (migErr) {
+              console.warn('Template auto-migration note:', migErr);
+            }
+          }
+          if (typeof nlgPopulateTemplateDropdown === 'function') await nlgPopulateTemplateDropdown();
+
+          // 2. Hydrate all Car Drops from Sheet rows (100% SSoT)
+          const mapped = out.drops.filter(d => d.Drop_ID && String(d.Status || '').toLowerCase() !== 'template').map(d => {
+            const st = String(d.Status || 'Idea');
+            const stLow = st.toLowerCase();
+            const sec = (stLow === 'ready' || stLow === 'active' || stLow === 'live') ? 'active' : ((stLow === 'sold' || stLow === 'archived' || stLow === 'vault') ? 'vault' : 'wip');
+            const cardLayout = (() => { try { return d.Card_Layout_JSON ? JSON.parse(d.Card_Layout_JSON) : undefined; } catch(_) { return undefined; } })();
+            if (cardLayout) {
+              const lKey = 'nlg_card_layers_v1_' + d.Drop_ID;
+              _nlgCardLayersCache[lKey] = cardLayout;
+              try { localStorage.setItem(lKey, JSON.stringify(cardLayout)); } catch (_) {}
+            }
+            const imgs = (() => { try { return d.R2_Media_Cache ? JSON.parse(d.R2_Media_Cache) : []; } catch(_) { return []; } })();
+            const completedSteps = (() => { try { return d.Completed_Steps_JSON ? JSON.parse(d.Completed_Steps_JSON) : []; } catch(_) { return []; } })();
+            const unitProgress = (() => { try { return d.Unit_Progress_JSON ? JSON.parse(d.Unit_Progress_JSON) : {}; } catch(_) { return {}; } })();
+            const socialCopy = (() => { try { return d.Social_Copy_JSON ? JSON.parse(d.Social_Copy_JSON) : undefined; } catch(_) { return undefined; } })();
+            const isPkg = String(d.Mode || '').toLowerCase().includes('package');
+            return {
+              id: d.Drop_ID,
+              theme: d.Theme || '',
+              model: d.Model || d.Casting || '',
+              color: d.Color || '',
+              status: st,
+              section: sec,
+              buildMode: isPkg ? 'package' : 'custom',
+              mode: d.Mode || (isPkg ? 'Package Only' : 'Full Custom'),
+              totalStock: Number(d.Total_Stock) || 0,
+              qty: isPkg ? `${Number(d.Total_Stock) || 0} In Stock` : `${Number(d.Planned_Total) || 8} Reg • ${Number(d.Planned_Chase) || 1} Chase`,
+              launchDate: d.Launch_Date || '',
+              stripeLink: d.Stripe_Link || '',
+              price: Number(d.Price) || 49.99,
+              cardOnlyPrice: Number(d.Price_Base_Card) || 13.99,
+              premiumCardPrice: Number(d.Price_Premium_Card) || 15.99,
+              plannedTotal: Number(d.Planned_Total) || 10,
+              plannedChase: Number(d.Planned_Chase) || 1,
+              title: d.Title || '',
+              desc: d.Description || '',
+              tags: d.Tags || '',
+              driveFolderUrl: d.Drive_Folder || d.Drive_Folder_URL || '',
+              driveFolderId: d.Drive_Folder_ID || '',
+              hero: d.Hero_Image || d.Hero_Shot_URL || '',
+              images: Array.isArray(imgs) ? imgs : [],
+              wheels: d.Wheels || 'Real Riders',
+              creativeVibe: d.Creative_Vibe || '',
+              printSurfaceConfig: d.Print_Surface_Config || '',
+              cardOnlyEbayItemId: d.eBay_Card_Item_ID || '',
+              ebayItemId: d.eBay_Car_Item_ID || '',
+              completedSteps: Array.isArray(completedSteps) ? completedSteps : [],
+              unitProgress: unitProgress || {},
+              socialCopy,
+              cardLayout
+            };
+          });
+          if (mapped.length > 0) {
+            workshopBatches = mapped;
+            window._suppressSsotAutoSync = true;
+            try { localStorage.setItem('neon_llama_workshop_fleet_v8', JSON.stringify(workshopBatches)); } catch (_) {}
+            window._suppressSsotAutoSync = false;
+            if (typeof renderFleetRows === 'function') renderFleetRows();
             if (typeof renderBatches === 'function') renderBatches();
           }
         }
