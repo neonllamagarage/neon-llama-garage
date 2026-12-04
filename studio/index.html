@@ -6688,41 +6688,27 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (!b || !slotTag || !dataUrl || !dataUrl.startsWith('data:')) {
         return { success: false, error: 'Requires a valid data URL to upload to Drive' };
       }
-      const mimeMatch = dataUrl.match(/^data:([^;]+);base64,/);
-      const mimeType = mimeMatch ? mimeMatch[1] : 'image/png';
-      const ext = customExt || (mimeType.includes('mp4') ? 'mp4' : (mimeType.includes('jpeg') || mimeType.includes('jpg') ? 'jpg' : 'png'));
-      const cleanPrefix = `${b.theme || 'Batch'}_${b.model || 'Car'}`.replace(/[^a-zA-Z0-9]/g, '_');
-      const filename = `[${slotTag}]_${cleanPrefix}_${Date.now()}.${ext}`;
-
-      const postPayload = {
-        type: 'DirectMediaUpload',
-        folderUrl: String(b.folderUrl && !b.folderUrl.includes('/drive/search') ? b.folderUrl : ''),
-        theme: b.theme,
-        model: b.model,
-        rowIndex: b.rowIndex || null,
-        classification: slotTag,
-        base64: dataUrl,
-        mimeType: mimeType,
-        filename: filename
-      };
-
-      const resp = await fetch(GAS_ENDPOINT, {
+      const resp = await fetch('/api/ssot/proxy', {
         method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(postPayload)
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'uploadAsset',
+          id: b.id,
+          tag: slotTag,
+          mode: b.mode || (b.buildMode === 'package' ? 'Package Only' : 'Full Custom'),
+          theme: b.theme || '',
+          casting: b.model || '',
+          dataUrl
+        })
       });
       const res = await resp.json();
-      if (res && res.success && res.fileId) {
-        const isVid = mimeType.startsWith('video/');
-        const driveUrl = isVid
-          ? (res.url || `https://drive.google.com/file/d/${res.fileId}/view`)
-          : `https://drive.google.com/thumbnail?id=${res.fileId}&sz=w1200`;
+      if (res && res.success && res.asset && res.asset.url) {
+        const driveUrl = res.asset.url;
         if (!b.pipelineAssets) b.pipelineAssets = {};
         b.pipelineAssets[slotTag] = driveUrl;
-        if (!b.driveFileLinks) b.driveFileLinks = {};
-        b.driveFileLinks[slotTag] = res.url || `https://drive.google.com/file/d/${res.fileId}/view`;
+        if (res.asset.folderUrl) b.driveFolderUrl = res.asset.folderUrl;
         saveBatchesToStorage();
-        return { success: true, fileId: res.fileId, url: driveUrl, rawUrl: res.url };
+        return { success: true, fileId: res.asset.fileId, url: driveUrl, rawUrl: driveUrl };
       }
       return { success: false, error: res?.error || 'Drive upload rejected' };
     }
