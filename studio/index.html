@@ -10817,16 +10817,18 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           b.unitProgress.heroPhoto = true;
           const imgEl = document.getElementById('detailHeroImg');
           if (imgEl) imgEl.src = dataUrl;
+          if (typeof showToast === 'function') showToast('Uploading Glory Shot to Drive & Sheet...', '⏳');
           if (typeof nlgPushAssetToDrive === 'function') {
-            nlgPushAssetToDrive(b, 'HERO_SHOT', dataUrl).then(res => {
+            try {
+              const res = await nlgPushAssetToDrive(b, 'HERO_SHOT', dataUrl);
               if (res && res.success && res.asset && res.asset.url) {
                 b.hero = res.asset.url;
-                saveBatchesToStorage();
-                renderFleetRows();
+                if (imgEl) imgEl.src = res.asset.url;
               }
-            }).catch(() => {});
+            } catch (_) {}
           }
           saveBatchesToStorage();
+          if (typeof nlgSsotUpsertDrop === 'function') await nlgSsotUpsertDrop(b);
           renderMasterChecklist(b);
           renderFleetRows();
         }
