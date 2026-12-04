@@ -483,9 +483,9 @@
                   <span class="text-[8px] text-slate-500 block uppercase">2. Finished</span>
                   <div id="dispQtyFinished" class="font-bold text-xs text-cyan-300">0</div>
                 </div>
-                <div class="bg-emerald-950/30 border border-emerald-500/40 rounded-lg p-1.5">
-                  <label class="text-[8px] text-emerald-400 block uppercase">3. Avail to Sale</label>
-                  <input type="number" min="0" id="inpQtyAvail" oninput="nlgUpdateQtyMatrix('avail', this.value)" class="w-full bg-transparent text-center font-bold text-xs text-emerald-300 outline-none" value="0">
+                <div class="bg-emerald-950/30 border border-emerald-500/40 rounded-lg p-1.5" title="Avail to Sale = Finished - Sold">
+                  <span class="text-[8px] text-emerald-400 block uppercase">3. Avail to Sale</span>
+                  <div id="dispQtyAvail" class="font-bold text-xs text-emerald-300">0</div>
                 </div>
                 <div class="bg-amber-950/30 border border-amber-500/40 rounded-lg p-1.5">
                   <label class="text-[8px] text-amber-400 block uppercase">4. Sold</label>
@@ -513,13 +513,13 @@
                     <label class="text-[8px] text-amber-300/80 block uppercase">1. Planned</label>
                     <input type="number" min="0" id="inpChasePlanned" oninput="nlgUpdateChaseMatrix('planned', this.value)" class="w-full bg-transparent text-center font-bold text-xs text-amber-300 outline-none" value="1">
                   </div>
-                  <div class="bg-slate-950/90 border border-slate-800/80 rounded-lg p-1.5" title="Chase Finished = Avail to Sale + Sold">
+                  <div class="bg-slate-950/90 border border-slate-800/80 rounded-lg p-1.5" title="Chase Finished (from Packaging checklist)">
                     <span class="text-[8px] text-slate-500 block uppercase">2. Finished</span>
                     <div id="dispChaseFinished" class="font-bold text-xs text-cyan-300">0</div>
                   </div>
-                  <div class="bg-emerald-950/30 border border-emerald-500/40 rounded-lg p-1.5">
-                    <label class="text-[8px] text-emerald-400 block uppercase">3. Avail to Sale</label>
-                    <input type="number" min="0" id="inpChaseAvail" oninput="nlgUpdateChaseMatrix('avail', this.value)" class="w-full bg-transparent text-center font-bold text-xs text-emerald-300 outline-none" value="0">
+                  <div class="bg-emerald-950/30 border border-emerald-500/40 rounded-lg p-1.5" title="Chase Avail to Sale = Finished - Sold">
+                    <span class="text-[8px] text-emerald-400 block uppercase">3. Avail to Sale</span>
+                    <div id="dispChaseAvail" class="font-bold text-xs text-emerald-300">0</div>
                   </div>
                   <div class="bg-amber-950/30 border border-amber-500/40 rounded-lg p-1.5">
                     <label class="text-[8px] text-amber-400 block uppercase">4. Sold</label>
@@ -5723,10 +5723,12 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
       window.nlgSyncBatchQtyString = function(b) {
         if (!b) return;
-        const avail = Math.max(0, Number(b.totalStock) || 0);
+        const up = b.unitProgress || {};
         const sold = Math.max(0, Number(b.soldQty) || 0);
-        const fin = avail + sold;
+        const fin = Math.max(Number(b.finishedQty) || 0, Number(up.fleetPackaged) || 0, sold);
+        const avail = Math.max(0, fin - sold);
         b.finishedQty = fin;
+        b.totalStock = avail;
         const isUnlim = b.plannedTotal === 0 || b.plannedTotal === 'Unlimited';
         b.leftToFinish = isUnlim ? 'Unlimited' : Math.max(0, (Number(b.plannedTotal) || 8) - fin);
         b.qty = isUnlim ? `${avail} Avail • ${sold} Sold (∞ Plan)` : `${b.plannedTotal || 8} Plan • ${avail} Avail • ${sold} Sold`;
@@ -5740,7 +5742,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         const inpPlan = document.getElementById('inpQtyPlanned');
         const lblUnlim = document.getElementById('lblQtyUnlimited');
         const dispFin = document.getElementById('dispQtyFinished');
-        const inpAvail = document.getElementById('inpQtyAvail');
+        const dispAvail = document.getElementById('dispQtyAvail');
         const inpSold = document.getElementById('inpQtySold');
         const dispLeft = document.getElementById('dispQtyLeft');
         if (chk) chk.checked = isUnlim;
@@ -5750,21 +5752,24 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         }
         if (lblUnlim) lblUnlim.classList.toggle('hidden', !isUnlim);
         if (dispFin) dispFin.innerText = b.finishedQty;
-        if (inpAvail) inpAvail.value = Math.max(0, Number(b.totalStock) || 0);
+        if (dispAvail) dispAvail.innerText = Math.max(0, Number(b.totalStock) || 0);
         if (inpSold) inpSold.value = Math.max(0, Number(b.soldQty) || 0);
         if (dispLeft) dispLeft.innerText = isUnlim ? '∞' : b.leftToFinish;
 
         const isPkg = b.buildMode === 'package' || String(b.mode || '').toLowerCase().includes('package');
         const chaseRow = document.getElementById('nlgChaseQtyRow');
         if (chaseRow) chaseRow.classList.toggle('hidden', isPkg);
+        const up = b.unitProgress || {};
         const cPlan = Math.max(0, Number(b.plannedChase) || 0);
-        const cAvail = Math.max(0, Number(b.chaseAvail) || 0);
         const cSold = Math.max(0, Number(b.chaseSold) || 0);
-        const cFin = cAvail + cSold;
+        const cFin = Math.max(Number(b.chaseFinished) || 0, Number(up.chasePackaged) || 0, cSold);
+        const cAvail = Math.max(0, cFin - cSold);
+        b.chaseFinished = cFin;
+        b.chaseAvail = cAvail;
         const cLeft = Math.max(0, cPlan - cFin);
         const elCP = document.getElementById('inpChasePlanned'); if (elCP) elCP.value = cPlan;
         const elCF = document.getElementById('dispChaseFinished'); if (elCF) elCF.innerText = cFin;
-        const elCA = document.getElementById('inpChaseAvail'); if (elCA) elCA.value = cAvail;
+        const elCA = document.getElementById('dispChaseAvail'); if (elCA) elCA.innerText = cAvail;
         const elCS = document.getElementById('inpChaseSold'); if (elCS) elCS.value = cSold;
         const elCL = document.getElementById('dispChaseLeft'); if (elCL) elCL.innerText = cLeft;
       };
@@ -5774,7 +5779,6 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         if (!b) return;
         const n = Math.max(0, parseInt(rawVal || '0', 10) || 0);
         if (field === 'planned') b.plannedChase = n;
-        else if (field === 'avail') b.chaseAvail = n;
         else if (field === 'sold') b.chaseSold = n;
         nlgRefreshQtyMatrixUI(b);
         saveBatchesToStorage();
@@ -5785,17 +5789,20 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       window.nlgQuickChaseAction = function(id, act) {
         const b = (workshopBatches || []).find(x => x.id === id);
         if (!b) return;
-        b.chaseAvail = Math.max(0, Number(b.chaseAvail) || 0);
+        if (!b.unitProgress) b.unitProgress = {};
+        b.chaseFinished = Math.max(0, Number(b.chaseFinished) || Number(b.unitProgress.chasePackaged) || 0);
         b.chaseSold = Math.max(0, Number(b.chaseSold) || 0);
         if (act === 'done') {
-          b.chaseAvail += 1;
-          if (typeof showToast === 'function') showToast(`${b.id}: +1 Chase Finished (${b.chaseAvail} Avail)`, '🏆');
+          b.chaseFinished += 1;
+          b.unitProgress.chasePackaged = b.chaseFinished;
+          if (typeof showToast === 'function') showToast(`${b.id}: +1 Chase Finished (${Math.max(0, b.chaseFinished - b.chaseSold)} Avail to Sale)`, '🏆');
         } else if (act === 'sold') {
-          if (b.chaseAvail > 0) b.chaseAvail -= 1;
           b.chaseSold += 1;
-          if (typeof showToast === 'function') showToast(`${b.id}: +1 Chase Sold (${b.chaseAvail} Avail • ${b.chaseSold} Sold)`, '💰');
+          if (b.chaseSold > b.chaseFinished) b.chaseFinished = b.chaseSold;
+          if (typeof showToast === 'function') showToast(`${b.id}: +1 Chase Sold (${Math.max(0, b.chaseFinished - b.chaseSold)} Avail • ${b.chaseSold} Sold)`, '💰');
         }
         if (currentActiveBatchId === b.id) nlgRefreshQtyMatrixUI(b);
+        else nlgSyncBatchQtyString(b);
         saveBatchesToStorage();
         renderFleetRows();
         if (typeof nlgSsotUpsertDrop === 'function') nlgSsotUpsertDrop(b);
@@ -5804,7 +5811,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       window.nlgToggleUnlimitedPlanned = function(checked) {
         const b = (workshopBatches || []).find(x => x.id === currentActiveBatchId);
         if (!b) return;
-        b.plannedTotal = checked ? 'Unlimited' : Math.max(1, (Number(b.totalStock) || 0) + (Number(b.soldQty) || 0) || 10);
+        b.plannedTotal = checked ? 'Unlimited' : Math.max(1, (Number(b.finishedQty) || 0) || 10);
         nlgRefreshQtyMatrixUI(b);
         saveBatchesToStorage();
         renderFleetRows();
@@ -5817,7 +5824,6 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         if (!b) return;
         const n = Math.max(0, parseInt(rawVal || '0', 10) || 0);
         if (field === 'planned') b.plannedTotal = n === 0 ? 'Unlimited' : n;
-        else if (field === 'avail') b.totalStock = n;
         else if (field === 'sold') b.soldQty = n;
         nlgRefreshQtyMatrixUI(b);
         recalcMargins();
@@ -5829,24 +5835,28 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       window.nlgQuickQtyAction = function(id, act) {
         const b = (workshopBatches || []).find(x => x.id === id);
         if (!b) return;
-        b.totalStock = Math.max(0, Number(b.totalStock) || 0);
+        if (!b.unitProgress) b.unitProgress = {};
+        b.finishedQty = Math.max(0, Number(b.finishedQty) || Number(b.unitProgress.fleetPackaged) || 0);
         b.soldQty = Math.max(0, Number(b.soldQty) || 0);
         if (act === 'done') {
-          b.totalStock += 1;
-          if (typeof showToast === 'function') showToast(`${b.id}: +1 Finished (${b.totalStock} Available)`, '✅');
+          b.finishedQty += 1;
+          b.unitProgress.fleetPackaged = b.finishedQty;
+          if (typeof showToast === 'function') showToast(`${b.id}: +1 Finished (${Math.max(0, b.finishedQty - b.soldQty)} Avail to Sale)`, '✅');
         } else if (act === 'sold') {
-          if (b.totalStock > 0) b.totalStock -= 1;
           b.soldQty += 1;
-          if (b.totalStock === 0 && b.plannedTotal !== 0 && b.plannedTotal !== 'Unlimited' && (b.totalStock + b.soldQty) >= Number(b.plannedTotal || 0)) {
+          if (b.soldQty > b.finishedQty) b.finishedQty = b.soldQty;
+          const availNow = Math.max(0, b.finishedQty - b.soldQty);
+          if (availNow === 0 && b.plannedTotal !== 0 && b.plannedTotal !== 'Unlimited' && b.finishedQty >= Number(b.plannedTotal || 0)) {
             b.section = 'vault';
             b.status = 'Sold Out';
           }
-          if (typeof showToast === 'function') showToast(`${b.id}: +1 Sold (${b.totalStock} Avail • ${b.soldQty} Sold)`, '💰');
+          if (typeof showToast === 'function') showToast(`${b.id}: +1 Sold (${availNow} Avail • ${b.soldQty} Sold)`, '💰');
         }
-        if (currentActiveBatchId === b.id && typeof nlgRefreshQtyMatrixUI === 'function') nlgRefreshQtyMatrixUI(b);
+        if (currentActiveBatchId === b.id) nlgRefreshQtyMatrixUI(b);
         else nlgSyncBatchQtyString(b);
         saveBatchesToStorage();
         renderFleetRows();
+        if (typeof renderMasterChecklist === 'function' && currentActiveBatchId === b.id) renderMasterChecklist(b);
         if (typeof nlgSsotUpsertDrop === 'function') nlgSsotUpsertDrop(b);
       };
 
