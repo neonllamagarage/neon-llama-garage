@@ -8234,9 +8234,16 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
       if (!b) return;
       if (!b.unitProgress) b.unitProgress = {};
-      const parsed = nlgParseQty(b.qty);
-      const current = b.unitProgress[key] || 0;
-      b.unitProgress[key] = Math.max(0, Math.min(parsed.fleetTotal, current + delta));
+      const isChase = key.startsWith('chase');
+      const maxLim = isChase
+        ? Math.max(0, Number(b.plannedChase) || 0)
+        : ((b.plannedTotal === 'Unlimited' || b.plannedTotal === 0) ? 9999 : Math.max(1, Number(b.plannedTotal) || 7));
+      const current = Number(b.unitProgress[key]) || 0;
+      const next = Math.max(0, Math.min(maxLim, current + delta));
+      b.unitProgress[key] = next;
+      if (key === 'fleetPackaged') b.finishedQty = next;
+      if (key === 'chasePackaged') b.chaseFinished = next;
+      if (typeof nlgRefreshQtyMatrixUI === 'function') nlgRefreshQtyMatrixUI(b);
       saveBatchesToStorage();
       renderMasterChecklist(b);
       renderFleetRows();
@@ -8246,8 +8253,14 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
       if (!b) return;
       if (!b.unitProgress) b.unitProgress = {};
-      const parsed = nlgParseQty(b.qty);
-      b.unitProgress[key] = parsed.fleetTotal;
+      const isChase = key.startsWith('chase');
+      const maxLim = isChase
+        ? Math.max(0, Number(b.plannedChase) || 0)
+        : ((b.plannedTotal === 'Unlimited' || b.plannedTotal === 0) ? 10 : Math.max(1, Number(b.plannedTotal) || 7));
+      b.unitProgress[key] = maxLim;
+      if (key === 'fleetPackaged') b.finishedQty = maxLim;
+      if (key === 'chasePackaged') b.chaseFinished = maxLim;
+      if (typeof nlgRefreshQtyMatrixUI === 'function') nlgRefreshQtyMatrixUI(b);
       saveBatchesToStorage();
       renderMasterChecklist(b);
       renderFleetRows();
