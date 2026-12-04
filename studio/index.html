@@ -6930,25 +6930,21 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const laneBadge = document.getElementById('headerLaneBadge');
       if (!container) return;
 
-      const parsed = nlgParseQty(b.qty);
-      const totalUnits = parsed.total;
-      const fleetTotal = parsed.fleetTotal;
+      const regTotal = (b.plannedTotal === 'Unlimited' || b.plannedTotal === 0) ? 10 : Math.max(1, Number(b.plannedTotal) || 7);
+      const chaseTotal = Math.max(0, Number(b.plannedChase) || 0);
+      const totalUnits = regTotal + chaseTotal;
+      const fleetTotal = regTotal;
 
-      if (!b.unitProgress) {
-        const isDairy = String(b.model || '').toLowerCase().includes('dairy') || String(b.theme || '').toLowerCase().includes('freeze');
-        b.unitProgress = {
-          heroPrep: true,
-          heroDecal: true,
-          heroAssemble: true,
-          heroPhoto: isDairy ? false : Boolean(b.heroPhoto),
-          decalDesignDone: true,
-          fleetPrepped: isDairy ? 0 : 2,
-          fleetDecaled: 0,
-          fleetAssembled: 0,
-          fleetPackaged: 0
-        };
-      }
+      if (!b.unitProgress || typeof b.unitProgress !== 'object') b.unitProgress = {};
       const up = b.unitProgress;
+      up.fleetPrepped = Number(up.fleetPrepped) || 0;
+      up.fleetDecaled = Number(up.fleetDecaled) || 0;
+      up.fleetAssembled = Number(up.fleetAssembled) || 0;
+      up.fleetPackaged = Number(up.fleetPackaged) || 0;
+      up.chasePrepped = Number(up.chasePrepped) || 0;
+      up.chaseDecaled = Number(up.chaseDecaled) || 0;
+      up.chaseAssembled = Number(up.chaseAssembled) || 0;
+      up.chasePackaged = Number(up.chasePackaged) || 0;
       if (up.decalDesignDone === undefined) {
         up.decalDesignDone = Boolean(b.printZones || b.conceptData || up.fleetDecalsPrinted || up.decalsPrinted);
       }
