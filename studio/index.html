@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.13.0</title>
+  <title>Neon Llama Garage — Master Workshop v3.14.0</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -136,7 +136,7 @@
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.13.0 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.14.0 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -166,7 +166,7 @@
         <div>
           <div class="font-orbitron font-black text-white text-base tracking-wider flex items-center gap-2 flex-wrap">
             <span>NEON LLAMA</span> <span class="text-[var(--neon-cyan)] glow-cyan">WORKSHOP</span>
-            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.13.0 UNIVERSAL WIZARD</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.14.0 UNIVERSAL WIZARD</span>
             <button onclick="forceHardRefresh()" class="text-[10px] font-mono text-slate-400 hover:text-white underline cursor-pointer" title="Bypass browser cache">🔄 Clear Cache</button>
           </div>
           <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
@@ -2747,7 +2747,7 @@
     const AI_API_BASE = "https://neonllamagarage.com/api";
 
     // -------------------------------------------------------------
-    // UNIVERSAL CASTING DATABASE & 3-STEP WIZARD ENGINE (v3.13.0)
+    // UNIVERSAL CASTING DATABASE & 3-STEP WIZARD ENGINE (v3.14.0)
     // ZERO PLACEHOLDERS • ZERO STOCK PHOTOS • 100% LIVE AI
     // -------------------------------------------------------------
     const castingLibrary = {
@@ -13447,23 +13447,34 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     }
 
     let _nlgPkgDeployTarget = 'both';
-    async function nlgOpenPackageDeployModal(target = 'both') {
-      _nlgPkgDeployTarget = target;
-      const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
-      if (!b) return;
-      if (typeof openDeployModal === 'function') openDeployModal();
-      const copy = nlgBuildRuleBasedListingCopy(b, target);
-      const ebayInp = document.getElementById('deployEbayTitle');
-      if (ebayInp && !ebayInp.value.trim()) ebayInp.value = copy.ebayTitle;
-      const storyEl = document.getElementById('deployStoryInput');
-      if (storyEl && !storyEl.value.trim()) storyEl.value = copy.storyHtml;
-      const pkgReady = Math.max(0, Number(b.unitProgress?.fleetPackaged) || 0);
-      const badge = document.getElementById('deployChronosTimelineSummary');
-      if (badge) {
-        const crossLinkNote = (pkgReady > 0 && b.ebayItemId) ? '✅ Packaged Car In-Stock cross-link attached' : 'ℹ️ Card-Only listing (no active Packaged Car cross-link yet)';
-        badge.innerHTML = `<span class="text-cyan-300 font-bold">Target: ${target.toUpperCase()}</span> • ${crossLinkNote} • <button type="button" onclick="const b=workshopBatches.find(x=>x.id===currentActiveBatchId);if(b){const c=nlgBuildRuleBasedListingCopy(b,_nlgPkgDeployTarget);if(document.getElementById('deployEbayTitle'))document.getElementById('deployEbayTitle').value=c.ebayTitle;if(document.getElementById('deployStoryInput'))document.getElementById('deployStoryInput').value=c.storyHtml;}" class="underline text-cyan-300 hover:text-cyan-200 ml-1">↺ Regenerate from Rules</button> • <button type="button" onclick="nlgPublishPackageDrop(true)" class="underline text-amber-300 hover:text-amber-200 ml-1">🧪 Validate (Dry Run)</button> • <button type="button" onclick="nlgPublishPackageDrop(false)" class="underline text-emerald-300 hover:text-emerald-200 ml-1">🚀 Confirm & Publish Live</button>`;
+    window.nlgOpenPackageDeployModal = async function nlgOpenPackageDeployModal(target = 'both') {
+      try {
+        _nlgPkgDeployTarget = target;
+        const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
+        if (!b) { alert('No active batch selected.'); return; }
+        if (typeof openDeployModal === 'function') {
+          try { openDeployModal(); } catch (_) {}
+        }
+        const m = document.getElementById('deployModal');
+        if (m) {
+          m.classList.remove('hidden');
+          m.style.display = 'flex';
+        }
+        const copy = nlgBuildRuleBasedListingCopy(b, target);
+        const ebayInp = document.getElementById('deployEbayTitle');
+        if (ebayInp && !ebayInp.value.trim()) ebayInp.value = copy.ebayTitle;
+        const storyEl = document.getElementById('deployStoryInput');
+        if (storyEl && !storyEl.value.trim()) storyEl.value = copy.storyHtml;
+        const pkgReady = Math.max(0, Number(b.unitProgress?.fleetPackaged) || 0);
+        const badge = document.getElementById('deployChronosTimelineSummary');
+        if (badge) {
+          const crossLinkNote = (pkgReady > 0 && b.ebayItemId) ? '✅ Packaged Car In-Stock cross-link attached' : 'ℹ️ Card-Only listing (no active Packaged Car cross-link yet)';
+          badge.innerHTML = `<span class="text-cyan-300 font-bold">Target: ${target.toUpperCase()}</span> • ${crossLinkNote} • <button type="button" onclick="const b=workshopBatches.find(x=>x.id===currentActiveBatchId);if(b){const c=nlgBuildRuleBasedListingCopy(b,_nlgPkgDeployTarget);if(document.getElementById('deployEbayTitle'))document.getElementById('deployEbayTitle').value=c.ebayTitle;if(document.getElementById('deployStoryInput'))document.getElementById('deployStoryInput').value=c.storyHtml;}" class="underline text-cyan-300 hover:text-cyan-200 ml-1">↺ Regenerate from Rules</button> • <button type="button" onclick="nlgPublishPackageDrop(true)" class="underline text-amber-300 hover:text-amber-200 ml-1">🧪 Validate (Dry Run)</button> • <button type="button" onclick="nlgPublishPackageDrop(false)" class="underline text-emerald-300 hover:text-emerald-200 ml-1">🚀 Confirm & Publish Live</button>`;
+        }
+      } catch (err) {
+        alert('Error opening Deploy Modal: ' + (err?.message || err));
       }
-    }
+    };
 
     async function nlgPublishPackageDrop(dryRun = false) {
       const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
