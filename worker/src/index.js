@@ -756,16 +756,17 @@ export default {
             </ReturnPolicy>
             <PictureDetails>${cardPhotos.map((u) => `<PictureURL>${xmlEscape(u)}</PictureURL>`).join("")}</PictureDetails>
           </Item>`;
-          const resXml = await callEbayTradingApi(env, callName, itemXml);
-          const idMatch = resXml.match(/<ItemID>([^<]+)<\/ItemID>/);
-          if (idMatch && idMatch[1] && idMatch[1] !== "0") {
-            results.itemId = idMatch[1];
-            results.ebayUrl = `https://www.ebay.com/itm/${idMatch[1]}`;
+          const resObj = await callEbayTradingApi(env, callName, itemXml);
+          const itemId = extractXmlTag(resObj.xml, "ItemID");
+          if (resObj.warnings?.length) results.warnings.push(...resObj.warnings);
+          if (itemId && itemId !== "0") {
+            results.itemId = itemId;
+            results.ebayUrl = `https://www.ebay.com/itm/${itemId}`;
           }
-          if (!dryRun && idMatch && idMatch[1] && idMatch[1] !== "0") {
-            batch.cardOnlyEbayItemId = idMatch[1];
+          if (!dryRun && itemId && itemId !== "0") {
+            batch.cardOnlyEbayItemId = itemId;
             batch.unitProgress.cardsListed = 3;
-            results.cardItemId = idMatch[1];
+            results.cardItemId = itemId;
             results.cardsListed = 3;
           }
         }
@@ -817,16 +818,17 @@ export default {
             </ReturnPolicy>
             <PictureDetails>${carPhotos.map((u) => `<PictureURL>${xmlEscape(u)}</PictureURL>`).join("")}</PictureDetails>
           </Item>`;
-          const resXml = await callEbayTradingApi(env, callName, itemXml);
-          const idMatch = resXml.match(/<ItemID>([^<]+)<\/ItemID>/);
-          if (idMatch && idMatch[1] && idMatch[1] !== "0") {
-            results.itemId = idMatch[1];
-            results.ebayUrl = `https://www.ebay.com/itm/${idMatch[1]}`;
+          const resObj = await callEbayTradingApi(env, callName, itemXml);
+          const itemId = extractXmlTag(resObj.xml, "ItemID");
+          if (resObj.warnings?.length) results.warnings.push(...resObj.warnings);
+          if (itemId && itemId !== "0") {
+            results.itemId = itemId;
+            results.ebayUrl = `https://www.ebay.com/itm/${itemId}`;
           }
-          if (!dryRun && idMatch && idMatch[1] && idMatch[1] !== "0") {
-            batch.ebayItemId = idMatch[1];
+          if (!dryRun && itemId && itemId !== "0") {
+            batch.ebayItemId = itemId;
             batch.unitProgress.packagedListed = qty;
-            results.carItemId = idMatch[1];
+            results.carItemId = itemId;
             results.packagedListed = qty;
             // Inject live car cross-link into Card-Only listing if it exists
             if (batch.cardOnlyEbayItemId) {
