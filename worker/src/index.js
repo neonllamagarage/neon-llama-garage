@@ -541,6 +541,139 @@ export default {
     }
 
     // -------------------------------------------------------------------------
+    // 3B. PACKAGE-ONLY TWO-LISTING EBAY + STOREFRONT PUBLISHER
+    // -------------------------------------------------------------------------
+    if (url.pathname === "/api/deploy/publish-package-drop" && request.method === "POST") {
+      try {
+        if (!env.NLG_DB) return jsonResp({ success: false, error: "NLG_DB KV not bound" }, 503);
+        const body = await request.json();
+        const dropId = body.dropId || body.id;
+        if (!dropId) return jsonResp({ success: false, error: "Missing dropId" }, 400);
+
+        const target = body.target || "both"; // 'card' | 'car' | 'both'
+        const dryRun = Boolean(body.dryRun);
+        const batches = (await env.NLG_DB.get("batches_v1", "json")) || [];
+        let batch = batches.find((x) => x.id === dropId);
+        if (!batch) {
+          batch = { id: dropId, buildMode: "package", unitProgress: {} };
+          batches.push(batch);
+        }
+        batch.unitProgress = batch.unitProgress || {};
+        const packagedQty = Math.max(0, parseInt(body.packagedQty ?? batch.unitProgress.fleetPackaged ?? 0, 10) || 0);
+        const cardPrice = Number(body.cardPrice || batch.cardOnlyPrice || 14.99).toFixed(2);
+        const carPrice = Number(body.carPrice || batch.ebayPrice || batch.price || 59.99).toFixed(2);
+        const baseDesc = body.descriptionHtml || batch.storyHtml || `<p>Neon Llama Garage Custom Collector Release — ${xmlEscape(batch.theme || "")} ${xmlEscape(batch.model || "")}</p>`;
+
+        const collectR2 = (tags) => {
+          const out = [];
+          const pa = batch.pipelineAssets || {};
+          for (const t of tags) {
+            const v = pa[t];
+            if (Array.isArray(v)) v.forEach((u) => u && u.startsWith("https://") && !out.includes(u) && out.push(u));
+            else if (typeof v === "string" && v.startsWith("https://") && !out.includes(v)) out.push(v);
+          }
+          if (Array.isArray(batch.images)) {
+            for (const u of batch.images) {
+              if (typeof u === "string" && u.startsWith("https://") && tags.some((t) => u.toUpperCase().includes(t)) && !out.includes(u)) {
+                out.push(u);
+              }
+            }
+          }
+          return out.slice(0, 12);
+        };
+
+        const postalCode = String(env.EBAY_POSTAL_CODE || "76052").trim();
+        const locationText = String(env.EBAY_LOCATION || "Haslet, TX").trim();
+        const dispatchDays = parseInt(env.EBAY_DISPATCH_DAYS || "2", 10) || 2;
+        const results = { success: true, dryRun, target, cardItemId: batch.cardOnlyEbayItemId || null, carItemId: batch.ebayItemId || null, cardsListed: batch.unitProgress.cardsListed || 0, packagedListed: batch.unitProgress.packagedListed || 0 };
+
+        // 1. Card-Only Listing (CategoryID 183054, Quantity 3)
+        if (target === "card" || target === "both") {
+          const cardPhotos = collectR2(["IMG_CARD_F", "IMG_CARD_R", "IMG_GLORY"]);
+          if (cardPhotos.length === 0) return jsonResp({ success: false, error: "Card-Only listing requires IMG_CARD_F / IMG_CARD_R public R2 HTTPS URLs." }, 400);
+          const cardTitle = String(body.cardTitle || batch.cardTitle || `${batch.theme || "Custom"} ${batch.model || "Car"} Collector Card Only`).slice(0, 80);
+          const activeCarId = packagedQty > 0 && batch.ebayItemId ? batch.ebayItemId : null;
+          const cardDesc = buildCardDescriptionWithCarLink(baseDesc, activeCarId);
+          const isRevise = Boolean(!dryRun && batch.cardOnlyEbayItemId);
+          const callName = dryRun ? "VerifyAddFixedPriceItem" : (isRevise ? "ReviseFixedPriceItem" : "AddFixedPriceItem");
+          const itemXml = `<Item>
+            ${isRevise ? `<ItemID>${xmlEscape(batch.cardOnlyEbayItemId)}</ItemID>` : ""}
+            <Title>${xmlEscape(cardTitle)}</Title>
+            <Description><![CDATA[${cardDesc}]]></Description>
+            <PrimaryCategory><CategoryID>183054</CategoryID></PrimaryCategory>
+            <StartPrice currencyID="USD">${cardPrice}</StartPrice>
+            <Quantity>3</Quantity>
+            <Country>US</Country>
+            <Currency>USD</Currency>
+            <Location>${xmlEscape(locationText)}</Location>
+            <PostalCode>${xmlEscape(postalCode)}</PostalCode>
+            <DispatchTimeMax>${dispatchDays}</DispatchTimeMax>
+            <ListingDuration>GTC</ListingDuration>
+            <ListingType>FixedPriceItem</ListingType>
+            <ConditionID>1000</ConditionID>
+            <PictureDetails>${cardPhotos.map((u) => `<PictureURL>${xmlEscape(u)}</PictureURL>`).join("")}</PictureDetails>
+          </Item>`;
+          const resXml = await callEbayTradingApi(env, callName, itemXml);
+          const idMatch = resXml.match(/<ItemID>([^<]+)<\/ItemID>/);
+          if (!dryRun && idMatch && idMatch[1]) {
+            batch.cardOnlyEbayItemId = idMatch[1];
+            batch.unitProgress.cardsListed = 3;
+            results.cardItemId = idMatch[1];
+            results.cardsListed = 3;
+          }
+        }
+
+        // 2. Packaged Car Listing (CategoryID 222, Quantity Math.min(3, packagedQty))
+        if ((target === "car" || target === "both") && packagedQty > 0) {
+          const carPhotos = collectR2(["IMG_PKG_F", "IMG_PKG_ANG2", "IMG_PKG_ANG3", "IMG_GLORY"]);
+          if (carPhotos.length === 0) return jsonResp({ success: false, error: "Packaged Car listing requires IMG_PKG_F / IMG_GLORY public R2 HTTPS URLs." }, 400);
+          const carTitle = String(body.carTitle || batch.ebayTitle || `${batch.theme || "Custom"} ${batch.model || "Car"} Packaged 1/64`).slice(0, 80);
+          const carDesc = `${buildWithCarCrossLinkBanner(batch.cardOnlyEbayItemId)}\n${baseDesc}`;
+          const qty = Math.min(3, packagedQty);
+          const isRevise = Boolean(!dryRun && batch.ebayItemId);
+          const callName = dryRun ? "VerifyAddFixedPriceItem" : (isRevise ? "ReviseFixedPriceItem" : "AddFixedPriceItem");
+          const itemXml = `<Item>
+            ${isRevise ? `<ItemID>${xmlEscape(batch.ebayItemId)}</ItemID>` : ""}
+            <Title>${xmlEscape(carTitle)}</Title>
+            <Description><![CDATA[${carDesc}]]></Description>
+            <PrimaryCategory><CategoryID>222</CategoryID></PrimaryCategory>
+            <StartPrice currencyID="USD">${carPrice}</StartPrice>
+            <Quantity>${qty}</Quantity>
+            <Country>US</Country>
+            <Currency>USD</Currency>
+            <Location>${xmlEscape(locationText)}</Location>
+            <PostalCode>${xmlEscape(postalCode)}</PostalCode>
+            <DispatchTimeMax>${dispatchDays}</DispatchTimeMax>
+            <ListingDuration>GTC</ListingDuration>
+            <ListingType>FixedPriceItem</ListingType>
+            <ConditionID>1000</ConditionID>
+            <PictureDetails>${carPhotos.map((u) => `<PictureURL>${xmlEscape(u)}</PictureURL>`).join("")}</PictureDetails>
+          </Item>`;
+          const resXml = await callEbayTradingApi(env, callName, itemXml);
+          const idMatch = resXml.match(/<ItemID>([^<]+)<\/ItemID>/);
+          if (!dryRun && idMatch && idMatch[1]) {
+            batch.ebayItemId = idMatch[1];
+            batch.unitProgress.packagedListed = qty;
+            results.carItemId = idMatch[1];
+            results.packagedListed = qty;
+            // Inject live car cross-link into Card-Only listing if it exists
+            if (batch.cardOnlyEbayItemId) {
+              const updatedCardDesc = buildCardDescriptionWithCarLink(baseDesc, batch.ebayItemId);
+              await callEbayTradingApi(env, "ReviseFixedPriceItem", `<Item><ItemID>${xmlEscape(batch.cardOnlyEbayItemId)}</ItemID><Description><![CDATA[${updatedCardDesc}]]></Description></Item>`).catch(() => {});
+            }
+          }
+        }
+
+        if (!dryRun) {
+          await env.NLG_DB.put("batches_v1", JSON.stringify(batches));
+        }
+        return jsonResp(results);
+      } catch (err) {
+        return jsonResp({ success: false, error: err.message }, 500);
+      }
+    }
+
+    // -------------------------------------------------------------------------
     // 4. 1-CLICK DEPLOY DROP + DRIVE->R2 PROMOTION + STRIPE + CHRONOS SCHEDULE
     // -------------------------------------------------------------------------
     if (url.pathname === "/api/deploy-drop" && request.method === "POST") {
@@ -1636,6 +1769,33 @@ async function syncActiveEbayOrders(env, batches, now) {
     processedOrdersChanged = true;
     ebaySalesProcessed++;
     batchesChanged = true;
+
+    // Package-Only Card-Only Sale (evergreen Qty 3 reset)
+    if (batch.buildMode === "package" && batch.cardOnlyEbayItemId && String(sale.itemId) === String(batch.cardOnlyEbayItemId)) {
+      batch.unitProgress = batch.unitProgress || {};
+      batch.unitProgress.cardsSold = (parseInt(batch.unitProgress.cardsSold ?? 0, 10) || 0) + sale.qtyPurchased;
+      batch.unitProgress.cardsListed = 3;
+      await reviseEbayQuantity(env, batch.cardOnlyEbayItemId, 3).catch(() => {});
+      continue;
+    }
+
+    // Package-Only Packaged Car Sale (decrement fleetPackaged & packagedListed, end & strip cross-link if 0)
+    if (batch.buildMode === "package" && batch.ebayItemId && String(sale.itemId) === String(batch.ebayItemId)) {
+      batch.unitProgress = batch.unitProgress || {};
+      const remPkg = Math.max(0, (parseInt(batch.unitProgress.fleetPackaged ?? 0, 10) || 0) - sale.qtyPurchased);
+      batch.unitProgress.fleetPackaged = remPkg;
+      batch.unitProgress.packagedSold = (parseInt(batch.unitProgress.packagedSold ?? 0, 10) || 0) + sale.qtyPurchased;
+      batch.unitProgress.packagedListed = Math.min(3, remPkg);
+      if (remPkg <= 0) {
+        await endEbayListing(env, batch.ebayItemId, "NotAvailable").catch(() => {});
+        batch.ebayItemId = "";
+        if (batch.cardOnlyEbayItemId) {
+          const strippedDesc = buildCardDescriptionWithCarLink(batch.storyHtml || "", null);
+          await callEbayTradingApi(env, "ReviseFixedPriceItem", `<Item><ItemID>${xmlEscape(batch.cardOnlyEbayItemId)}</ItemID><Description><![CDATA[${strippedDesc}]]></Description></Item>`).catch(() => {});
+        }
+      }
+      continue;
+    }
 
     const prevStock = Math.max(0, parseInt(batch.totalStock ?? 1, 10) || 1);
     const remaining = Math.max(0, prevStock - sale.qtyPurchased);
@@ -2783,6 +2943,13 @@ export function buildWithCarCrossLinkBanner(cardOnlyItemId) {
   Get just the print-to-order custom card (no car included) for <strong>$13.99 + $2 Shipping</strong>:<br/>
   <a href="https://www.ebay.com/itm/${xmlEscape(cardOnlyItemId)}" style="color: #ff2a85; font-weight: bold; text-decoration: underline;">👉 Click here to view the Card-Only Listing</a>
 </div>`;
+}
+
+export function buildCardDescriptionWithCarLink(baseHtml, carItemId) {
+  const cleaned = String(baseHtml || "").replace(/<!--\s*NLG_CAR_CROSSLINK_START\s*-->[\s\S]*?<!--\s*NLG_CAR_CROSSLINK_END\s*-->/g, "").trim();
+  if (!carItemId) return cleaned;
+  const callout = `<!-- NLG_CAR_CROSSLINK_START --><div style="border:2px solid #00f0ff;background:#12121a;color:#ffffff;padding:14px;border-radius:8px;margin-bottom:18px;font-family:Arial,sans-serif;"><strong>🔥 Packaged Car In-Stock!</strong><br/>Want the complete sealed car + custom card? <a href="https://www.ebay.com/itm/${xmlEscape(carItemId)}" style="color:#00f0ff;font-weight:bold;text-decoration:underline;">👉 View the Packaged Car Listing on eBay</a></div><!-- NLG_CAR_CROSSLINK_END -->`;
+  return `${callout}\n${cleaned}`;
 }
 
 export function buildCardOnlyEbayHtml(design, settings = {}) {
