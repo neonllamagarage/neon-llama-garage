@@ -1,5 +1,5 @@
 # NLG STUDIO SNAPSHOT
-Generated: 2026-12-05T13:42:07.781Z
+Generated: 2026-12-05T13:51:19.753Z
 
 
 ================================================================================
@@ -14,7 +14,7 @@ FILE: studio/index.html
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.8.0</title>
+  <title>Neon Llama Garage — Master Workshop v3.9.0</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -143,7 +143,7 @@ FILE: studio/index.html
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.8.0 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.9.0 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -173,7 +173,7 @@ FILE: studio/index.html
         <div>
           <div class="font-orbitron font-black text-white text-base tracking-wider flex items-center gap-2 flex-wrap">
             <span>NEON LLAMA</span> <span class="text-[var(--neon-cyan)] glow-cyan">WORKSHOP</span>
-            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.8.0 UNIVERSAL WIZARD</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.9.0 UNIVERSAL WIZARD</span>
             <button onclick="forceHardRefresh()" class="text-[10px] font-mono text-slate-400 hover:text-white underline cursor-pointer" title="Bypass browser cache">🔄 Clear Cache</button>
           </div>
           <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
@@ -505,14 +505,6 @@ FILE: studio/index.html
                   <div id="dispQtyLeft" class="font-bold text-xs text-pink-300">10</div>
                 </div>
               </div>
-              <div class="flex items-center justify-between gap-1.5 pt-1">
-                <button type="button" onclick="nlgQuickQtyAction(currentActiveBatchId, 'done')" class="flex-1 py-1.5 px-2 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/50 text-emerald-300 font-orbitron font-bold text-[10px] transition active:scale-95">
-                  ✅ +1 UNIT DONE
-                </button>
-                <button type="button" onclick="nlgQuickQtyAction(currentActiveBatchId, 'sold')" class="flex-1 py-1.5 px-2 rounded-lg bg-amber-600/20 hover:bg-amber-600/40 border border-amber-500/50 text-amber-300 font-orbitron font-bold text-[10px] transition active:scale-95">
-                  💰 +1 MARK SOLD
-                </button>
-              </div>
 
               <!-- CHASE QTY TRACKING ROW -->
               <div id="nlgChaseQtyRow" class="pt-2 border-t border-slate-800/80 space-y-1.5">
@@ -538,14 +530,6 @@ FILE: studio/index.html
                     <span class="text-[8px] text-slate-500 block uppercase">5. Left to Make</span>
                     <div id="dispChaseLeft" class="font-bold text-xs text-pink-300">1</div>
                   </div>
-                </div>
-                <div class="flex items-center justify-between gap-1.5">
-                  <button type="button" onclick="nlgQuickChaseAction(currentActiveBatchId, 'done')" class="flex-1 py-1 px-2 rounded-lg bg-emerald-950/60 hover:bg-emerald-800/50 border border-emerald-500/40 text-emerald-300 font-orbitron font-bold text-[9px] transition active:scale-95">
-                    ✅ +1 CHASE DONE
-                  </button>
-                  <button type="button" onclick="nlgQuickChaseAction(currentActiveBatchId, 'sold')" class="flex-1 py-1 px-2 rounded-lg bg-amber-950/60 hover:bg-amber-800/50 border border-amber-500/40 text-amber-300 font-orbitron font-bold text-[9px] transition active:scale-95">
-                    💰 +1 CHASE SOLD
-                  </button>
                 </div>
               </div>
               <input type="hidden" id="inputBatchQty" value="10 Plan • 0 Avail" />
@@ -2767,7 +2751,7 @@ FILE: studio/index.html
     const AI_API_BASE = "https://neonllamagarage.com/api";
 
     // -------------------------------------------------------------
-    // UNIVERSAL CASTING DATABASE & 3-STEP WIZARD ENGINE (v3.8.0)
+    // UNIVERSAL CASTING DATABASE & 3-STEP WIZARD ENGINE (v3.9.0)
     // ZERO PLACEHOLDERS • ZERO STOCK PHOTOS • 100% LIVE AI
     // -------------------------------------------------------------
     const castingLibrary = {
@@ -5705,14 +5689,6 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
                     <input type="number" min="0" value="${Number(upPkg.cardsSold) || 0}" onchange="nlgSetPkgMetric('cardsSold', this.value)" class="w-full bg-transparent text-center font-bold text-xs text-amber-300 outline-none" />
                   </div>
                 </div>
-                <div class="grid grid-cols-2 gap-1.5">
-                  <button type="button" onclick="nlgAdjPkgMetric('cardsPrinted', 1)" class="w-full py-1.5 px-2 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/50 text-emerald-300 font-orbitron font-bold text-[10px] transition active:scale-95">
-                    🖨️ +1 CARD PRINTED
-                  </button>
-                  <button type="button" onclick="nlgAdjPkgMetric('cardsSold', 1)" class="w-full py-1.5 px-2 rounded-lg bg-amber-600/20 hover:bg-amber-600/40 border border-amber-500/50 text-amber-300 font-orbitron font-bold text-[10px] transition active:scale-95">
-                    💰 +1 CARD SOLD
-                  </button>
-                </div>
               </div>
               <!-- ROW B: PACKAGED CAR (CARD + DONOR CAR) -->
               <div class="bg-slate-950/80 border border-purple-500/25 rounded-xl p-2.5 space-y-2">
@@ -5734,17 +5710,6 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
                     <label class="text-[8px] text-amber-400 block uppercase">4. Sold</label>
                     <input type="number" min="0" value="${Number(upPkg.packagedSold) || 0}" onchange="nlgSetPkgMetric('packagedSold', this.value)" class="w-full bg-transparent text-center font-bold text-xs text-amber-300 outline-none" />
                   </div>
-                </div>
-                <div class="grid grid-cols-3 gap-1.5">
-                  <button type="button" onclick="nlgAdjPkgMetric('donorCarsOnHand', 1)" class="w-full py-1.5 px-2 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/40 border border-cyan-500/50 text-cyan-300 font-orbitron font-bold text-[10px] transition active:scale-95">
-                    🚗 +1 DONOR CAR
-                  </button>
-                  <button type="button" onclick="if(typeof nlgSealPkgCar==='function'){nlgSealPkgCar();}else{const b=workshopBatches.find(x=>x.id===currentActiveBatchId);if(b){b.unitProgress=b.unitProgress||{};if((Number(b.unitProgress.donorCarsOnHand)||0)>0)b.unitProgress.donorCarsOnHand--;b.unitProgress.fleetPackaged=(Number(b.unitProgress.fleetPackaged)||0)+1;saveBatchesToStorage();if(typeof nlgSsotUpsertDrop==='function')nlgSsotUpsertDrop(b);renderFleetRows();renderMasterChecklist(b);}}" class="w-full py-1.5 px-2 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/50 text-emerald-300 font-orbitron font-bold text-[10px] transition active:scale-95">
-                    📦 +1 SEALED
-                  </button>
-                  <button type="button" onclick="nlgAdjPkgMetric('packagedSold', 1)" class="w-full py-1.5 px-2 rounded-lg bg-amber-600/20 hover:bg-amber-600/40 border border-amber-500/50 text-amber-300 font-orbitron font-bold text-[10px] transition active:scale-95">
-                    💰 +1 PKG SOLD
-                  </button>
                 </div>
               </div>
             `;
@@ -6336,6 +6301,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
               </div>
               <span class="text-[8px] font-mono font-bold text-slate-300 truncate w-full mt-1" title="${it.label}">${it.label}</span>
             </button>
+            <button type="button" onclick="event.stopPropagation(); nlgOpenPhotoCropper('${safeUrl}', '', '${safeLabel}')" title="Crop Photo" class="absolute -top-1 -left-1 w-4 h-4 rounded-full bg-cyan-950/95 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/60 text-[8px] font-bold flex items-center justify-center shadow-md opacity-85 group-hover:opacity-100 transition">✂️</button>
             <button type="button" onclick="event.stopPropagation(); nlgDeleteFilmstripAsset('${safeUrl}', '${safeLabel}')" title="Remove Tag / Delete File" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-950/95 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/60 text-[9px] font-bold flex items-center justify-center shadow-md opacity-85 group-hover:opacity-100 transition">✕</button>
           </div>
         `;
@@ -12319,7 +12285,13 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (choice !== '1' && choice !== '2') return;
       const deleteRemoteFile = (choice === '2');
 
-      // 1. Unmap from pipelineAssets, assets, R2_Media_Cache, images, driveFiles
+      // 1. Track in session deletedMedia/deletedSteps so background polling never snaps back
+      window._nlgDeletedMediaByBatch = window._nlgDeletedMediaByBatch || {};
+      window._nlgDeletedStepsByBatch = window._nlgDeletedStepsByBatch || {};
+      (window._nlgDeletedMediaByBatch[b.id] = window._nlgDeletedMediaByBatch[b.id] || new Set()).add(url);
+      (window._nlgDeletedStepsByBatch[b.id] = window._nlgDeletedStepsByBatch[b.id] || new Set()).add(`MEDIA_DONE_${tag}`);
+
+      // Unmap from pipelineAssets, assets, R2_Media_Cache, images, driveFiles
       if (b.pipelineAssets && b.pipelineAssets[tag]) {
         if (Array.isArray(b.pipelineAssets[tag])) b.pipelineAssets[tag] = b.pipelineAssets[tag].filter(u => u !== url);
         else if (b.pipelineAssets[tag] === url) delete b.pipelineAssets[tag];
@@ -12390,7 +12362,12 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (choice !== '1' && choice !== '2') return;
       const deleteRemoteFile = (choice === '2');
 
-      // 1. Remove from b.images, pipelineAssets, assets, r2MediaCache
+      // 1. Track in session deletedMedia/deletedSteps so background polling never snaps back
+      window._nlgDeletedMediaByBatch = window._nlgDeletedMediaByBatch || {};
+      window._nlgDeletedStepsByBatch = window._nlgDeletedStepsByBatch || {};
+      (window._nlgDeletedMediaByBatch[b.id] = window._nlgDeletedMediaByBatch[b.id] || new Set()).add(url);
+
+      // Remove from b.images, pipelineAssets, assets, r2MediaCache
       if (Array.isArray(b.images)) b.images = b.images.filter(u => u !== url);
       if (b.pipelineAssets && typeof b.pipelineAssets === 'object') {
         Object.keys(b.pipelineAssets).forEach(k => {
@@ -12879,7 +12856,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         Tags: b.tags || '',
         Drive_Folder: b.driveFolderUrl || b.folderUrl || '',
         Hero_Image: (b.hero && new RegExp('^https?://', 'i').test(b.hero)) ? b.hero : '',
-        R2_Media_Cache: Array.isArray(b.images) && b.images.length ? JSON.stringify(b.images) : '',
+        R2_Media_Cache: Array.isArray(b.images) ? JSON.stringify(b.images) : '[]',
         BOM_JSON: JSON.stringify({ car: b.carCost ?? 1.5, wheels: b.whlCost ?? 3, overhead: b.ovhCost ?? 2 }),
         Social_Copy_JSON: b.socialCopy ? JSON.stringify(b.socialCopy) : '',
         Mode: isPkg ? 'Package Only' : 'Full Custom',
@@ -13029,8 +13006,20 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
               _nlgCardLayersCache[lKey] = cardLayout;
               try { localStorage.setItem(lKey, JSON.stringify(cardLayout)); } catch (_) {}
             }
-            const imgs = (() => { try { return d.R2_Media_Cache ? JSON.parse(d.R2_Media_Cache) : []; } catch(_) { return []; } })();
-            const completedSteps = (() => { try { return d.Completed_Steps_JSON ? JSON.parse(d.Completed_Steps_JSON) : []; } catch(_) { return []; } })();
+            const _delMedia = (window._nlgDeletedMediaByBatch && window._nlgDeletedMediaByBatch[d.Drop_ID]) || null;
+            const _delSteps = (window._nlgDeletedStepsByBatch && window._nlgDeletedStepsByBatch[d.Drop_ID]) || null;
+            const imgs = (() => {
+              try {
+                const arr = d.R2_Media_Cache ? JSON.parse(d.R2_Media_Cache) : [];
+                return _delMedia ? arr.filter(u => !_delMedia.has(u)) : arr;
+              } catch(_) { return []; }
+            })();
+            const completedSteps = (() => {
+              try {
+                const arr = d.Completed_Steps_JSON ? JSON.parse(d.Completed_Steps_JSON) : [];
+                return _delSteps ? arr.filter(s => !_delSteps.has(s)) : arr;
+              } catch(_) { return []; }
+            })();
             const unitProgress = (() => { try { return d.Unit_Progress_JSON ? JSON.parse(d.Unit_Progress_JSON) : {}; } catch(_) { return {}; } })();
             const socialCopy = (() => { try { return d.Social_Copy_JSON ? JSON.parse(d.Social_Copy_JSON) : undefined; } catch(_) { return undefined; } })();
             const isPkg = String(d.Mode || '').toLowerCase().includes('package');
@@ -13094,6 +13083,192 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       }
     }
     document.addEventListener('DOMContentLoaded', () => { nlgSsotPullFromSheet(); });
+  </script>
+
+  <!-- INTERACTIVE PHOTO CROPPER MODAL -->
+  <div id="nlgPhotoCropModal" class="hidden fixed inset-0 bg-black/90 backdrop-blur-md z-[95] flex items-center justify-center p-4">
+    <div class="bg-[#0b101d] border border-cyan-500/40 rounded-2xl w-full max-w-2xl p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <div class="flex items-center gap-2">
+          <span class="text-cyan-400 text-base">✂️</span>
+          <h3 class="font-orbitron font-bold text-sm text-white">Photo Cropper <span id="nlgCropLabel" class="text-xs font-mono text-cyan-300 ml-1"></span></h3>
+        </div>
+        <button type="button" onclick="document.getElementById('nlgPhotoCropModal').classList.add('hidden')" class="text-slate-400 hover:text-white font-bold text-sm px-2 py-1 rounded">✕</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+        <span class="text-slate-400 mr-1">Aspect:</span>
+        <button type="button" onclick="nlgSetCropAspect('free')" class="px-2 py-1 rounded bg-slate-800 hover:bg-cyan-900/60 text-slate-200 border border-slate-700">Free</button>
+        <button type="button" onclick="nlgSetCropAspect('4:5')" class="px-2 py-1 rounded bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 border border-cyan-500/50 font-bold">4:5 Portrait (Card/eBay)</button>
+        <button type="button" onclick="nlgSetCropAspect('1:1')" class="px-2 py-1 rounded bg-slate-800 hover:bg-cyan-900/60 text-slate-200 border border-slate-700">1:1 Square</button>
+        <button type="button" onclick="nlgSetCropAspect('3:4')" class="px-2 py-1 rounded bg-slate-800 hover:bg-cyan-900/60 text-slate-200 border border-slate-700">3:4</button>
+        <div class="ml-auto flex items-center gap-2">
+          <span class="text-slate-400">Zoom:</span>
+          <input id="nlgCropZoom" type="range" min="1" max="3" step="0.05" value="1" oninput="nlgDrawCropCanvas()" class="w-24 accent-cyan-400" />
+        </div>
+      </div>
+      <div class="relative bg-black rounded-xl border border-slate-800 overflow-hidden flex items-center justify-center" style="height: 380px;">
+        <canvas id="nlgCropCanvas" width="600" height="380" class="max-w-full max-h-full cursor-move"></canvas>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" onclick="document.getElementById('nlgPhotoCropModal').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-orbitron font-bold text-xs">Cancel</button>
+        <button type="button" id="btnSaveCroppedPhoto" onclick="nlgSaveCroppedPhoto()" class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-orbitron font-bold text-xs shadow-lg">💾 Save Cropped Photo</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    const _nlgCropState = { url: '', slotTag: '', label: '', img: null, aspect: '4:5', zoom: 1, box: { x: 120, y: 30, w: 256, h: 320 }, dragging: false, startX: 0, startY: 0 };
+
+    function nlgOpenPhotoCropper(url, slotTag, label) {
+      if (!url) return;
+      _nlgCropState.url = url;
+      _nlgCropState.slotTag = slotTag || '';
+      _nlgCropState.label = label || 'Photo';
+      _nlgCropState.zoom = 1;
+      const zoomEl = document.getElementById('nlgCropZoom');
+      if (zoomEl) zoomEl.value = '1';
+      const lblEl = document.getElementById('nlgCropLabel');
+      if (lblEl) lblEl.innerText = label ? `— ${label}` : '';
+      document.getElementById('nlgPhotoCropModal')?.classList.remove('hidden');
+
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        _nlgCropState.img = img;
+        nlgSetCropAspect('4:5');
+      };
+      img.onerror = () => {
+        if (typeof showToast === 'function') showToast('Could not load image for cropping (CORS)', '⚠️');
+      };
+      img.src = url;
+    }
+
+    function nlgSetCropAspect(aspect) {
+      _nlgCropState.aspect = aspect;
+      const canvas = document.getElementById('nlgCropCanvas');
+      if (!canvas) return;
+      const cw = canvas.width, ch = canvas.height;
+      let w = cw * 0.7, h = ch * 0.85;
+      if (aspect === '4:5') { h = ch * 0.85; w = h * 0.8; }
+      else if (aspect === '1:1') { h = Math.min(cw, ch) * 0.8; w = h; }
+      else if (aspect === '3:4') { h = ch * 0.85; w = h * 0.75; }
+      _nlgCropState.box = { x: (cw - w) / 2, y: (ch - h) / 2, w, h };
+      nlgDrawCropCanvas();
+    }
+
+    function nlgDrawCropCanvas() {
+      const canvas = document.getElementById('nlgCropCanvas');
+      if (!canvas || !_nlgCropState.img) return;
+      const ctx = canvas.getContext('2d');
+      const cw = canvas.width, ch = canvas.height;
+      const zoom = parseFloat(document.getElementById('nlgCropZoom')?.value || '1') || 1;
+      _nlgCropState.zoom = zoom;
+
+      ctx.clearRect(0, 0, cw, ch);
+      const img = _nlgCropState.img;
+      const scale = Math.min(cw / img.width, ch / img.height) * zoom;
+      const dw = img.width * scale, dh = img.height * scale;
+      const dx = (cw - dw) / 2, dy = (ch - dh) / 2;
+      ctx.drawImage(img, dx, dy, dw, dh);
+
+      // Darken outside crop box
+      const b = _nlgCropState.box;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.fillRect(0, 0, cw, b.y);
+      ctx.fillRect(0, b.y + b.h, cw, ch - (b.y + b.h));
+      ctx.fillRect(0, b.y, b.x, b.h);
+      ctx.fillRect(b.x + b.w, b.y, cw - (b.x + b.w), b.h);
+
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+    }
+
+    (function initCropDrag() {
+      const canvas = document.getElementById('nlgCropCanvas');
+      if (!canvas) return;
+      canvas.addEventListener('mousedown', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+        const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+        _nlgCropState.dragging = true;
+        _nlgCropState.startX = x - _nlgCropState.box.x;
+        _nlgCropState.startY = y - _nlgCropState.box.y;
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!_nlgCropState.dragging) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+        const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+        _nlgCropState.box.x = Math.max(0, Math.min(canvas.width - _nlgCropState.box.w, x - _nlgCropState.startX));
+        _nlgCropState.box.y = Math.max(0, Math.min(canvas.height - _nlgCropState.box.h, y - _nlgCropState.startY));
+        nlgDrawCropCanvas();
+      });
+      window.addEventListener('mouseup', () => { _nlgCropState.dragging = false; });
+    })();
+
+    async function nlgSaveCroppedPhoto() {
+      const canvas = document.getElementById('nlgCropCanvas');
+      const btn = document.getElementById('btnSaveCroppedPhoto');
+      if (!canvas || !_nlgCropState.img) return;
+      if (btn) { btn.disabled = true; btn.innerText = '⏳ Saving...'; }
+      try {
+        const img = _nlgCropState.img;
+        const cw = canvas.width, ch = canvas.height;
+        const scale = Math.min(cw / img.width, ch / img.height) * _nlgCropState.zoom;
+        const dw = img.width * scale, dh = img.height * scale;
+        const dx = (cw - dw) / 2, dy = (ch - dh) / 2;
+        const b = _nlgCropState.box;
+        const sx = Math.max(0, (b.x - dx) / scale);
+        const sy = Math.max(0, (b.y - dy) / scale);
+        const sw = Math.min(img.width - sx, b.w / scale);
+        const sh = Math.min(img.height - sy, b.h / scale);
+
+        const out = document.createElement('canvas');
+        out.width = Math.max(100, Math.round(sw));
+        out.height = Math.max(100, Math.round(sh));
+        out.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, out.width, out.height);
+        const dataUrl = out.toDataURL('image/jpeg', 0.92);
+
+        const batch = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
+        if (batch) {
+          let finalUrl = dataUrl;
+          const workerBase = (typeof AI_API_BASE === 'string' && AI_API_BASE) ? AI_API_BASE.replace(/\/api$/, '') : 'https://neonllamagarage.com';
+          try {
+            const upRes = await fetch(`${workerBase}/api/media/upload`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                batchId: batch.id,
+                slotTag: _nlgCropState.slotTag || 'CROPPED',
+                dataUrl,
+                filename: `${_nlgCropState.slotTag || 'CROPPED'}_${Date.now()}.jpg`
+              })
+            });
+            if (upRes.ok) {
+              const upJson = await upRes.json();
+              if (upJson && upJson.url) finalUrl = upJson.url;
+            }
+          } catch (_) {}
+
+          if (Array.isArray(batch.images)) {
+            const idx = batch.images.indexOf(_nlgCropState.url);
+            if (idx >= 0) batch.images[idx] = finalUrl;
+            else batch.images.push(finalUrl);
+          } else {
+            batch.images = [finalUrl];
+          }
+          if (batch.hero === _nlgCropState.url) batch.hero = finalUrl;
+          if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+          if (typeof nlgSsotUpsertDrop === 'function') await nlgSsotUpsertDrop(batch);
+          if (typeof nlgRenderHeroFilmstrip === 'function') nlgRenderHeroFilmstrip(batch);
+          if (typeof nlgRenderAssetDrawer === 'function') await nlgRenderAssetDrawer(batch);
+          if (typeof showToast === 'function') showToast('Cropped photo saved!', '✂️');
+        }
+        document.getElementById('nlgPhotoCropModal')?.classList.add('hidden');
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = '💾 Save Cropped Photo'; }
+      }
+    }
   </script>
 </body>
 </html>
