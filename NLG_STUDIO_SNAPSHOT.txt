@@ -1,5 +1,5 @@
 # NLG STUDIO SNAPSHOT
-Generated: 2026-12-05T15:08:53.099Z
+Generated: 2026-12-05T15:11:35.034Z
 
 
 ================================================================================
@@ -5534,7 +5534,15 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         let statusBadge = `<span class="text-cyan-400 font-bold">NEXT: STEP ${b.currentStep}</span>`;
         if (b.section === 'active') {
           badgeColor = 'text-emerald-300 border-emerald-400';
-          statusBadge = `<span class="text-emerald-400 font-bold">● LIVE ON STORE</span>`;
+          if (b.buildMode === 'package' || String(b.mode || '').toLowerCase().includes('package')) {
+            const cLive = (Number(b.unitProgress?.cardsListed) || 0) > 0 || Boolean(b.cardOnlyEbayItemId);
+            const pLive = (Number(b.unitProgress?.packagedListed) || 0) > 0 || Boolean(b.ebayItemId);
+            const cardBadge = cLive ? '<span class="text-cyan-300 font-bold">🃏 CARD LIVE</span>' : '';
+            const carBadge = pLive ? '<span class="text-emerald-400 font-bold">📦 CAR LIVE</span>' : '<span class="text-amber-400 font-bold">⚠️ CAR OOO</span>';
+            statusBadge = [cardBadge, carBadge].filter(Boolean).join(' • ');
+          } else {
+            statusBadge = `<span class="text-emerald-400 font-bold">● LIVE ON STORE</span>`;
+          }
         } else if (b.section === 'vault') {
           badgeColor = 'text-purple-300 border-purple-400';
           statusBadge = `<span class="text-purple-400 font-bold">VAULT ARCHIVED</span>`;
@@ -13701,10 +13709,14 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           if (target === 'card' && itemId) {
             b.cardOnlyEbayItemId = itemId;
             b.unitProgress.cardsListed = data.cardsListed || 3;
+            b.section = 'active';
+            b.status = 'Active';
           }
           if (target === 'car' && itemId) {
             b.ebayItemId = itemId;
             b.unitProgress.packagedListed = data.packagedListed || qtyVal;
+            b.section = 'active';
+            b.status = 'Active';
           }
           if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
           if (typeof nlgSsotUpsertDrop === 'function') await nlgSsotUpsertDrop(b);
