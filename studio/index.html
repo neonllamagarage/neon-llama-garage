@@ -5504,7 +5504,15 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
       // Group and sort into production lanes
       const activeBatches = workshopBatches.filter(b => b.section === 'active');
-      const wipBatches = workshopBatches.filter(b => b.section === 'wip').sort((a,b) => b.progress - a.progress || b.currentStep - a.currentStep);
+      const wipBatches = workshopBatches.filter(b => b.section === 'wip').sort((a, b) => {
+        const pa = Number(a.progress) || 0;
+        const pb = Number(b.progress) || 0;
+        if (pb !== pa) return pb - pa;
+        const sa = Array.isArray(a.completedSteps) ? a.completedSteps.length : 0;
+        const sb = Array.isArray(b.completedSteps) ? b.completedSteps.length : 0;
+        if (sb !== sa) return sb - sa;
+        return (Number(b.currentStep) || 0) - (Number(a.currentStep) || 0);
+      });
       const ideaBatches = workshopBatches.filter(b => b.section === 'ideas' || b.section === 'idea');
       const vaultBatches = workshopBatches.filter(b => b.section === 'vault' || b.section === 'archived');
 
@@ -13120,10 +13128,12 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         <button type="button" onclick="nlgSetCropAspect('4:5')" class="px-2 py-1 rounded bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 border border-cyan-500/50 font-bold">4:5 Portrait (Card/eBay)</button>
         <button type="button" onclick="nlgSetCropAspect('1:1')" class="px-2 py-1 rounded bg-slate-800 hover:bg-cyan-900/60 text-slate-200 border border-slate-700">1:1 Square</button>
         <button type="button" onclick="nlgSetCropAspect('3:4')" class="px-2 py-1 rounded bg-slate-800 hover:bg-cyan-900/60 text-slate-200 border border-slate-700">3:4</button>
-        <div class="ml-auto flex items-center gap-2">
+        <div class="ml-auto flex items-center gap-1.5">
+          <button type="button" onclick="nlgRotateCrop(-90)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-900/60 text-cyan-300 border border-slate-700" title="Rotate Left 90°">↺ -90°</button>
+          <button type="button" onclick="nlgRotateCrop(90)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-900/60 text-cyan-300 border border-slate-700" title="Rotate Right 90°">↻ +90°</button>
           <button type="button" onclick="nlgSetCropAspect(_nlgCropState.aspect || 'free')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Reset Crop</button>
           <span class="text-slate-400">Zoom:</span>
-          <input id="nlgCropZoom" type="range" min="1" max="3" step="0.05" value="1" oninput="nlgDrawCropCanvas()" class="w-24 accent-cyan-400" />
+          <input id="nlgCropZoom" type="range" min="1" max="3" step="0.05" value="1" oninput="nlgDrawCropCanvas()" class="w-20 accent-cyan-400" />
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-[10px] font-mono bg-slate-900/80 border border-amber-500/30 rounded-lg px-2.5 py-1.5">
@@ -13146,7 +13156,12 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     </div>
   </div>
   <script>
-    const _nlgCropState = { url: '', slotTag: '', label: '', img: null, aspect: '4:5', zoom: 1, box: { x: 120, y: 30, w: 256, h: 320 }, dragging: false, startX: 0, startY: 0 };
+    const _nlgCropState = { url: '', slotTag: '', label: '', img: null, aspect: '4:5', zoom: 1, rotation: 0, box: { x: 120, y: 30, w: 256, h: 320 }, dragging: false, startX: 0, startY: 0 };
+
+    function nlgRotateCrop(deg) {
+      _nlgCropState.rotation = ((_nlgCropState.rotation || 0) + deg + 360) % 360;
+      nlgDrawCropCanvas();
+    }
 
     function nlgOpenPhotoCropper(url, slotTag, label) {
       if (!url) return;
@@ -13154,6 +13169,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       _nlgCropState.slotTag = slotTag || '';
       _nlgCropState.label = label || 'Photo';
       _nlgCropState.zoom = 1;
+      _nlgCropState.rotation = 0;
       const zoomEl = document.getElementById('nlgCropZoom');
       if (zoomEl) zoomEl.value = '1';
       const lblEl = document.getElementById('nlgCropLabel');
@@ -13266,10 +13282,17 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
       ctx.clearRect(0, 0, cw, ch);
       const img = _nlgCropState.img;
-      const scale = Math.min(cw / img.width, ch / img.height) * zoom;
+      const rot = ((_nlgCropState.rotation || 0) * Math.PI) / 180;
+      const isSwapped = (_nlgCropState.rotation === 90 || _nlgCropState.rotation === 270);
+      const iw = isSwapped ? img.height : img.width;
+      const ih = isSwapped ? img.width : img.height;
+      const scale = Math.min(cw / iw, ch / ih) * zoom;
       const dw = img.width * scale, dh = img.height * scale;
-      const dx = (cw - dw) / 2, dy = (ch - dh) / 2;
-      ctx.drawImage(img, dx, dy, dw, dh);
+      ctx.save();
+      ctx.translate(cw / 2, ch / 2);
+      ctx.rotate(rot);
+      ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+      ctx.restore();
 
       const b = _nlgCropState.box;
       ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
@@ -13354,21 +13377,33 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (btn) { btn.disabled = true; btn.innerText = '⏳ Saving...'; }
       try {
         const img = _nlgCropState.img;
+        const rot = ((_nlgCropState.rotation || 0) * Math.PI) / 180;
+        const isSwapped = (_nlgCropState.rotation === 90 || _nlgCropState.rotation === 270);
+        const rw = isSwapped ? img.height : img.width;
+        const rh = isSwapped ? img.width : img.height;
+        const rotCanvas = document.createElement('canvas');
+        rotCanvas.width = rw;
+        rotCanvas.height = rh;
+        const rctx = rotCanvas.getContext('2d');
+        rctx.translate(rw / 2, rh / 2);
+        rctx.rotate(rot);
+        rctx.drawImage(img, -img.width / 2, -img.height / 2);
+
         const cw = canvas.width, ch = canvas.height;
-        const scale = Math.min(cw / img.width, ch / img.height) * _nlgCropState.zoom;
-        const dw = img.width * scale, dh = img.height * scale;
+        const scale = Math.min(cw / rw, ch / rh) * _nlgCropState.zoom;
+        const dw = rw * scale, dh = rh * scale;
         const dx = (cw - dw) / 2, dy = (ch - dh) / 2;
         const b = _nlgCropState.box;
         const sx = Math.max(0, (b.x - dx) / scale);
         const sy = Math.max(0, (b.y - dy) / scale);
-        const sw = Math.min(img.width - sx, b.w / scale);
-        const sh = Math.min(img.height - sy, b.h / scale);
+        const sw = Math.min(rw - sx, b.w / scale);
+        const sh = Math.min(rh - sy, b.h / scale);
 
         const out = document.createElement('canvas');
         out.width = Math.max(100, Math.round(sw));
         out.height = Math.max(100, Math.round(sh));
         const octx = out.getContext('2d');
-        octx.drawImage(img, sx, sy, sw, sh, 0, 0, out.width, out.height);
+        octx.drawImage(rotCanvas, sx, sy, sw, sh, 0, 0, out.width, out.height);
         nlgDrawCardOnlyBadge(octx, 0, 0, out.width, out.height);
         const dataUrl = out.toDataURL('image/jpeg', 0.92);
 
