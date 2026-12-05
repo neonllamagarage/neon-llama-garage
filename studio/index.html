@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.10.0</title>
+  <title>Neon Llama Garage — Master Workshop v3.11.0</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -136,7 +136,7 @@
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.10.0 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.11.0 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -166,7 +166,7 @@
         <div>
           <div class="font-orbitron font-black text-white text-base tracking-wider flex items-center gap-2 flex-wrap">
             <span>NEON LLAMA</span> <span class="text-[var(--neon-cyan)] glow-cyan">WORKSHOP</span>
-            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.10.0 UNIVERSAL WIZARD</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.11.0 UNIVERSAL WIZARD</span>
             <button onclick="forceHardRefresh()" class="text-[10px] font-mono text-slate-400 hover:text-white underline cursor-pointer" title="Bypass browser cache">🔄 Clear Cache</button>
           </div>
           <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
@@ -431,6 +431,9 @@
               <input type="file" id="nlgQuickHeroCameraInput" accept="image/*" capture="environment" class="hidden" onchange="nlgHandleQuickLooseHero(this)" />
               <button type="button" onclick="nlgOpenUpdateHeroModal()" class="absolute bottom-3 right-3 px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-black font-orbitron font-black text-xs shadow-lg transition active:scale-95 flex items-center gap-1.5">
                 <span>✏️</span> UPDATE HERO
+              </button>
+              <button type="button" onclick="nlgOpenPhotoCropper(document.getElementById('detailHeroImg')?.getAttribute('src') || '', 'HERO', 'Active Hero')" class="px-2.5 py-1 rounded-lg bg-cyan-950/90 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/50 font-orbitron font-bold text-[10px] shadow-md transition flex items-center gap-1">
+                <span>✂️</span> CROP
               </button>
             </div>
 
@@ -2744,7 +2747,7 @@
     const AI_API_BASE = "https://neonllamagarage.com/api";
 
     // -------------------------------------------------------------
-    // UNIVERSAL CASTING DATABASE & 3-STEP WIZARD ENGINE (v3.10.0)
+    // UNIVERSAL CASTING DATABASE & 3-STEP WIZARD ENGINE (v3.11.0)
     // ZERO PLACEHOLDERS • ZERO STOCK PHOTOS • 100% LIVE AI
     // -------------------------------------------------------------
     const castingLibrary = {
@@ -7211,7 +7214,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             renderAction: () => `
               <div class="flex items-center gap-2 flex-wrap">
                 <button type="button" onclick="nlgAdjPkgMetric('cardsPrinted', 1)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-xs border border-slate-700">+1 Card Printed</button>
-                <button type="button" onclick="nlgSetPkgMetric('cardsListed', 3)" class="px-3 py-1.5 rounded-lg ${cardOnlyUnlocked ? 'bg-emerald-500 hover:bg-emerald-400 text-black' : 'bg-slate-800 text-slate-500 cursor-not-allowed'} font-orbitron font-black text-xs transition" ${cardOnlyUnlocked ? '' : 'disabled'}>Set Listed = 3</button>
+                <button type="button" onclick="nlgOpenPackageDeployModal('card')" class="px-3 py-1.5 rounded-lg ${cardOnlyUnlocked ? 'bg-emerald-500 hover:bg-emerald-400 text-black' : 'bg-slate-800 text-slate-500 cursor-not-allowed'} font-orbitron font-black text-xs transition" ${cardOnlyUnlocked ? '' : 'disabled'}>🚀 List Card on eBay + Site</button>
               </div>`
           },
           {
@@ -7521,12 +7524,13 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const inputPrice = document.getElementById('inputBatchPrice');
       if (inputPrice) inputPrice.value = typeof b.price === 'number' ? b.price : parseFloat(String(b.price).replace(/[^0-9.]/g, '')) || 50;
 
+      const isPkgBom = b.buildMode === 'package' || String(b.mode || '').toLowerCase().includes('package');
       const inputCarCost = document.getElementById('inputCarCost');
-      if (inputCarCost) inputCarCost.value = b.carCost || 1.50;
+      if (inputCarCost) inputCarCost.value = b.carCost ?? b.unitProgress?.carCost ?? 1.50;
       const inputWhlCost = document.getElementById('inputWhlCost');
-      if (inputWhlCost) inputWhlCost.value = b.whlCost || 3.00;
+      if (inputWhlCost) inputWhlCost.value = b.whlCost ?? b.unitProgress?.whlCost ?? (isPkgBom ? 0.00 : 3.00);
       const inputOvhCost = document.getElementById('inputOvhCost');
-      if (inputOvhCost) inputOvhCost.value = b.ovhCost || 2.00;
+      if (inputOvhCost) inputOvhCost.value = b.ovhCost ?? b.unitProgress?.ovhCost ?? 2.00;
 
       recalcMargins();
 
@@ -13099,6 +13103,16 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           <input id="nlgCropZoom" type="range" min="1" max="3" step="0.05" value="1" oninput="nlgDrawCropCanvas()" class="w-24 accent-cyan-400" />
         </div>
       </div>
+      <div class="flex flex-wrap items-center gap-2 text-[10px] font-mono bg-slate-900/80 border border-amber-500/30 rounded-lg px-2.5 py-1.5">
+        <label class="flex items-center gap-1.5 text-amber-300 font-bold cursor-pointer">
+          <input type="checkbox" id="nlgCropCardOnlyBadge" class="accent-amber-500" />
+          <span>🏷️ Add "CARD ONLY — NO CAR OR SET INCLUDED" Badge</span>
+        </label>
+        <select id="nlgCropBadgePos" class="ml-auto bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-[10px] text-slate-200">
+          <option value="bottom">Bottom Bar</option>
+          <option value="ribbon">Top-Left Corner Ribbon</option>
+        </select>
+      </div>
       <div class="relative bg-black rounded-xl border border-slate-800 overflow-hidden flex items-center justify-center" style="height: 380px;">
         <canvas id="nlgCropCanvas" width="600" height="380" class="max-w-full max-h-full cursor-move"></canvas>
       </div>
@@ -13123,6 +13137,11 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (lblEl) lblEl.innerText = label ? `— ${label}` : '';
       document.getElementById('nlgPhotoCropModal')?.classList.remove('hidden');
 
+      const workerBase = (typeof AI_API_BASE === 'string' && AI_API_BASE) ? AI_API_BASE.replace(/\/api$/, '') : 'https://neonllamagarage.com';
+      const loadUrl = (/^https?:\/\//i.test(url) && !url.startsWith('data:'))
+        ? `${workerBase}/api/media/proxy?url=${encodeURIComponent(url)}`
+        : url;
+
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => {
@@ -13132,7 +13151,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       img.onerror = () => {
         if (typeof showToast === 'function') showToast('Could not load image for cropping (CORS)', '⚠️');
       };
-      img.src = url;
+      img.src = loadUrl;
     }
 
     function nlgSetCropAspect(aspect) {

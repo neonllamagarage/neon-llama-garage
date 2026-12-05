@@ -541,6 +541,49 @@ export default {
     }
 
     // -------------------------------------------------------------------------
+    // 3A. MEDIA PROXY (CORS-SAFE CANVAS CROPPING) & MEDIA DELETE
+    // -------------------------------------------------------------------------
+    if (url.pathname === "/api/media/proxy" && request.method === "GET") {
+      try {
+        const targetUrl = url.searchParams.get("url");
+        if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
+          return new Response("Invalid url", { status: 400, headers: corsHeaders });
+        }
+        const upstream = await fetch(targetUrl);
+        if (!upstream.ok) return new Response("Upstream error", { status: upstream.status, headers: corsHeaders });
+        const headers = new Headers(upstream.headers);
+        headers.set("Access-Control-Allow-Origin", "*");
+        headers.set("Cache-Control", "public, max-age=3600");
+        return new Response(upstream.body, { status: 200, headers });
+      } catch (err) {
+        return new Response(err.message, { status: 500, headers: corsHeaders });
+      }
+    }
+
+    if (url.pathname === "/api/media/delete" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const { fileId, r2Key } = body || {};
+        if (r2Key && env.MEDIA_BUCKET) {
+          await env.MEDIA_BUCKET.delete(r2Key).catch(() => {});
+        }
+        if (fileId && env.GOOGLE_DRIVE_ACCESS_TOKEN) {
+          await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}`, {
+            method: "PATCH",
+            headers: {
+              Authorization: `Bearer ${env.GOOGLE_DRIVE_ACCESS_TOKEN}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ trashed: true }),
+          }).catch(() => {});
+        }
+        return jsonResp({ success: true });
+      } catch (err) {
+        return jsonResp({ success: false, error: err.message }, 500);
+      }
+    }
+
+    // -------------------------------------------------------------------------
     // 3B. PACKAGE-ONLY TWO-LISTING EBAY + STOREFRONT PUBLISHER
     // -------------------------------------------------------------------------
     if (url.pathname === "/api/deploy/publish-package-drop" && request.method === "POST") {
