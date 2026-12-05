@@ -1,5 +1,5 @@
 # NLG STUDIO SNAPSHOT
-Generated: 2026-12-05T15:31:07.878Z
+Generated: 2026-12-05T15:31:21.133Z
 
 
 ================================================================================
@@ -6364,6 +6364,9 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const driveBtn = document.getElementById('drawerDriveFolderBtn');
 
       const st = (typeof nlgLoadCarState === 'function') ? await nlgLoadCarState(b.id) : null;
+      if (st && b.id === currentActiveBatchId && typeof renderMasterChecklist === 'function') {
+        renderMasterChecklist(b);
+      }
       const allVaultAssets = [];
       const seenVaultUrls = new Set();
       const registerVaultAsset = (item) => {
