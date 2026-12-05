@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.21.0</title>
+  <title>Neon Llama Garage — Master Workshop v3.22.0</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -136,7 +136,7 @@
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.21.0 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.22.0 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -166,7 +166,7 @@
         <div>
           <div class="font-orbitron font-black text-white text-base tracking-wider flex items-center gap-2 flex-wrap">
             <span>NEON LLAMA</span> <span class="text-[var(--neon-cyan)] glow-cyan">WORKSHOP</span>
-            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.21.0 UNIVERSAL WIZARD</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.22.0 UNIVERSAL WIZARD</span>
             <button onclick="forceHardRefresh()" class="text-[10px] font-mono text-slate-400 hover:text-white underline cursor-pointer" title="Bypass browser cache">🔄 Clear Cache</button>
           </div>
           <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
@@ -872,6 +872,8 @@
         </div>
         <div class="flex items-center gap-2">
           <button onclick="openCastingAlbumsModal()" class="text-purple-300 hover:text-white font-orbitron font-bold text-xs px-3 py-1.5 rounded-lg bg-purple-950/60 border border-purple-500/40 transition">🖼️ Albums</button>
+          <button onclick="resetWizardToStep1()" class="text-cyan-300 hover:text-white font-orbitron font-bold text-xs px-3 py-1.5 rounded-lg bg-cyan-950/60 border border-cyan-500/40 transition">↺ Start Over</button>
+          <button onclick="toggleModal('conceptGenModal')" class="text-slate-400 hover:</button>
           <button onclick="resetWizardToStep1()" class="text-cyan-300 hover:text-white font-orbitron font-bold text-xs px-3 py-1.5 rounded-lg bg-cyan-950/60 border border-cyan-500/40 transition">↺ Start Over</button>
           <button onclick="toggleModal('conceptGenModal')" class="text-slate-400 hover:text-white font-bold text-sm px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800">✕ Close</button>
         </div>
@@ -2747,7 +2749,7 @@
     const AI_API_BASE = "https://neonllamagarage.com/api";
 
     // -------------------------------------------------------------
-    // UNIVERSAL CASTING DATABASE & 3-STEP WIZARD ENGINE (v3.21.0)
+    // UNIVERSAL CASTING DATABASE & 3-STEP WIZARD ENGINE (v3.22.0)
     // ZERO PLACEHOLDERS • ZERO STOCK PHOTOS • 100% LIVE AI
     // -------------------------------------------------------------
     const castingLibrary = {
@@ -13764,6 +13766,35 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           statusBanner.className = 'rounded-lg p-2.5 text-xs font-mono bg-rose-950/80 border border-rose-500/50 text-rose-300';
           statusBanner.innerText = `❌ ${err.message}`;
         }
+      }
+    };
+
+    window.nlgResyncAllToStorefront = async function nlgResyncAllToStorefront() {
+      if (!confirm('Resync ALL cars from Studio / Drops Sheet to NeonLlamaGarage.com?\n\nThis will overwrite the live storefront KV with your current Studio statuses, prices, stock, and photos.')) return;
+      try {
+        if (typeof showToast === 'function') showToast('Pulling latest Drops Sheet SSoT...', '⏳');
+        if (typeof nlgSsotPullFromSheet === 'function') await nlgSsotPullFromSheet();
+        const cleaned = (workshopBatches || []).map(b => {
+          const isPkg = b.buildMode === 'package' || String(b.mode || '').toLowerCase().includes('package');
+          const cLive = (Number(b.unitProgress?.cardsListed) || 0) > 0 || Boolean(b.cardOnlyEbayItemId);
+          const pLive = (Number(b.unitProgress?.packagedListed) || 0) > 0 || Boolean(b.ebayItemId);
+          const section = (isPkg && (cLive || pLive)) ? 'active' : b.section;
+          const status = section === 'active' ? 'Active' : b.status;
+          const totalStock = (isPkg && cLive && !pLive) ? Math.max(3, Number(b.totalStock) || 0) : (Number(b.totalStock) || 0);
+          const price = (isPkg && cLive && !pLive) ? Number(b.cardOnlyPrice || 14.99) : Number(b.price || 49.99);
+          return { ...b, section, status, totalStock, price };
+        });
+        const workerBase = (typeof AI_API_BASE === 'string' && AI_API_BASE) ? AI_API_BASE.replace(/\/api$/, '') : 'https://neonllamagarage.com';
+        const res = await fetch(`${workerBase}/api/sync-batches`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ batches: cleaned })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.error || 'Sync failed');
+        if (typeof showToast === 'function') showToast(`Synced ${data.count} cars live to NeonLlamaGarage.com!`, '✅');
+      } catch (err) {
+        alert('Storefront Resync Error: ' + (err?.message || err));
       }
     };
   </script>

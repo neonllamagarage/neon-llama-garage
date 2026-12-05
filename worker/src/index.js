@@ -666,10 +666,11 @@ export default {
               if (!finalUrls.includes(u)) finalUrls.push(u);
               continue;
             }
-            // Mirror Drive lh3 or external HTTPS URL into MEDIA_BUCKET R2
+            // Mirror Drive lh3 or external HTTPS URL into MEDIA_BUCKET R2 at full original resolution
             if (env.MEDIA_BUCKET) {
               try {
-                const resp = await fetch(u, { headers: { "User-Agent": "Mozilla/5.0 (compatible; NeonLlamaGarage/1.0)" } });
+                const fetchUrl = u.replace(/(lh3\.googleusercontent\.com\/d\/[a-zA-Z0-9_-]+)=[ws]\d+/i, "$1=s0");
+                const resp = await fetch(fetchUrl, { headers: { "User-Agent": "Mozilla/5.0 (compatible; NeonLlamaGarage/1.0)" } });
                 if (resp.ok) {
                   const buf = new Uint8Array(await resp.arrayBuffer());
                   const r2Key = `drops/${safeDrop}/ebay_${target}_${i}_${Date.now()}.jpg`;
