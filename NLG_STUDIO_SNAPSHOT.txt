@@ -1,5 +1,5 @@
 # NLG STUDIO SNAPSHOT
-Generated: 2026-12-05T15:38:08.389Z
+Generated: 2026-12-05T15:38:30.309Z
 
 
 ================================================================================
@@ -13630,22 +13630,38 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       }
       _pkgDeployCtx.photos = foundPhotos;
 
-      const stripEl = document.getElementById('pkgDeployPhotoStrip');
-      if (stripEl) {
-        stripEl.innerHTML = foundPhotos.length === 0
+      window.nlgRenderPkgPhotoStrip = function nlgRenderPkgPhotoStrip() {
+        const stripEl = document.getElementById('pkgDeployPhotoStrip');
+        if (!stripEl) return;
+        stripEl.innerHTML = _pkgDeployCtx.photos.length === 0
           ? `<div class="text-xs font-mono text-rose-400">⚠️ No tagged photos found for ${slotOrder.join(', ')}</div>`
-          : foundPhotos.map((p) => `
-              <label class="flex-shrink-0 w-24 bg-slate-900 border ${p.checked ? 'border-cyan-500/60' : 'border-slate-700'} rounded-lg p-1.5 flex flex-col gap-1 cursor-pointer">
-                <div class="flex items-center justify-between text-[9px] font-mono ${p.checked ? 'text-cyan-300' : 'text-slate-400'}">
-                  <span class="truncate">${p.tag}</span>
-                  <input type="checkbox" data-pkg-photo-url="${p.url}" ${p.checked ? 'checked' : ''} class="accent-cyan-400" />
-                </div>
+          : _pkgDeployCtx.photos.map((p, idx) => `
+              <div class="flex-shrink-0 w-24 bg-slate-900 border ${p.checked ? 'border-cyan-500/60' : 'border-slate-700'} rounded-lg p-1.5 flex flex-col gap-1">
+                <label class="flex items-center justify-between text-[9px] font-mono ${p.checked ? 'text-cyan-300' : 'text-slate-400'} cursor-pointer">
+                  <span class="truncate">${idx === 0 ? '★ ' : ''}${p.tag}</span>
+                  <input type="checkbox" data-pkg-photo-url="${p.url}" data-pkg-photo-tag="${p.tag}" ${p.checked ? 'checked' : ''} onchange="_pkgDeployCtx.photos[${idx}].checked=this.checked;" class="accent-cyan-400" />
+                </label>
                 <div class="w-full h-16 bg-black rounded overflow-hidden">
                   <img src="${p.url}" class="w-full h-full object-cover" />
                 </div>
-              </label>
+                <div class="flex items-center justify-between text-[9px] font-mono pt-0.5">
+                  <button type="button" onclick="window.nlgMovePkgPhoto(${idx}, -1)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 ${idx === 0 ? 'opacity-30 pointer-events-none' : ''}" title="Move Left">◀</button>
+                  <span class="text-slate-500">#${idx + 1}</span>
+                  <button type="button" onclick="window.nlgMovePkgPhoto(${idx}, 1)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 ${idx === _pkgDeployCtx.photos.length - 1 ? 'opacity-30 pointer-events-none' : ''}" title="Move Right">▶</button>
+                </div>
+              </div>
             `).join('');
-      }
+      };
+      window.nlgMovePkgPhoto = function nlgMovePkgPhoto(idx, dir) {
+        const arr = _pkgDeployCtx.photos;
+        const targetIdx = idx + dir;
+        if (targetIdx < 0 || targetIdx >= arr.length) return;
+        const tmp = arr[idx];
+        arr[idx] = arr[targetIdx];
+        arr[targetIdx] = tmp;
+        window.nlgRenderPkgPhotoStrip();
+      };
+      window.nlgRenderPkgPhotoStrip();
 
       const copy = nlgBuildRuleBasedListingCopy(b, target);
       const titleInp = document.getElementById('pkgDeployTitle');
