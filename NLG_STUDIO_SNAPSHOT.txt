@@ -1,5 +1,5 @@
 # NLG STUDIO SNAPSHOT
-Generated: 2026-12-05T14:35:57.815Z
+Generated: 2026-12-05T14:40:30.984Z
 
 
 ================================================================================
@@ -14,7 +14,7 @@ FILE: studio/index.html
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.16.0</title>
+  <title>Neon Llama Garage — Master Workshop v3.17.0</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -143,7 +143,7 @@ FILE: studio/index.html
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.16.0 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.17.0 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -173,7 +173,7 @@ FILE: studio/index.html
         <div>
           <div class="font-orbitron font-black text-white text-base tracking-wider flex items-center gap-2 flex-wrap">
             <span>NEON LLAMA</span> <span class="text-[var(--neon-cyan)] glow-cyan">WORKSHOP</span>
-            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.16.0 UNIVERSAL WIZARD</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.17.0 UNIVERSAL WIZARD</span>
             <button onclick="forceHardRefresh()" class="text-[10px] font-mono text-slate-400 hover:text-white underline cursor-pointer" title="Bypass browser cache">🔄 Clear Cache</button>
           </div>
           <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
@@ -2754,7 +2754,7 @@ FILE: studio/index.html
     const AI_API_BASE = "https://neonllamagarage.com/api";
 
     // -------------------------------------------------------------
-    // UNIVERSAL CASTING DATABASE & 3-STEP WIZARD ENGINE (v3.16.0)
+    // UNIVERSAL CASTING DATABASE & 3-STEP WIZARD ENGINE (v3.17.0)
     // ZERO PLACEHOLDERS • ZERO STOCK PHOTOS • 100% LIVE AI
     // -------------------------------------------------------------
     const castingLibrary = {
@@ -13469,9 +13469,21 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         ? `<!-- NLG_CAR_CROSSLINK_START --><div style="border:2px solid #00f0ff;background:#12121a;color:#ffffff;padding:14px;border-radius:8px;margin-bottom:18px;font-family:Arial,sans-serif;"><strong>🔥 Packaged Car In-Stock!</strong><br/>Want the complete sealed car + custom card? <a href="https://www.ebay.com/itm/${b.ebayItemId}" style="color:#00f0ff;font-weight:bold;text-decoration:underline;">👉 View the Packaged Car Listing on eBay</a></div><!-- NLG_CAR_CROSSLINK_END -->\n`
         : '';
       const shippingNote = target === 'card'
-        ? 'Shipped flat in a rigid chipboard mailer with corner protection (CARD ONLY — No Car or Set Included).'
-        : 'Shipped in a protective clamshell inside a sturdy collector box.';
-      const storyHtml = `${crossLink}<h3>Neon Llama Garage — ${theme} (${rawModel})</h3><p><strong>Theme:</strong> ${theme}<br/><strong>Model:</strong> ${rawModel}<br/><strong>Base Color:</strong> ${color}</p><p>${shippingNote}</p>`;
+        ? `<div style="border:2px solid #ef4444;background:#fef2f2;color:#991b1b;padding:10px 12px;border-radius:8px;margin-bottom:12px;font-weight:bold;">⚠️ CARD ONLY — NO DIECAST CAR, BLISTER, OR SET INCLUDED</div>
+           <p style="margin:0 0 10px 0;">Elevate your custom 1:64 build with a <strong>factory-quality Neon Llama Garage Collector Card</strong>! Printed in vibrant <strong>full-color front &amp; back</strong> on <strong>heavyweight cardstock matching the exact thickness and feel of a standard Hot Wheels card</strong>, and <strong>precision laser-cut to exact Hot Wheels dimensions</strong> for a true showroom finish.</p>
+           <ul style="margin:0 0 10px 18px;padding:0;line-height:1.6;">
+             <li><strong>Series / Theme:</strong> ${theme}</li>
+             <li><strong>Vehicle / Casting:</strong> ${rawModel} (${color})</li>
+             <li><strong>Print &amp; Cut:</strong> Factory-grade heavyweight stock, full-color front &amp; back, precision laser-cut</li>
+             <li><strong>Protected Shipping:</strong> Shipped flat in a rigid chipboard mailer with corner protection</li>
+           </ul>`
+        : `<p style="margin:0 0 10px 0;">Own the complete <strong>Neon Llama Garage ${theme} (${rawModel})</strong> collector release! Features a 1:64 scale diecast sealed in a crystal-clear blister on our <strong>factory-grade, heavyweight full-color front &amp; back laser-cut custom card</strong>.</p>
+           <ul style="margin:0 0 10px 18px;padding:0;line-height:1.6;">
+             <li><strong>Series / Theme:</strong> ${theme}</li>
+             <li><strong>Vehicle / Casting:</strong> ${rawModel} (${color})</li>
+             <li><strong>Protected Shipping:</strong> Shipped in a protective clamshell inside a sturdy collector box</li>
+           </ul>`;
+      const storyHtml = `${crossLink}<div style="font-family:Arial,Helvetica,sans-serif;color:#0f172a;line-height:1.5;"><h3 style="margin:0 0 8px 0;color:#0284c7;">Neon Llama Garage — ${theme} (${rawModel})</h3>${shippingNote}</div>`;
       return {
         ebayTitle: target === 'car' ? carEbayTitle : cardEbayTitle,
         storeTitle,
@@ -13526,11 +13538,22 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           }
         });
       });
-      // Extra / unassigned batch photos (unchecked by default)
+      // Extra / unassigned batch photos (b.images, b.hero, b.driveFiles)
+      if (!isHidden(b.hero) && !foundPhotos.some(p => p.url === b.hero)) {
+        foundPhotos.push({ tag: 'HERO', url: b.hero, checked: false });
+      }
       if (Array.isArray(b.images)) {
         b.images.forEach((url, idx) => {
           if (!isHidden(url) && !foundPhotos.some(p => p.url === url)) {
             foundPhotos.push({ tag: `EXTRA_${idx + 1}`, url, checked: false });
+          }
+        });
+      }
+      if (Array.isArray(b.driveFiles)) {
+        b.driveFiles.forEach((df, idx) => {
+          const url = df?.thumb || (df?.id ? `https://lh3.googleusercontent.com/d/${df.id}=w2000` : df?.url);
+          if (!isHidden(url) && !foundPhotos.some(p => p.url === url)) {
+            foundPhotos.push({ tag: df?.name ? df.name.slice(0, 12) : `DRIVE_${idx + 1}`, url, checked: false });
           }
         });
       }
