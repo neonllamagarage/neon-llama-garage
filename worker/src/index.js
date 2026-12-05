@@ -735,6 +735,25 @@ export default {
             <ListingDuration>GTC</ListingDuration>
             <ListingType>FixedPriceItem</ListingType>
             <ConditionID>1000</ConditionID>
+            <ItemSpecifics>
+              <NameValueList><Name>Franchise</Name><Value>Hot Wheels</Value></NameValueList>
+              <NameValueList><Name>Type</Name><Value>Non-Sport Trading Card</Value></NameValueList>
+              <NameValueList><Name>Manufacturer</Name><Value>Neon Llama Garage</Value></NameValueList>
+            </ItemSpecifics>
+            <ShippingDetails>
+              <ShippingType>Flat</ShippingType>
+              <ShippingServiceOptions>
+                <ShippingServicePriority>1</ShippingServicePriority>
+                <ShippingService>USPSFirstClass</ShippingService>
+                <ShippingServiceCost currencyID="USD">2.00</ShippingServiceCost>
+              </ShippingServiceOptions>
+            </ShippingDetails>
+            <ReturnPolicy>
+              <ReturnsAcceptedOption>ReturnsAccepted</ReturnsAcceptedOption>
+              <RefundOption>MoneyBack</RefundOption>
+              <ReturnsWithinOption>Days_30</ReturnsWithinOption>
+              <ShippingCostPaidByOption>Buyer</ShippingCostPaidByOption>
+            </ReturnPolicy>
             <PictureDetails>${cardPhotos.map((u) => `<PictureURL>${xmlEscape(u)}</PictureURL>`).join("")}</PictureDetails>
           </Item>`;
           const resXml = await callEbayTradingApi(env, callName, itemXml);
@@ -775,6 +794,27 @@ export default {
             <ListingDuration>GTC</ListingDuration>
             <ListingType>FixedPriceItem</ListingType>
             <ConditionID>1000</ConditionID>
+            <ItemSpecifics>
+              <NameValueList><Name>Brand</Name><Value>Neon Llama Garage</Value></NameValueList>
+              <NameValueList><Name>Scale</Name><Value>1:64</Value></NameValueList>
+              <NameValueList><Name>Vehicle Make</Name><Value>${xmlEscape(inferVehicleMake(batch.model))}</Value></NameValueList>
+              <NameValueList><Name>Series</Name><Value>${xmlEscape(batch.theme || "Custom Series")}</Value></NameValueList>
+            </ItemSpecifics>
+            <ShippingDetails>
+              <ShippingType>Flat</ShippingType>
+              <ShippingServiceOptions>
+                <ShippingServicePriority>1</ShippingServicePriority>
+                <ShippingService>USPSFirstClass</ShippingService>
+                <ShippingServiceCost currencyID="USD">0.00</ShippingServiceCost>
+                <FreeShipping>true</FreeShipping>
+              </ShippingServiceOptions>
+            </ShippingDetails>
+            <ReturnPolicy>
+              <ReturnsAcceptedOption>ReturnsAccepted</ReturnsAcceptedOption>
+              <RefundOption>MoneyBack</RefundOption>
+              <ReturnsWithinOption>Days_30</ReturnsWithinOption>
+              <ShippingCostPaidByOption>Buyer</ShippingCostPaidByOption>
+            </ReturnPolicy>
             <PictureDetails>${carPhotos.map((u) => `<PictureURL>${xmlEscape(u)}</PictureURL>`).join("")}</PictureDetails>
           </Item>`;
           const resXml = await callEbayTradingApi(env, callName, itemXml);
