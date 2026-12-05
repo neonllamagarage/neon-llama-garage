@@ -1,5 +1,5 @@
 # NLG STUDIO SNAPSHOT
-Generated: 2026-12-05T15:31:21.133Z
+Generated: 2026-12-05T15:34:30.669Z
 
 
 ================================================================================
@@ -13613,6 +13613,15 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           }
         });
       }
+      // Guarantee 100% parity with #detailHeroFilmstrip (e.g. Card Front / Card Rear)
+      document.querySelectorAll('#detailHeroFilmstrip [data-thumb-url]').forEach(el => {
+        const url = el.getAttribute('data-thumb-url');
+        const lbl = (el.querySelector('span')?.innerText || '').trim();
+        if (url && !delHidden.has(url) && !foundPhotos.some(p => p.url === url)) {
+          const isCardOrCtx = /card\s*front|card\s*rear|context|img_card|img_ctx/i.test(lbl + ' ' + url);
+          foundPhotos.push({ tag: lbl || 'FILMSTRIP', url, checked: isCardOrCtx });
+        }
+      });
       if (!foundPhotos.some(p => p.checked) && foundPhotos.length > 0) {
         foundPhotos.forEach(p => {
           if (p.tag.startsWith('EXTRA_') || (target === 'car' && p.tag === 'HERO')) p.checked = true;
@@ -14651,6 +14660,10 @@ export default {
         }
 
         if (!dryRun) {
+          batch.section = "active";
+          batch.status = "Active";
+          batch.totalStock = target === "car" ? packagedQty : Math.max(3, parseInt(batch.totalStock || 0, 10));
+          batch.price = Number(target === "car" ? carPrice : cardPrice);
           await env.NLG_DB.put("batches_v1", JSON.stringify(batches));
         }
         return jsonResp(results);

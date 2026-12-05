@@ -839,6 +839,10 @@ export default {
         }
 
         if (!dryRun) {
+          batch.section = "active";
+          batch.status = "Active";
+          batch.totalStock = target === "car" ? packagedQty : Math.max(3, parseInt(batch.totalStock || 0, 10));
+          batch.price = Number(target === "car" ? carPrice : cardPrice);
           await env.NLG_DB.put("batches_v1", JSON.stringify(batches));
         }
         return jsonResp(results);
