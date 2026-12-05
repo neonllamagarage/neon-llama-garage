@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.22.0</title>
+  <title>Neon Llama Garage — Master Workshop v3.22.1</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -136,7 +136,7 @@
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.22.0 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.22.1 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -166,7 +166,7 @@
         <div>
           <div class="font-orbitron font-black text-white text-base tracking-wider flex items-center gap-2 flex-wrap">
             <span>NEON LLAMA</span> <span class="text-[var(--neon-cyan)] glow-cyan">WORKSHOP</span>
-            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.22.0 UNIVERSAL WIZARD</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.22.1 UNIVERSAL WIZARD</span>
             <button onclick="forceHardRefresh()" class="text-[10px] font-mono text-slate-400 hover:text-white underline cursor-pointer" title="Bypass browser cache">🔄 Clear Cache</button>
           </div>
           <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
@@ -2430,6 +2430,136 @@
     let currentActiveBatchId = null;
     let workshopBatches = [];
 
+    const MATTEL_BRICK_SHOP_CATALOG = [
+      { id: 'NLG-MBS-001', model: 'Custom ’62 Chevy Pickup', scale: '1:32', series: 'Speed Series', defaultTheme: 'Mattel Brick Shop', defaultSerial: 'MBS-001' },
+      { id: 'NLG-MBS-002', model: 'Maserati MC20', scale: '1:32', series: 'Speed Series', defaultTheme: 'Mattel Brick Shop', defaultSerial: 'MBS-002' },
+      { id: 'NLG-MBS-003', model: 'Cadillac Project GTP Hypercar', scale: '1:32', series: 'Speed Series', defaultTheme: 'Mattel Brick Shop', defaultSerial: 'MBS-003' },
+      { id: 'NLG-MBS-004', model: 'Corvette Grand Sport', scale: '1:32', series: 'Speed Series', defaultTheme: 'Mattel Brick Shop', defaultSerial: 'MBS-004' },
+      { id: 'NLG-MBS-005', model: 'Acura NSX', scale: '1:16', series: 'Elite Series', defaultTheme: 'Mattel Brick Shop', defaultSerial: 'MBS-005' },
+      { id: 'NLG-MBS-006', model: 'Mercedes-Benz 300 SL', scale: '1:12', series: 'Elite Series', defaultTheme: 'Mattel Brick Shop', defaultSerial: 'MBS-006' },
+      { id: 'NLG-MBS-007', model: 'Audi Avant RS2', scale: '1:32', series: 'Speed Series', defaultTheme: 'Mattel Brick Shop', defaultSerial: 'MBS-007' },
+      { id: 'NLG-MBS-008', model: 'Audi R8 LMS', scale: '1:32', series: 'Speed Series', defaultTheme: 'Mattel Brick Shop', defaultSerial: 'MBS-008' }
+    ];
+
+    function nlgNormalizeCastingKey(model) {
+      return String(model || '')
+        .toLowerCase()
+        .replace(/[’'`"]/g, '')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+    }
+
+    function nlgSeedMissingBrickShopCards({ silent = false } = {}) {
+      return nlgSyncCastingCommandToStudio({ sourceItems: MATTEL_BRICK_SHOP_CATALOG, silent });
+    }
+
+    function nlgSyncCastingCommandToStudio({ sourceItems = null, silent = true } = {}) {
+      const items = Array.isArray(sourceItems) && sourceItems.length > 0 ? sourceItems : MATTEL_BRICK_SHOP_CATALOG;
+      if (!Array.isArray(workshopBatches)) workshopBatches = [];
+
+      let customCardStore = {};
+      try {
+        const rawStore = localStorage.getItem('neon_llama_card_builder_v1');
+        if (rawStore) {
+          const parsed = JSON.parse(rawStore);
+          if (parsed && typeof parsed === 'object') customCardStore = parsed;
+        }
+      } catch (e) {}
+
+      const existingKeys = new Set();
+      workshopBatches.forEach(b => {
+        if (b && b.model) existingKeys.add(nlgNormalizeCastingKey(b.model));
+        if (b && b.id) existingKeys.add(String(b.id).toLowerCase());
+      });
+      Object.values(customCardStore).forEach(entry => {
+        if (entry && entry.model) existingKeys.add(nlgNormalizeCastingKey(entry.model));
+      });
+
+      let addedCount = 0;
+      const nowIso = new Date().toISOString();
+
+      items.forEach((rawItem, idx) => {
+        if (!rawItem) return;
+        const model = String(rawItem.model || rawItem.name || '').trim();
+        if (!model) return;
+        const normKey = nlgNormalizeCastingKey(model);
+        const itemId = String(rawItem.id || `NLG-MBS-${String(idx + 1).padStart(3, '0')}`).trim();
+        if (existingKeys.has(normKey) || existingKeys.has(itemId.toLowerCase())) return;
+
+        const theme = String(rawItem.defaultTheme || rawItem.theme || rawItem.series || 'Mattel Brick Shop').trim();
+        const scale = String(rawItem.scale || '1:32').trim();
+        const series = String(rawItem.series || 'Speed Series').trim();
+        const serial = String(rawItem.defaultSerial || rawItem.serial || itemId).trim();
+
+        const newBatch = {
+          id: itemId,
+          model,
+          theme,
+          scale,
+          series,
+          serial,
+          source: 'casting_command_brick_shop',
+          cardMode: 'card_only',
+          fullCustom: true,
+          dpi: 300,
+          createdAt: nowIso
+        };
+        workshopBatches.push(newBatch);
+
+        const defaultCardPayload = {
+          version: 1,
+          source: 'casting_command_brick_shop',
+          template: 'Mattel Brick Shop V3',
+          dpi: 300,
+          cardMode: 'card_only',
+          fullCustom: true,
+          model,
+          theme,
+          scale,
+          series,
+          serial,
+          front: { widthPx: 1950, heightPx: 2700, layers: [] },
+          rear: { widthPx: 1950, heightPx: 2700, layers: [] },
+          updatedAt: nowIso
+        };
+
+        try {
+          const layerKey = 'nlg_card_layers_v1_' + itemId;
+          if (!localStorage.getItem(layerKey)) {
+            localStorage.setItem(layerKey, JSON.stringify(defaultCardPayload));
+          }
+        } catch (e) {}
+
+        customCardStore[itemId] = {
+          id: itemId,
+          model,
+          theme,
+          scale,
+          series,
+          serial,
+          source: 'casting_command_brick_shop',
+          dpi: 300,
+          updatedAt: nowIso
+        };
+
+        existingKeys.add(normKey);
+        existingKeys.add(itemId.toLowerCase());
+        addedCount++;
+      });
+
+      if (addedCount > 0) {
+        try { localStorage.setItem('neon_llama_workshop_fleet_v8', JSON.stringify(workshopBatches)); } catch (e) {}
+        try { localStorage.setItem('neon_llama_card_builder_v1', JSON.stringify(customCardStore)); } catch (e) {}
+        if (typeof renderBatches === 'function') {
+          try { renderBatches(); } catch (e) {}
+        }
+        if (!silent && typeof showToast === 'function') {
+          showToast(`Seeded ${addedCount} Mattel Brick Shop card${addedCount === 1 ? '' : 's'} into Studio.`, '🧱');
+        }
+      }
+      return addedCount;
+    }
+
     function initBatches() {
       if (Array.isArray(workshopBatches) && workshopBatches.length > 0) return;
       try {
@@ -2437,6 +2567,7 @@
         if (saved) workshopBatches = JSON.parse(saved);
       } catch(e) {}
       if (!Array.isArray(workshopBatches)) workshopBatches = [];
+      nlgSyncCastingCommandToStudio({ silent: true });
     }
 
     let _nlgSsotSyncTimer = null;
@@ -11081,6 +11212,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     }
 
     async function openCardBuilderStandalone() {
+      if (typeof nlgSyncCastingCommandToStudio === 'function') nlgSyncCastingCommandToStudio({ silent: true });
       nlgPopulateStartDropdowns();
       await nlgPopulateTemplateDropdown();
       nlgSetStartMode('existing');
@@ -11088,6 +11220,10 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     }
 
     function nlgSetStartMode(mode) {
+      if (mode === 'existing') {
+        if (typeof nlgSyncCastingCommandToStudio === 'function') nlgSyncCastingCommandToStudio({ silent: true });
+        nlgPopulateStartDropdowns();
+      }
       ['existing', 'new', 'clone'].forEach(m => {
         const cap = m.charAt(0).toUpperCase() + m.slice(1);
         const tab = document.getElementById('cbStartTab' + cap);
