@@ -1,5 +1,5 @@
 # NLG STUDIO SNAPSHOT
-Generated: 2026-12-05T14:20:49.294Z
+Generated: 2026-12-05T14:32:26.300Z
 
 
 ================================================================================
@@ -14,7 +14,7 @@ FILE: studio/index.html
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.14.0</title>
+  <title>Neon Llama Garage — Master Workshop v3.15.0</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -143,7 +143,7 @@ FILE: studio/index.html
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.14.0 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.15.0 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -173,7 +173,7 @@ FILE: studio/index.html
         <div>
           <div class="font-orbitron font-black text-white text-base tracking-wider flex items-center gap-2 flex-wrap">
             <span>NEON LLAMA</span> <span class="text-[var(--neon-cyan)] glow-cyan">WORKSHOP</span>
-            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.14.0 UNIVERSAL WIZARD</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.15.0 UNIVERSAL WIZARD</span>
             <button onclick="forceHardRefresh()" class="text-[10px] font-mono text-slate-400 hover:text-white underline cursor-pointer" title="Bypass browser cache">🔄 Clear Cache</button>
           </div>
           <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
@@ -2754,7 +2754,7 @@ FILE: studio/index.html
     const AI_API_BASE = "https://neonllamagarage.com/api";
 
     // -------------------------------------------------------------
-    // UNIVERSAL CASTING DATABASE & 3-STEP WIZARD ENGINE (v3.14.0)
+    // UNIVERSAL CASTING DATABASE & 3-STEP WIZARD ENGINE (v3.15.0)
     // ZERO PLACEHOLDERS • ZERO STOCK PHOTOS • 100% LIVE AI
     // -------------------------------------------------------------
     const castingLibrary = {
@@ -6254,8 +6254,9 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
       const items = [];
       const seen = new Set();
+      const origHidden = new Set(Object.values((b.unitProgress && b.unitProgress.origMedia) || {}).filter(Boolean));
       const pushItem = (url, label) => {
-        if (!url || typeof url !== 'string' || url === '[stored_in_indexeddb]' || seen.has(url)) return;
+        if (!url || typeof url !== 'string' || url === '[stored_in_indexeddb]' || seen.has(url) || origHidden.has(url)) return;
         seen.add(url);
         items.push({ url, label });
       };
@@ -7243,7 +7244,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             progress: cardOnlyUnlocked ? Math.min(100, Math.round((up.cardsListed / 3) * 100)) : 0,
             renderAction: () => `
               <div class="flex items-center gap-2 flex-wrap">
-                <button type="button" onclick="nlgOpenPackageDeployModal('card')" class="px-3 py-1.5 rounded-lg ${cardOnlyUnlocked ? 'bg-emerald-500 hover:bg-emerald-400 text-black' : 'bg-slate-800 text-slate-500 cursor-not-allowed'} font-orbitron font-black text-xs transition" ${cardOnlyUnlocked ? '' : 'disabled'}>🚀 List Card on eBay + Site</button>
+                <button type="button" onclick="window.nlgOpenPkgDeployModal(currentActiveBatchId, 'card')" class="px-3 py-1.5 rounded-lg ${cardOnlyUnlocked ? 'bg-emerald-500 hover:bg-emerald-400 text-black' : 'bg-slate-800 text-slate-500 cursor-not-allowed'} font-orbitron font-black text-xs transition" ${cardOnlyUnlocked ? '' : 'disabled'}>🚀 List Card on eBay + Site</button>
               </div>`
           },
           {
@@ -7313,8 +7314,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             progress: pkgGoal > 0 ? Math.min(100, Math.round((up.packagedListed / pkgGoal) * 100)) : 0,
             renderAction: () => `
               <div class="flex items-center gap-2">
-                <button type="button" onclick="nlgSetPkgMetric('packagedListed', ${pkgGoal})" class="px-2.5 py-1.5 rounded-lg ${up.fleetPackaged > 0 ? 'bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700' : 'bg-slate-900 text-slate-600 cursor-not-allowed'} font-bold text-xs" ${up.fleetPackaged > 0 ? '' : 'disabled'}>Set Listed = ${pkgGoal}</button>
-                <button type="button" onclick="nlgDeployBatchToLiveStore('${b.id}')" class="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-orbitron font-black text-xs transition active:scale-95 shadow flex items-center gap-1.5"><span>🚀</span> List / Deploy ↗</button>
+                <button type="button" onclick="window.nlgOpenPkgDeployModal(currentActiveBatchId, 'car')" class="px-4 py-1.5 rounded-lg ${up.fleetPackaged > 0 ? 'bg-emerald-500 hover:bg-emerald-400 text-black' : 'bg-slate-800 text-slate-500 cursor-not-allowed'} font-orbitron font-black text-xs transition active:scale-95 shadow flex items-center gap-1.5" ${up.fleetPackaged > 0 ? '' : 'disabled'}><span>🚀</span> List Packaged Car</button>
               </div>`
           }
         );
@@ -13381,6 +13381,17 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
         const batch = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
         if (batch) {
+          let resolvedSlot = _nlgCropState.slotTag || '';
+          if (!resolvedSlot || resolvedSlot === 'HERO') {
+            const slotsToCheck = ['IMG_GLORY', 'IMG_CARD_F', 'IMG_CARD_R', 'IMG_CTX_1', 'IMG_CTX_2', 'IMG_PKG_F', 'IMG_PKG_R', 'IMG_PKG_ANG2', 'IMG_PKG_ANG3', 'IMG_PKG_WHT'];
+            for (const stKey of slotsToCheck) {
+              if (nlgResolveSlotAssets(batch, null, stKey).includes(_nlgCropState.url)) {
+                resolvedSlot = stKey;
+                break;
+              }
+            }
+          }
+          const slotKey = resolvedSlot || 'CROPPED';
           let finalUrl = dataUrl;
           const workerBase = (typeof AI_API_BASE === 'string' && AI_API_BASE) ? AI_API_BASE.replace(/\/api$/, '') : 'https://neonllamagarage.com';
           try {
@@ -13388,10 +13399,11 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                batchId: batch.id,
-                slotTag: _nlgCropState.slotTag || 'CROPPED',
+                dropId: batch.id,
+                slotKey,
+                oldUrl: _nlgCropState.url,
                 dataUrl,
-                filename: `${_nlgCropState.slotTag || 'CROPPED'}_${Date.now()}.jpg`
+                filename: `[${slotKey}]_${batch.id}.jpg`
               })
             });
             if (upRes.ok) {
@@ -13400,19 +13412,33 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             }
           } catch (_) {}
 
+          batch.unitProgress = batch.unitProgress || {};
+          batch.unitProgress.origMedia = batch.unitProgress.origMedia || {};
+          if (_nlgCropState.url && _nlgCropState.url !== finalUrl && !batch.unitProgress.origMedia[slotKey]) {
+            batch.unitProgress.origMedia[slotKey] = _nlgCropState.url;
+          }
+          const origSet = new Set(Object.values(batch.unitProgress.origMedia).filter(Boolean));
+          if (batch.pipelineAssets && slotKey !== 'CROPPED') {
+            batch.pipelineAssets[slotKey] = finalUrl;
+          }
           if (Array.isArray(batch.images)) {
             const idx = batch.images.indexOf(_nlgCropState.url);
             if (idx >= 0) batch.images[idx] = finalUrl;
             else batch.images.push(finalUrl);
+            batch.images = batch.images.filter(u => !origSet.has(u));
           } else {
             batch.images = [finalUrl];
           }
-          if (batch.hero === _nlgCropState.url) batch.hero = finalUrl;
+          if (batch.hero === _nlgCropState.url) {
+            batch.hero = finalUrl;
+            const heroEl = document.getElementById('detailHeroImg');
+            if (heroEl) heroEl.src = finalUrl;
+          }
           if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
           if (typeof nlgSsotUpsertDrop === 'function') await nlgSsotUpsertDrop(batch);
           if (typeof nlgRenderHeroFilmstrip === 'function') nlgRenderHeroFilmstrip(batch);
           if (typeof nlgRenderAssetDrawer === 'function') await nlgRenderAssetDrawer(batch);
-          if (typeof showToast === 'function') showToast('Cropped photo saved!', '✂️');
+          if (typeof showToast === 'function') showToast(`Cropped [${slotKey}] saved!`, '✂️');
         }
         document.getElementById('nlgPhotoCropModal')?.classList.add('hidden');
       } finally {
@@ -13430,103 +13456,244 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
     function nlgBuildRuleBasedListingCopy(b, target = 'card') {
       const theme = (b.theme || 'Custom').trim();
-      const model = (b.model || '1:64 Diecast').trim();
+      const rawModel = (b.model || '1:64 Diecast').trim();
+      const cleanModel = /^custom\b/i.test(rawModel) ? rawModel : `Custom ${rawModel}`;
       const color = (b.color || 'Custom').trim();
-      const cardEbayTitle = nlgTruncateWords(`Custom ${model} Collector Card ONLY - ${theme} - No Car / Set Included`, 80);
-      const carEbayTitle = nlgTruncateWords(`Custom ${model} - ${theme} - Sealed on Custom Blister Card 1:64`, 80);
-      const storeTitle = nlgTruncateWords(`${theme} — ${model}`, 75);
-      const seoTags = [model, theme, 'Neon Llama Garage', 'Custom Hot Wheels Card', '1:64 Diecast'].filter(Boolean).join(', ');
+      const cardEbayTitle = nlgTruncateWords(`${cleanModel} Collector Card ONLY - ${theme} - No Car / Set Included`, 80);
+      const carEbayTitle = nlgTruncateWords(`${cleanModel} - ${theme} - Sealed on Custom Blister Card 1:64`, 80);
+      const storeTitle = nlgTruncateWords(`${theme} — ${rawModel}`, 75);
+      const seoTags = [rawModel, theme, 'Neon Llama Garage', 'Custom Hot Wheels Card', '1:64 Diecast'].filter(Boolean).join(', ');
       const pkgReady = Math.max(0, Number(b.unitProgress?.fleetPackaged) || 0);
       const hasLiveCar = pkgReady > 0 && Boolean(b.ebayItemId);
       const crossLink = hasLiveCar
         ? `<!-- NLG_CAR_CROSSLINK_START --><div style="border:2px solid #00f0ff;background:#12121a;color:#ffffff;padding:14px;border-radius:8px;margin-bottom:18px;font-family:Arial,sans-serif;"><strong>🔥 Packaged Car In-Stock!</strong><br/>Want the complete sealed car + custom card? <a href="https://www.ebay.com/itm/${b.ebayItemId}" style="color:#00f0ff;font-weight:bold;text-decoration:underline;">👉 View the Packaged Car Listing on eBay</a></div><!-- NLG_CAR_CROSSLINK_END -->\n`
         : '';
       const shippingNote = target === 'card'
-        ? 'Shipped flat in a rigid chipboard mailer with corner protection.'
+        ? 'Shipped flat in a rigid chipboard mailer with corner protection (CARD ONLY — No Car or Set Included).'
         : 'Shipped in a protective clamshell inside a sturdy collector box.';
-      const storyHtml = `${crossLink}<h3>Neon Llama Garage — ${theme} (${model})</h3><p><strong>Theme:</strong> ${theme}<br/><strong>Model:</strong> ${model}<br/><strong>Base Color:</strong> ${color}</p><p>${shippingNote}</p>`;
+      const storyHtml = `${crossLink}<h3>Neon Llama Garage — ${theme} (${rawModel})</h3><p><strong>Theme:</strong> ${theme}<br/><strong>Model:</strong> ${rawModel}<br/><strong>Base Color:</strong> ${color}</p><p>${shippingNote}</p>`;
       return {
         ebayTitle: target === 'car' ? carEbayTitle : cardEbayTitle,
         storeTitle,
         storyHtml,
-        seoTags
+        seoTags,
+        hasLiveCar
       };
     }
 
-    let _nlgPkgDeployTarget = 'both';
-    window.nlgOpenPackageDeployModal = async function nlgOpenPackageDeployModal(target = 'both') {
-      try {
-        _nlgPkgDeployTarget = target;
-        const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
-        if (!b) { alert('No active batch selected.'); return; }
-        if (typeof openDeployModal === 'function') {
-          try { openDeployModal(); } catch (_) {}
-        }
-        const m = document.getElementById('deployModal');
-        if (m) {
-          m.classList.remove('hidden');
-          m.style.display = 'flex';
-        }
-        const copy = nlgBuildRuleBasedListingCopy(b, target);
-        const ebayInp = document.getElementById('deployEbayTitle');
-        if (ebayInp && !ebayInp.value.trim()) ebayInp.value = copy.ebayTitle;
-        const storyEl = document.getElementById('deployStoryInput');
-        if (storyEl && !storyEl.value.trim()) storyEl.value = copy.storyHtml;
-        const pkgReady = Math.max(0, Number(b.unitProgress?.fleetPackaged) || 0);
-        const badge = document.getElementById('deployChronosTimelineSummary');
-        if (badge) {
-          const crossLinkNote = (pkgReady > 0 && b.ebayItemId) ? '✅ Packaged Car In-Stock cross-link attached' : 'ℹ️ Card-Only listing (no active Packaged Car cross-link yet)';
-          badge.innerHTML = `<span class="text-cyan-300 font-bold">Target: ${target.toUpperCase()}</span> • ${crossLinkNote} • <button type="button" onclick="const b=workshopBatches.find(x=>x.id===currentActiveBatchId);if(b){const c=nlgBuildRuleBasedListingCopy(b,_nlgPkgDeployTarget);if(document.getElementById('deployEbayTitle'))document.getElementById('deployEbayTitle').value=c.ebayTitle;if(document.getElementById('deployStoryInput'))document.getElementById('deployStoryInput').value=c.storyHtml;}" class="underline text-cyan-300 hover:text-cyan-200 ml-1">↺ Regenerate from Rules</button> • <button type="button" onclick="nlgPublishPackageDrop(true)" class="underline text-amber-300 hover:text-amber-200 ml-1">🧪 Validate (Dry Run)</button> • <button type="button" onclick="nlgPublishPackageDrop(false)" class="underline text-emerald-300 hover:text-emerald-200 ml-1">🚀 Confirm & Publish Live</button>`;
-        }
-      } catch (err) {
-        alert('Error opening Deploy Modal: ' + (err?.message || err));
+    let _pkgDeployCtx = { batchId: '', target: 'card', photos: [] };
+
+    window.nlgOpenPkgDeployModal = function nlgOpenPkgDeployModal(batchId, target = 'card') {
+      const dm = document.getElementById('deployModal');
+      if (dm) dm.style.display = '';
+
+      const id = batchId || currentActiveBatchId;
+      const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === id) : null;
+      if (!b) return;
+      _pkgDeployCtx = { batchId: b.id, target, photos: [] };
+
+      const modal = document.getElementById('pkgDeployModal');
+      if (!modal) return;
+
+      const pill = document.getElementById('pkgDeployTargetPill');
+      if (pill) {
+        pill.innerText = target === 'car'
+          ? '🚗 PACKAGED CAR (Cat 222 • Diecast • Qty up to 3)'
+          : '🃏 CARD ONLY (Cat 183054 • eBay Standard Envelope • Qty 3 Evergreen)';
+        pill.className = target === 'car'
+          ? 'px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-purple-950/90 text-purple-300 border border-purple-500/50'
+          : 'px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-cyan-950/90 text-cyan-300 border border-cyan-500/50';
       }
+
+      const slotOrder = target === 'car'
+        ? ['IMG_PKG_F', 'IMG_PKG_ANG2', 'IMG_PKG_ANG3', 'IMG_GLORY', 'IMG_CTX_1', 'IMG_CTX_2']
+        : ['IMG_CARD_F', 'IMG_CARD_R', 'IMG_CTX_1', 'IMG_CTX_2'];
+      const origHidden = new Set(Object.values((b.unitProgress && b.unitProgress.origMedia) || {}).filter(Boolean));
+      const foundPhotos = [];
+      slotOrder.forEach(tag => {
+        nlgResolveSlotAssets(b, null, tag).forEach(url => {
+          if (url && !origHidden.has(url) && !foundPhotos.some(p => p.url === url)) {
+            foundPhotos.push({ tag, url });
+          }
+        });
+      });
+      _pkgDeployCtx.photos = foundPhotos;
+
+      const stripEl = document.getElementById('pkgDeployPhotoStrip');
+      if (stripEl) {
+        stripEl.innerHTML = foundPhotos.length === 0
+          ? `<div class="text-xs font-mono text-rose-400">⚠️ No tagged photos found for ${slotOrder.join(', ')}</div>`
+          : foundPhotos.map((p, i) => `
+              <label class="flex-shrink-0 w-24 bg-slate-900 border border-slate-700 rounded-lg p-1.5 flex flex-col gap-1 cursor-pointer">
+                <div class="flex items-center justify-between text-[9px] font-mono text-cyan-300">
+                  <span class="truncate">${p.tag}</span>
+                  <input type="checkbox" data-pkg-photo-url="${p.url}" checked class="accent-cyan-400" />
+                </div>
+                <div class="w-full h-16 bg-black rounded overflow-hidden">
+                  <img src="${p.url}" class="w-full h-full object-cover" />
+                </div>
+              </label>
+            `).join('');
+      }
+
+      const copy = nlgBuildRuleBasedListingCopy(b, target);
+      const titleInp = document.getElementById('pkgDeployTitle');
+      if (titleInp) {
+        titleInp.value = copy.ebayTitle;
+        const cnt = document.getElementById('pkgDeployTitleCount');
+        if (cnt) cnt.innerText = `${copy.ebayTitle.length}/80`;
+      }
+      const priceInp = document.getElementById('pkgDeployPrice');
+      if (priceInp) {
+        priceInp.value = target === 'car'
+          ? Number(b.ebayPrice || b.price || 59.99).toFixed(2)
+          : Number(b.cardOnlyPrice || 14.99).toFixed(2);
+      }
+      const qtyInp = document.getElementById('pkgDeployQty');
+      if (qtyInp) {
+        const sealed = Math.max(0, Number(b.unitProgress?.fleetPackaged) || 0);
+        qtyInp.value = target === 'car' ? Math.min(3, Math.max(1, sealed)) : 3;
+      }
+      const descInp = document.getElementById('pkgDeployDesc');
+      if (descInp) descInp.value = copy.storyHtml;
+
+      const xBadge = document.getElementById('pkgDeployCrossLinkBadge');
+      if (xBadge) {
+        xBadge.innerText = copy.hasLiveCar
+          ? `🔗 Dynamic Cross-Link Active -> eBay #${b.ebayItemId}`
+          : 'ℹ️ No active Packaged Car cross-link attached yet';
+      }
+
+      const statusBanner = document.getElementById('pkgDeployStatusBanner');
+      if (statusBanner) { statusBanner.classList.add('hidden'); statusBanner.innerHTML = ''; }
+
+      modal.classList.remove('hidden');
     };
 
-    async function nlgPublishPackageDrop(dryRun = false) {
-      const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
+    window.nlgSubmitPkgDeployModal = async function nlgSubmitPkgDeployModal(dryRun = false) {
+      const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === _pkgDeployCtx.batchId) : null;
       if (!b) return;
+      const target = _pkgDeployCtx.target || 'card';
+      const checkedUrls = Array.from(document.querySelectorAll('#pkgDeployPhotoStrip input[type="checkbox"]:checked'))
+        .map(el => el.getAttribute('data-pkg-photo-url'))
+        .filter(Boolean);
+      const titleVal = (document.getElementById('pkgDeployTitle')?.value || '').trim().slice(0, 80);
+      const priceVal = parseFloat(document.getElementById('pkgDeployPrice')?.value || (target === 'car' ? '59.99' : '14.99'));
+      const qtyVal = parseInt(document.getElementById('pkgDeployQty')?.value || '3', 10) || 3;
+      const descVal = (document.getElementById('pkgDeployDesc')?.value || '').trim();
+      const statusBanner = document.getElementById('pkgDeployStatusBanner');
+      if (statusBanner) {
+        statusBanner.classList.remove('hidden');
+        statusBanner.className = 'rounded-lg p-2.5 text-xs font-mono bg-slate-900 border border-cyan-500/40 text-cyan-300';
+        statusBanner.innerText = dryRun ? '🔍 Validating listing with eBay Trading API (Dry Run)...' : '🚀 Publishing live to eBay & NeonLlamaGarage.com...';
+      }
       const workerBase = (typeof AI_API_BASE === 'string' && AI_API_BASE) ? AI_API_BASE.replace(/\/api$/, '') : 'https://neonllamagarage.com';
-      const cardTitle = document.getElementById('deployEbayTitle')?.value?.trim() || `${b.theme || 'Custom'} ${b.model || 'Car'} Collector Card Only`;
-      const carTitle = document.getElementById('deployEbayTitle')?.value?.trim() || `${b.theme || 'Custom'} ${b.model || 'Car'} Packaged 1/64`;
-      const descriptionHtml = document.getElementById('deployStoryInput')?.value?.trim() || b.storyHtml || '';
       try {
-        if (typeof showToast === 'function') showToast(dryRun ? 'Validating with eBay (Dry Run)...' : 'Publishing to eBay & NeonLlamaGarage.com...', '🚀');
         const res = await fetch(`${workerBase}/api/deploy/publish-package-drop`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             dropId: b.id,
-            target: _nlgPkgDeployTarget || 'both',
-            cardTitle,
-            carTitle,
-            descriptionHtml,
-            cardPrice: b.cardOnlyPrice || 14.99,
-            carPrice: b.ebayPrice || b.price || 59.99,
-            packagedQty: Math.max(0, Number(b.unitProgress?.fleetPackaged) || 0),
+            target,
+            imageUrls: checkedUrls,
+            cardTitle: target === 'card' ? titleVal : undefined,
+            carTitle: target === 'car' ? titleVal : undefined,
+            descriptionHtml: descVal,
+            cardPrice: target === 'card' ? priceVal : (b.cardOnlyPrice || 14.99),
+            carPrice: target === 'car' ? priceVal : (b.ebayPrice || b.price || 59.99),
+            packagedQty: target === 'car' ? qtyVal : Math.max(0, Number(b.unitProgress?.fleetPackaged) || 0),
             dryRun
           })
         });
         const data = await res.json();
-        if (!res.ok || !data.success) throw new Error(data.error || 'Publish failed');
+        if (!res.ok || (!data.ok && !data.success)) {
+          throw new Error(data.error || 'Publish failed');
+        }
+        const itemId = target === 'car' ? (data.carItemId || data.itemId) : (data.cardItemId || data.itemId);
+        const ebayUrl = data.ebayUrl || (itemId ? `https://www.ebay.com/itm/${itemId}` : '');
         if (!dryRun) {
           b.unitProgress = b.unitProgress || {};
-          if (data.cardItemId) { b.cardOnlyEbayItemId = data.cardItemId; b.unitProgress.cardsListed = data.cardsListed || 3; }
-          if (data.carItemId) { b.ebayItemId = data.carItemId; b.unitProgress.packagedListed = data.packagedListed || 0; }
+          if (target === 'card' && itemId) {
+            b.cardOnlyEbayItemId = itemId;
+            b.unitProgress.cardsListed = data.cardsListed || 3;
+          }
+          if (target === 'car' && itemId) {
+            b.ebayItemId = itemId;
+            b.unitProgress.packagedListed = data.packagedListed || qtyVal;
+          }
           if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
           if (typeof nlgSsotUpsertDrop === 'function') await nlgSsotUpsertDrop(b);
           if (typeof renderFleetRows === 'function') renderFleetRows();
           if (typeof renderMasterChecklist === 'function') renderMasterChecklist(b);
-          document.getElementById('deployModal')?.classList.add('hidden');
-          if (typeof showToast === 'function') showToast('Published live to eBay & NeonLlamaGarage.com!', '✅');
-        } else {
-          if (typeof showToast === 'function') showToast('eBay Dry Run validation passed!', '✅');
+          if (statusBanner) {
+            statusBanner.className = 'rounded-lg p-2.5 text-xs font-mono bg-emerald-950/80 border border-emerald-500/50 text-emerald-300';
+            statusBanner.innerHTML = `✅ Published Live! ${ebayUrl ? `<a href="${ebayUrl}" target="_blank" class="underline font-bold ml-1">${ebayUrl} ↗</a>` : ''}`;
+          }
+        } else if (statusBanner) {
+          statusBanner.className = 'rounded-lg p-2.5 text-xs font-mono bg-emerald-950/80 border border-emerald-500/50 text-emerald-300';
+          statusBanner.innerText = `✅ Dry Run Validation Passed! Ready to publish live.${data.fees ? ' Est. Fees: ' + data.fees : ''}`;
         }
       } catch (err) {
-        if (typeof showToast === 'function') showToast(`eBay Publish Error: ${err.message}`, '❌');
+        if (statusBanner) {
+          statusBanner.className = 'rounded-lg p-2.5 text-xs font-mono bg-rose-950/80 border border-rose-500/50 text-rose-300';
+          statusBanner.innerText = `❌ ${err.message}`;
+        }
       }
-    }
+    };
   </script>
+
+  <!-- STANDALONE PACKAGE-ONLY DEPLOY MODAL (ZERO SOCIALS / ZERO CHRONOS) -->
+  <div id="pkgDeployModal" class="hidden fixed inset-0 bg-black/90 backdrop-blur-md z-[96] flex items-center justify-center p-4">
+    <div class="bg-[#0b101d] border border-cyan-500/40 rounded-2xl w-full max-w-2xl p-5 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3 gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <h3 class="font-orbitron font-black text-sm text-white">🚀 PUBLISH PACKAGE-ONLY LISTING</h3>
+          <span id="pkgDeployTargetPill" class="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-cyan-950/90 text-cyan-300 border border-cyan-500/50">CARD ONLY</span>
+        </div>
+        <button type="button" onclick="document.getElementById('pkgDeployModal').classList.add('hidden')" class="text-slate-400 hover:text-white font-bold text-sm px-2 py-1 rounded">✕</button>
+      </div>
+
+      <div class="space-y-1.5">
+        <label class="text-[10px] font-mono text-slate-400 uppercase block">Photos Going to eBay (Checked = Included in Order)</label>
+        <div id="pkgDeployPhotoStrip" class="flex gap-2 overflow-x-auto pb-1.5"></div>
+      </div>
+
+      <div class="space-y-1">
+        <div class="flex items-center justify-between text-[10px] font-mono">
+          <label class="text-amber-300 uppercase font-bold">eBay SEO Title (&le; 80 chars)</label>
+          <span id="pkgDeployTitleCount" class="text-slate-400">0/80</span>
+        </div>
+        <input id="pkgDeployTitle" type="text" maxlength="80" oninput="const c=document.getElementById('pkgDeployTitleCount');if(c)c.innerText=this.value.length+'/80';" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-white outline-none focus:border-cyan-400" />
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-[10px] font-mono text-slate-400 uppercase block mb-1">Price ($ USD)</label>
+          <input id="pkgDeployPrice" type="number" step="0.01" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono font-bold text-emerald-300 outline-none" />
+        </div>
+        <div>
+          <label class="text-[10px] font-mono text-slate-400 uppercase block mb-1">Quantity</label>
+          <input id="pkgDeployQty" type="number" min="1" max="10" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono font-bold text-cyan-300 outline-none" />
+        </div>
+      </div>
+
+      <div class="space-y-1">
+        <div class="flex items-center justify-between text-[10px] font-mono">
+          <label class="text-slate-400 uppercase">Collector Description (HTML)</label>
+          <span id="pkgDeployCrossLinkBadge" class="text-cyan-300"></span>
+        </div>
+        <textarea id="pkgDeployDesc" rows="5" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-xs font-mono text-slate-200 outline-none focus:border-cyan-400"></textarea>
+      </div>
+
+      <div id="pkgDeployStatusBanner" class="hidden rounded-lg p-2.5 text-xs font-mono"></div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+        <button type="button" onclick="document.getElementById('pkgDeployModal').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-orbitron font-bold text-xs">Cancel</button>
+        <button type="button" onclick="window.nlgSubmitPkgDeployModal(true)" class="px-4 py-2 rounded-lg bg-amber-600/20 hover:bg-amber-600/40 border border-amber-500/50 text-amber-300 font-orbitron font-bold text-xs">🔍 Validate (Dry Run)</button>
+        <button type="button" onclick="window.nlgSubmitPkgDeployModal(false)" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-orbitron font-black text-xs shadow-lg">🚀 Confirm &amp; Publish Live</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>
 
@@ -14192,7 +14359,39 @@ export default {
         const carPrice = Number(body.carPrice || batch.ebayPrice || batch.price || 59.99).toFixed(2);
         const baseDesc = body.descriptionHtml || batch.storyHtml || `<p>Neon Llama Garage Custom Collector Release — ${xmlEscape(batch.theme || "")} ${xmlEscape(batch.model || "")}</p>`;
 
+        const ensureR2Urls = async (rawUrls) => {
+          const finalUrls = [];
+          const safeDrop = String(dropId).replace(/[^a-zA-Z0-9_-]/g, "_");
+          for (let i = 0; i < rawUrls.length; i++) {
+            const u = rawUrls[i];
+            if (!u || typeof u !== "string" || !u.startsWith("https://")) continue;
+            if (u.includes("media.neonllamagarage.com/")) {
+              if (!finalUrls.includes(u)) finalUrls.push(u);
+              continue;
+            }
+            // Mirror Drive lh3 or external HTTPS URL into MEDIA_BUCKET R2
+            if (env.MEDIA_BUCKET) {
+              try {
+                const resp = await fetch(u, { headers: { "User-Agent": "Mozilla/5.0 (compatible; NeonLlamaGarage/1.0)" } });
+                if (resp.ok) {
+                  const buf = new Uint8Array(await resp.arrayBuffer());
+                  const r2Key = `drops/${safeDrop}/ebay_${target}_${i}_${Date.now()}.jpg`;
+                  await env.MEDIA_BUCKET.put(r2Key, buf, { httpMetadata: { contentType: "image/jpeg" } });
+                  const pub = `https://media.neonllamagarage.com/${r2Key}`;
+                  if (!finalUrls.includes(pub)) finalUrls.push(pub);
+                  continue;
+                }
+              } catch (_) {}
+            }
+            if (!finalUrls.includes(u)) finalUrls.push(u);
+          }
+          return finalUrls.slice(0, 12);
+        };
+
         const collectR2 = (tags) => {
+          if (Array.isArray(body.imageUrls) && body.imageUrls.length > 0) {
+            return body.imageUrls;
+          }
           const out = [];
           const pa = batch.pipelineAssets || {};
           for (const t of tags) {
@@ -14213,12 +14412,12 @@ export default {
         const postalCode = String(env.EBAY_POSTAL_CODE || "76052").trim();
         const locationText = String(env.EBAY_LOCATION || "Haslet, TX").trim();
         const dispatchDays = parseInt(env.EBAY_DISPATCH_DAYS || "2", 10) || 2;
-        const results = { success: true, dryRun, target, cardItemId: batch.cardOnlyEbayItemId || null, carItemId: batch.ebayItemId || null, cardsListed: batch.unitProgress.cardsListed || 0, packagedListed: batch.unitProgress.packagedListed || 0 };
+        const results = { ok: true, success: true, dryRun, target, itemId: null, ebayUrl: null, fees: null, warnings: [], cardItemId: batch.cardOnlyEbayItemId || null, carItemId: batch.ebayItemId || null, cardsListed: batch.unitProgress.cardsListed || 0, packagedListed: batch.unitProgress.packagedListed || 0 };
 
         // 1. Card-Only Listing (CategoryID 183054, Quantity 3)
         if (target === "card" || target === "both") {
-          const cardPhotos = collectR2(["IMG_CARD_F", "IMG_CARD_R", "IMG_GLORY"]);
-          if (cardPhotos.length === 0) return jsonResp({ success: false, error: "Card-Only listing requires IMG_CARD_F / IMG_CARD_R public R2 HTTPS URLs." }, 400);
+          const cardPhotos = await ensureR2Urls(collectR2(["IMG_CARD_F", "IMG_CARD_R", "IMG_CTX_1", "IMG_CTX_2"]));
+          if (cardPhotos.length === 0) return jsonResp({ ok: false, success: false, error: "Card-Only listing requires at least 1 photo (IMG_CARD_F / IMG_CARD_R)." }, 400);
           const cardTitle = String(body.cardTitle || batch.cardTitle || `${batch.theme || "Custom"} ${batch.model || "Car"} Collector Card Only`).slice(0, 80);
           const activeCarId = packagedQty > 0 && batch.ebayItemId ? batch.ebayItemId : null;
           const cardDesc = buildCardDescriptionWithCarLink(baseDesc, activeCarId);
@@ -14243,7 +14442,11 @@ export default {
           </Item>`;
           const resXml = await callEbayTradingApi(env, callName, itemXml);
           const idMatch = resXml.match(/<ItemID>([^<]+)<\/ItemID>/);
-          if (!dryRun && idMatch && idMatch[1]) {
+          if (idMatch && idMatch[1] && idMatch[1] !== "0") {
+            results.itemId = idMatch[1];
+            results.ebayUrl = `https://www.ebay.com/itm/${idMatch[1]}`;
+          }
+          if (!dryRun && idMatch && idMatch[1] && idMatch[1] !== "0") {
             batch.cardOnlyEbayItemId = idMatch[1];
             batch.unitProgress.cardsListed = 3;
             results.cardItemId = idMatch[1];
@@ -14253,8 +14456,8 @@ export default {
 
         // 2. Packaged Car Listing (CategoryID 222, Quantity Math.min(3, packagedQty))
         if ((target === "car" || target === "both") && packagedQty > 0) {
-          const carPhotos = collectR2(["IMG_PKG_F", "IMG_PKG_ANG2", "IMG_PKG_ANG3", "IMG_GLORY"]);
-          if (carPhotos.length === 0) return jsonResp({ success: false, error: "Packaged Car listing requires IMG_PKG_F / IMG_GLORY public R2 HTTPS URLs." }, 400);
+          const carPhotos = await ensureR2Urls(collectR2(["IMG_PKG_F", "IMG_PKG_ANG2", "IMG_PKG_ANG3", "IMG_GLORY", "IMG_CTX_1", "IMG_CTX_2"]));
+          if (carPhotos.length === 0) return jsonResp({ ok: false, success: false, error: "Packaged Car listing requires at least 1 photo (IMG_PKG_F / IMG_GLORY)." }, 400);
           const carTitle = String(body.carTitle || batch.ebayTitle || `${batch.theme || "Custom"} ${batch.model || "Car"} Packaged 1/64`).slice(0, 80);
           const carDesc = `${buildWithCarCrossLinkBanner(batch.cardOnlyEbayItemId)}\n${baseDesc}`;
           const qty = Math.min(3, packagedQty);
@@ -14279,7 +14482,11 @@ export default {
           </Item>`;
           const resXml = await callEbayTradingApi(env, callName, itemXml);
           const idMatch = resXml.match(/<ItemID>([^<]+)<\/ItemID>/);
-          if (!dryRun && idMatch && idMatch[1]) {
+          if (idMatch && idMatch[1] && idMatch[1] !== "0") {
+            results.itemId = idMatch[1];
+            results.ebayUrl = `https://www.ebay.com/itm/${idMatch[1]}`;
+          }
+          if (!dryRun && idMatch && idMatch[1] && idMatch[1] !== "0") {
             batch.ebayItemId = idMatch[1];
             batch.unitProgress.packagedListed = qty;
             results.carItemId = idMatch[1];
@@ -14297,7 +14504,7 @@ export default {
         }
         return jsonResp(results);
       } catch (err) {
-        return jsonResp({ success: false, error: err.message }, 500);
+        return jsonResp({ ok: false, success: false, error: err.message }, 500);
       }
     }
 

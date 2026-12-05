@@ -656,7 +656,39 @@ export default {
         const carPrice = Number(body.carPrice || batch.ebayPrice || batch.price || 59.99).toFixed(2);
         const baseDesc = body.descriptionHtml || batch.storyHtml || `<p>Neon Llama Garage Custom Collector Release — ${xmlEscape(batch.theme || "")} ${xmlEscape(batch.model || "")}</p>`;
 
+        const ensureR2Urls = async (rawUrls) => {
+          const finalUrls = [];
+          const safeDrop = String(dropId).replace(/[^a-zA-Z0-9_-]/g, "_");
+          for (let i = 0; i < rawUrls.length; i++) {
+            const u = rawUrls[i];
+            if (!u || typeof u !== "string" || !u.startsWith("https://")) continue;
+            if (u.includes("media.neonllamagarage.com/")) {
+              if (!finalUrls.includes(u)) finalUrls.push(u);
+              continue;
+            }
+            // Mirror Drive lh3 or external HTTPS URL into MEDIA_BUCKET R2
+            if (env.MEDIA_BUCKET) {
+              try {
+                const resp = await fetch(u, { headers: { "User-Agent": "Mozilla/5.0 (compatible; NeonLlamaGarage/1.0)" } });
+                if (resp.ok) {
+                  const buf = new Uint8Array(await resp.arrayBuffer());
+                  const r2Key = `drops/${safeDrop}/ebay_${target}_${i}_${Date.now()}.jpg`;
+                  await env.MEDIA_BUCKET.put(r2Key, buf, { httpMetadata: { contentType: "image/jpeg" } });
+                  const pub = `https://media.neonllamagarage.com/${r2Key}`;
+                  if (!finalUrls.includes(pub)) finalUrls.push(pub);
+                  continue;
+                }
+              } catch (_) {}
+            }
+            if (!finalUrls.includes(u)) finalUrls.push(u);
+          }
+          return finalUrls.slice(0, 12);
+        };
+
         const collectR2 = (tags) => {
+          if (Array.isArray(body.imageUrls) && body.imageUrls.length > 0) {
+            return body.imageUrls;
+          }
           const out = [];
           const pa = batch.pipelineAssets || {};
           for (const t of tags) {
@@ -677,12 +709,12 @@ export default {
         const postalCode = String(env.EBAY_POSTAL_CODE || "76052").trim();
         const locationText = String(env.EBAY_LOCATION || "Haslet, TX").trim();
         const dispatchDays = parseInt(env.EBAY_DISPATCH_DAYS || "2", 10) || 2;
-        const results = { success: true, dryRun, target, cardItemId: batch.cardOnlyEbayItemId || null, carItemId: batch.ebayItemId || null, cardsListed: batch.unitProgress.cardsListed || 0, packagedListed: batch.unitProgress.packagedListed || 0 };
+        const results = { ok: true, success: true, dryRun, target, itemId: null, ebayUrl: null, fees: null, warnings: [], cardItemId: batch.cardOnlyEbayItemId || null, carItemId: batch.ebayItemId || null, cardsListed: batch.unitProgress.cardsListed || 0, packagedListed: batch.unitProgress.packagedListed || 0 };
 
         // 1. Card-Only Listing (CategoryID 183054, Quantity 3)
         if (target === "card" || target === "both") {
-          const cardPhotos = collectR2(["IMG_CARD_F", "IMG_CARD_R", "IMG_GLORY"]);
-          if (cardPhotos.length === 0) return jsonResp({ success: false, error: "Card-Only listing requires IMG_CARD_F / IMG_CARD_R public R2 HTTPS URLs." }, 400);
+          const cardPhotos = await ensureR2Urls(collectR2(["IMG_CARD_F", "IMG_CARD_R", "IMG_CTX_1", "IMG_CTX_2"]));
+          if (cardPhotos.length === 0) return jsonResp({ ok: false, success: false, error: "Card-Only listing requires at least 1 photo (IMG_CARD_F / IMG_CARD_R)." }, 400);
           const cardTitle = String(body.cardTitle || batch.cardTitle || `${batch.theme || "Custom"} ${batch.model || "Car"} Collector Card Only`).slice(0, 80);
           const activeCarId = packagedQty > 0 && batch.ebayItemId ? batch.ebayItemId : null;
           const cardDesc = buildCardDescriptionWithCarLink(baseDesc, activeCarId);
@@ -707,7 +739,11 @@ export default {
           </Item>`;
           const resXml = await callEbayTradingApi(env, callName, itemXml);
           const idMatch = resXml.match(/<ItemID>([^<]+)<\/ItemID>/);
-          if (!dryRun && idMatch && idMatch[1]) {
+          if (idMatch && idMatch[1] && idMatch[1] !== "0") {
+            results.itemId = idMatch[1];
+            results.ebayUrl = `https://www.ebay.com/itm/${idMatch[1]}`;
+          }
+          if (!dryRun && idMatch && idMatch[1] && idMatch[1] !== "0") {
             batch.cardOnlyEbayItemId = idMatch[1];
             batch.unitProgress.cardsListed = 3;
             results.cardItemId = idMatch[1];
@@ -717,8 +753,8 @@ export default {
 
         // 2. Packaged Car Listing (CategoryID 222, Quantity Math.min(3, packagedQty))
         if ((target === "car" || target === "both") && packagedQty > 0) {
-          const carPhotos = collectR2(["IMG_PKG_F", "IMG_PKG_ANG2", "IMG_PKG_ANG3", "IMG_GLORY"]);
-          if (carPhotos.length === 0) return jsonResp({ success: false, error: "Packaged Car listing requires IMG_PKG_F / IMG_GLORY public R2 HTTPS URLs." }, 400);
+          const carPhotos = await ensureR2Urls(collectR2(["IMG_PKG_F", "IMG_PKG_ANG2", "IMG_PKG_ANG3", "IMG_GLORY", "IMG_CTX_1", "IMG_CTX_2"]));
+          if (carPhotos.length === 0) return jsonResp({ ok: false, success: false, error: "Packaged Car listing requires at least 1 photo (IMG_PKG_F / IMG_GLORY)." }, 400);
           const carTitle = String(body.carTitle || batch.ebayTitle || `${batch.theme || "Custom"} ${batch.model || "Car"} Packaged 1/64`).slice(0, 80);
           const carDesc = `${buildWithCarCrossLinkBanner(batch.cardOnlyEbayItemId)}\n${baseDesc}`;
           const qty = Math.min(3, packagedQty);
@@ -743,7 +779,11 @@ export default {
           </Item>`;
           const resXml = await callEbayTradingApi(env, callName, itemXml);
           const idMatch = resXml.match(/<ItemID>([^<]+)<\/ItemID>/);
-          if (!dryRun && idMatch && idMatch[1]) {
+          if (idMatch && idMatch[1] && idMatch[1] !== "0") {
+            results.itemId = idMatch[1];
+            results.ebayUrl = `https://www.ebay.com/itm/${idMatch[1]}`;
+          }
+          if (!dryRun && idMatch && idMatch[1] && idMatch[1] !== "0") {
             batch.ebayItemId = idMatch[1];
             batch.unitProgress.packagedListed = qty;
             results.carItemId = idMatch[1];
@@ -761,7 +801,7 @@ export default {
         }
         return jsonResp(results);
       } catch (err) {
-        return jsonResp({ success: false, error: err.message }, 500);
+        return jsonResp({ ok: false, success: false, error: err.message }, 500);
       }
     }
 
