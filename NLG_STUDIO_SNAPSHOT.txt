@@ -1,5 +1,5 @@
 # NLG STUDIO SNAPSHOT
-Generated: 2026-12-05T18:03:37.607Z
+Generated: 2026-12-05T23:11:43.120Z
 
 
 ================================================================================
@@ -14,7 +14,7 @@ FILE: studio/index.html
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.22.1</title>
+  <title>Neon Llama Garage — Master Workshop v3.22.2</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -143,7 +143,7 @@ FILE: studio/index.html
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.22.1 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.22.2 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -173,7 +173,7 @@ FILE: studio/index.html
         <div>
           <div class="font-orbitron font-black text-white text-base tracking-wider flex items-center gap-2 flex-wrap">
             <span>NEON LLAMA</span> <span class="text-[var(--neon-cyan)] glow-cyan">WORKSHOP</span>
-            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.22.1 UNIVERSAL WIZARD</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.22.2 UNIVERSAL WIZARD</span>
             <button onclick="forceHardRefresh()" class="text-[10px] font-mono text-slate-400 hover:text-white underline cursor-pointer" title="Bypass browser cache">🔄 Clear Cache</button>
           </div>
           <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
@@ -2460,8 +2460,63 @@ FILE: studio/index.html
       return nlgSyncCastingCommandToStudio({ sourceItems: MATTEL_BRICK_SHOP_CATALOG, silent });
     }
 
-    function nlgSyncCastingCommandToStudio({ sourceItems = null, silent = true } = {}) {
-      const items = Array.isArray(sourceItems) && sourceItems.length > 0 ? sourceItems : MATTEL_BRICK_SHOP_CATALOG;
+    async function nlgSyncCastingCommandToStudio({ sourceItems = null, silent = true, pullSheet = true } = {}) {
+      let pulledItems = [];
+      if (!Array.isArray(sourceItems) && pullSheet) {
+        try {
+          if (typeof nlgSsotPullFromSheet === 'function') {
+            const res = await nlgSsotPullFromSheet();
+            if (Array.isArray(res)) pulledItems = res;
+            else if (res && Array.isArray(res.items)) pulledItems = res.items;
+            else if (res && Array.isArray(res.rows)) pulledItems = res.rows;
+          } else if (typeof syncWithLiveGASFeed === 'function') {
+            const res = await syncWithLiveGASFeed();
+            if (Array.isArray(res)) pulledItems = res;
+          } else if (typeof loadLiveFeed === 'function') {
+            const res = await loadLiveFeed();
+            if (Array.isArray(res)) pulledItems = res;
+          }
+        } catch (e) {}
+
+        if (pulledItems.length === 0) {
+          for (const action of ['list', 'pull']) {
+            try {
+              const resp = await fetch('/api/ssot/proxy', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action })
+              });
+              if (resp && resp.ok) {
+                const data = await resp.json();
+                const rows = Array.isArray(data) ? data : (data?.items || data?.rows || data?.drops || []);
+                if (Array.isArray(rows) && rows.length > 0) {
+                  pulledItems = rows;
+                  break;
+                }
+              }
+            } catch (e) {}
+          }
+        }
+      }
+
+      const normalizedPulled = (Array.isArray(pulledItems) ? pulledItems : []).map(r => {
+        if (!r || typeof r !== 'object') return null;
+        const model = String(r.model || r.Model || r.casting || r.Casting || r.name || r.Name || '').trim();
+        if (!model) return null;
+        return {
+          id: String(r.id || r.ID || r.Drop_ID || r.dropId || '').trim(),
+          model,
+          scale: String(r.scale || r.Scale || '1:32').trim(),
+          series: String(r.series || r.Series || r.theme || r.Theme || 'Mattel Brick Shop').trim(),
+          defaultTheme: String(r.theme || r.Theme || r.defaultTheme || r.series || r.Series || 'Mattel Brick Shop').trim(),
+          defaultSerial: String(r.serial || r.Serial || r.defaultSerial || '').trim()
+        };
+      }).filter(Boolean);
+
+      const items = Array.isArray(sourceItems) && sourceItems.length > 0
+        ? sourceItems
+        : [...normalizedPulled, ...MATTEL_BRICK_SHOP_CATALOG];
+
       if (!Array.isArray(workshopBatches)) workshopBatches = [];
 
       let customCardStore = {};
@@ -2557,8 +2612,15 @@ FILE: studio/index.html
       if (addedCount > 0) {
         try { localStorage.setItem('neon_llama_workshop_fleet_v8', JSON.stringify(workshopBatches)); } catch (e) {}
         try { localStorage.setItem('neon_llama_card_builder_v1', JSON.stringify(customCardStore)); } catch (e) {}
+        if (typeof renderFleetRows === 'function') {
+          try { renderFleetRows(); } catch (e) {}
+        }
         if (typeof renderBatches === 'function') {
           try { renderBatches(); } catch (e) {}
+        }
+        const startModal = document.getElementById('cardBuilderStartModal');
+        if (startModal && !startModal.classList.contains('hidden') && typeof nlgPopulateStartDropdowns === 'function') {
+          try { nlgPopulateStartDropdowns(); } catch (e) {}
         }
         if (!silent && typeof showToast === 'function') {
           showToast(`Seeded ${addedCount} Mattel Brick Shop card${addedCount === 1 ? '' : 's'} into Studio.`, '🧱');
