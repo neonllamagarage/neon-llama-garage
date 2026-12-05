@@ -1,5 +1,5 @@
 # NLG STUDIO SNAPSHOT
-Generated: 2026-12-05T14:59:11.869Z
+Generated: 2026-12-05T15:00:32.238Z
 
 
 ================================================================================
@@ -13535,7 +13535,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           });
         }
         resolved.forEach(url => {
-          if (!isHidden(url) && !foundPhotos.some(p => p.url === url)) {
+          if (url && typeof url === 'string' && url !== '[stored_in_indexeddb]' && !delHidden.has(url) && !foundPhotos.some(p => p.url === url)) {
             foundPhotos.push({ tag, url, checked: true });
           }
         });
