@@ -13144,11 +13144,17 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
       const img = new Image();
       img.crossOrigin = 'anonymous';
+      let triedDirect = (loadUrl === url);
       img.onload = () => {
         _nlgCropState.img = img;
         nlgSetCropAspect('4:5');
       };
       img.onerror = () => {
+        if (!triedDirect) {
+          triedDirect = true;
+          img.src = url;
+          return;
+        }
         if (typeof showToast === 'function') showToast('Could not load image for cropping (CORS)', '⚠️');
       };
       img.src = loadUrl;

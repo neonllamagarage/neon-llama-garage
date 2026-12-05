@@ -549,7 +549,9 @@ export default {
         if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
           return new Response("Invalid url", { status: 400, headers: corsHeaders });
         }
-        const upstream = await fetch(targetUrl);
+        const upstream = await fetch(targetUrl, {
+          headers: { "User-Agent": "Mozilla/5.0 (compatible; NeonLlamaGarage/1.0)" }
+        });
         if (!upstream.ok) return new Response("Upstream error", { status: upstream.status, headers: corsHeaders });
         const headers = new Headers(upstream.headers);
         headers.set("Access-Control-Allow-Origin", "*");

@@ -1,5 +1,5 @@
 # NLG STUDIO SNAPSHOT
-Generated: 2026-12-05T14:04:48.917Z
+Generated: 2026-12-05T14:06:49.483Z
 
 
 ================================================================================
@@ -13151,11 +13151,17 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
       const img = new Image();
       img.crossOrigin = 'anonymous';
+      let triedDirect = (loadUrl === url);
       img.onload = () => {
         _nlgCropState.img = img;
         nlgSetCropAspect('4:5');
       };
       img.onerror = () => {
+        if (!triedDirect) {
+          triedDirect = true;
+          img.src = url;
+          return;
+        }
         if (typeof showToast === 'function') showToast('Could not load image for cropping (CORS)', '⚠️');
       };
       img.src = loadUrl;
@@ -13910,7 +13916,9 @@ export default {
         if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
           return new Response("Invalid url", { status: 400, headers: corsHeaders });
         }
-        const upstream = await fetch(targetUrl);
+        const upstream = await fetch(targetUrl, {
+          headers: { "User-Agent": "Mozilla/5.0 (compatible; NeonLlamaGarage/1.0)" }
+        });
         if (!upstream.ok) return new Response("Upstream error", { status: upstream.status, headers: corsHeaders });
         const headers = new Headers(upstream.headers);
         headers.set("Access-Control-Allow-Origin", "*");
