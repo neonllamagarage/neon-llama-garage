@@ -585,6 +585,53 @@ export default {
       }
     }
 
+    if (url.pathname === "/api/media/upload" && request.method === "POST") {
+      try {
+        let dropId = "unknown";
+        let slotKey = "cropped";
+        let bytes = null;
+        let contentType = "image/jpeg";
+
+        const ct = request.headers.get("content-type") || "";
+        if (ct.includes("multipart/form-data")) {
+          const form = await request.formData();
+          const file = form.get("file");
+          dropId = String(form.get("dropId") || "unknown");
+          slotKey = String(form.get("slotKey") || "cropped");
+          if (file && typeof file.arrayBuffer === "function") {
+            bytes = new Uint8Array(await file.arrayBuffer());
+            contentType = file.type || "image/jpeg";
+          }
+        } else {
+          const body = await request.json();
+          dropId = String(body.dropId || body.batchId || "unknown");
+          slotKey = String(body.slotKey || body.slotTag || "cropped");
+          const dataUrl = String(body.dataUrl || "");
+          const b64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+          if (b64) {
+            const bin = atob(b64);
+            bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          }
+        }
+
+        if (!bytes || bytes.length === 0) {
+          return jsonResp({ ok: false, success: false, error: "No image data provided" }, 400);
+        }
+
+        const safeDrop = dropId.replace(/[^a-zA-Z0-9_-]/g, "_");
+        const safeSlot = slotKey.replace(/[^a-zA-Z0-9_-]/g, "_");
+        const r2Key = `drops/${safeDrop}/${safeSlot}_${Date.now()}.jpg`;
+        if (env.MEDIA_BUCKET) {
+          await env.MEDIA_BUCKET.put(r2Key, bytes, { httpMetadata: { contentType } });
+        }
+        const publicUrl = `https://media.neonllamagarage.com/${r2Key}`;
+        return jsonResp({ ok: true, success: true, url: publicUrl, r2Key });
+      } catch (err) {
+        return jsonResp({ ok: false, success: false, error: err.message }, 500);
+      }
+    }
+
     // -------------------------------------------------------------------------
     // 3B. PACKAGE-ONLY TWO-LISTING EBAY + STOREFRONT PUBLISHER
     // -------------------------------------------------------------------------
