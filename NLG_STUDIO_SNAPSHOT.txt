@@ -1,5 +1,5 @@
 # NLG STUDIO SNAPSHOT
-Generated: 2026-12-05T15:11:35.034Z
+Generated: 2026-12-05T15:16:26.585Z
 
 
 ================================================================================
@@ -6257,7 +6257,8 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
     function nlgIsSlotDone(b, st, tag) {
       if (!b || !tag) return false;
-      if (nlgResolveSlotAssets(b, st, tag).length > 0) return true;
+      const resolvedSt = st || (window._nlgCarStateCache && window._nlgCarStateCache[b.id]) || null;
+      if (nlgResolveSlotAssets(b, resolvedSt, tag).length > 0) return true;
       if (Array.isArray(b.completedSteps) && b.completedSteps.includes('MEDIA_DONE_' + tag)) return true;
       return false;
     }
