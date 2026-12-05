@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.5.0</title>
+  <title>Neon Llama Garage — Master Workshop v3.6.0</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -136,7 +136,7 @@
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.5.0 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.6.0 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -166,7 +166,7 @@
         <div>
           <div class="font-orbitron font-black text-white text-base tracking-wider flex items-center gap-2 flex-wrap">
             <span>NEON LLAMA</span> <span class="text-[var(--neon-cyan)] glow-cyan">WORKSHOP</span>
-            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.5.0 UNIVERSAL WIZARD</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.6.0 UNIVERSAL WIZARD</span>
             <button onclick="forceHardRefresh()" class="text-[10px] font-mono text-slate-400 hover:text-white underline cursor-pointer" title="Bypass browser cache">🔄 Clear Cache</button>
           </div>
           <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
@@ -5906,10 +5906,17 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         includeExtraImages: true,
         extraTags: ['IMG_OTHER'],
         slots: [
-          { tag: 'IMG_LOOSE', label: '1) Loose Hero', tool: 'cam' },
-          { tag: 'IMG_PKG_F', label: '2) Pkg Front', tool: 'cam' },
-          { tag: 'IMG_PKG_R', label: '3) Pkg Rear', tool: 'cam' },
-          { tag: 'IMG_PKG_WHT', label: '4) Pkg White BG', tool: 'cam' },
+          { tag: 'IMG_GLORY', label: 'Glory Shot (Loose Car)', tool: 'cam' },
+          { tag: 'IMG_CARD_F', label: 'Card Front (Unsealed)', tool: 'cam' },
+          { tag: 'IMG_CARD_R', label: 'Card Rear (Unsealed)', tool: 'cam' },
+          { tag: 'IMG_PKG_F', label: 'Package Front (Sealed)', tool: 'cam' },
+          { tag: 'IMG_PKG_ANG2', label: 'Packaged Angle 2', tool: 'cam' },
+          { tag: 'IMG_PKG_ANG3', label: 'Packaged Angle 3', tool: 'cam' },
+          { tag: 'IMG_CTX_1', label: 'Context Shot 1', tool: 'cam' },
+          { tag: 'IMG_CTX_2', label: 'Context Shot 2', tool: 'cam' },
+          { tag: 'IMG_LOOSE', label: 'Loose Hero (Legacy)', tool: 'cam' },
+          { tag: 'IMG_PKG_R', label: 'Pkg Rear', tool: 'cam' },
+          { tag: 'IMG_PKG_WHT', label: 'Pkg White BG', tool: 'cam' },
           { tag: 'IMG_TOP', label: 'Top-Down View', tool: 'cam' },
           { tag: 'IMG_DCL_CU', label: 'Decal Macro CU', tool: 'cam' },
           { tag: 'IMG_PKG_CU', label: 'Pkg Macro CU', tool: 'cam' }
@@ -5924,6 +5931,8 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           { tag: 'VID_TEASER', label: '1) Teaser Reel', tool: 'cam' },
           { tag: 'VID_REVEAL', label: '2) Reveal Reel', tool: 'cam' },
           { tag: 'VID_LAUNCH', label: '3) Launch Reel', tool: 'cam' },
+          { tag: 'RAW_VID_CARD_FULL', label: 'Video: Full Card (Packaged)', tool: 'cam' },
+          { tag: 'RAW_VID_CARD_CU', label: 'Video: Close-Up Card (Packaged)', tool: 'cam' },
           { tag: 'RAW_VID_CAR_MACRO', label: '📹 Macro: Car', tool: 'cam' },
           { tag: 'RAW_VID_PKG_MACRO', label: '📹 Macro: Pkg', tool: 'cam' },
           { tag: 'RAW_VID_PKG_TT', label: '📹 Pkg Close TT', tool: 'cam' },
@@ -6091,9 +6100,14 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         case 'PKG_CHASE_F':
           findImageMatches(['PKG_CHASE_F', 'IMG_CHASE_P']);
           break;
+        case 'IMG_GLORY':
+          findImageMatches(['IMG_GLORY']);
+          addUnique(st?.heroPhotoDataUrl || b.heroPhoto);
+          if (results.length === 0) addUnique(b.hero);
+          break;
         case 'IMG_LOOSE':
           addUnique(st?.heroPhotoDataUrl || b.heroPhoto);
-          findImageMatches(['IMG_LOOSE', 'LOOSE_SINGLE']);
+          findImageMatches(['IMG_LOOSE', 'LOOSE_SINGLE', 'IMG_GLORY']);
           if (results.length === 0) addUnique(b.hero);
           break;
         case 'IMG_PKG_F':
@@ -6781,6 +6795,63 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       showToast(`Archived "${b.theme}" to The Vault! 🏛️`, '✓');
     }
 
+    function nlgSetPkgMetric(field, val) {
+      const b = workshopBatches.find(x => x.id === currentActiveBatchId);
+      if (!b) return;
+      if (!b.unitProgress || typeof b.unitProgress !== 'object') b.unitProgress = {};
+      const num = Math.max(0, parseInt(val, 10) || 0);
+      b.unitProgress[field] = num;
+      if (field === 'cardsPrinted' && num >= 1) b.unitProgress.cardProofed = true;
+      if (typeof nlgSaveBatchToSheet === 'function') nlgSaveBatchToSheet(b);
+      else if (typeof saveBatches === 'function') saveBatches();
+      renderMasterChecklist(b);
+    }
+
+    function nlgAdjPkgMetric(field, delta) {
+      const b = workshopBatches.find(x => x.id === currentActiveBatchId);
+      if (!b) return;
+      if (!b.unitProgress || typeof b.unitProgress !== 'object') b.unitProgress = {};
+      const up = b.unitProgress;
+      if (field === 'cardsSold' && delta > 0) {
+        up.cardsSold = Math.max(0, (Number(up.cardsSold) || 0) + 1);
+        up.cardsListed = Math.max(0, (Number(up.cardsListed) || 0) - 1);
+        if ((Number(up.cardsPrinted) || 0) > 0) up.cardsPrinted = Number(up.cardsPrinted) - 1;
+      } else if (field === 'packagedSold' && delta > 0) {
+        up.packagedSold = Math.max(0, (Number(up.packagedSold) || 0) + 1);
+        up.packagedListed = Math.max(0, (Number(up.packagedListed) || 0) - 1);
+        if ((Number(up.fleetPackaged) || 0) > 0) up.fleetPackaged = Number(up.fleetPackaged) - 1;
+      } else {
+        up[field] = Math.max(0, (Number(up[field]) || 0) + delta);
+        if (field === 'cardsPrinted' && up[field] >= 1) up.cardProofed = true;
+      }
+      if (typeof nlgSaveBatchToSheet === 'function') nlgSaveBatchToSheet(b);
+      else if (typeof saveBatches === 'function') saveBatches();
+      renderMasterChecklist(b);
+    }
+
+    function nlgBubbleApplyPkg() {
+      const b = workshopBatches.find(x => x.id === currentActiveBatchId);
+      if (!b) return;
+      if (!b.unitProgress || typeof b.unitProgress !== 'object') b.unitProgress = {};
+      const up = b.unitProgress;
+      if ((Number(up.donorCarsOnHand) || 0) <= 0) return;
+      up.donorCarsOnHand = Math.max(0, Number(up.donorCarsOnHand) - 1);
+      up.fleetPackaged = (Number(up.fleetPackaged) || 0) + 1;
+      if (typeof nlgSaveBatchToSheet === 'function') nlgSaveBatchToSheet(b);
+      else if (typeof saveBatches === 'function') saveBatches();
+      renderMasterChecklist(b);
+    }
+
+    function nlgSkipPkgSocials() {
+      const b = workshopBatches.find(x => x.id === currentActiveBatchId);
+      if (!b) return;
+      if (!b.unitProgress || typeof b.unitProgress !== 'object') b.unitProgress = {};
+      b.unitProgress.socialsSkipped = !b.unitProgress.socialsSkipped;
+      if (typeof nlgSaveBatchToSheet === 'function') nlgSaveBatchToSheet(b);
+      else if (typeof saveBatches === 'function') saveBatches();
+      renderMasterChecklist(b);
+    }
+
     function renderMasterChecklist(b) {
       if (!b) return;
       if (typeof nlgSyncBatchBuildModeUI === 'function') nlgSyncBatchBuildModeUI(b.buildMode || 'full');
@@ -6993,30 +7064,53 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (b.buildMode === 'package') {
         const pa = b.pipelineAssets || {};
         const assets = b.assets || {};
-        const hasRegF = Boolean(pa.PKG_PRINT_F || assets.PKG_PRINT_F);
-        const hasRegR = Boolean(pa.PKG_PRINT_R || assets.PKG_PRINT_R);
-        const hasRegPkg = Boolean(pa.IMG_PKG_F || assets.IMG_PKG_F || pa.IMG_PKG_WHT || assets.IMG_PKG_WHT);
-        const hasPrmF = Boolean(pa.PKG_PRINT_PRM_F || assets.PKG_PRINT_PRM_F);
-        const hasPrmR = Boolean(pa.PKG_PRINT_PRM_R || assets.PKG_PRINT_PRM_R);
-        const hasPrmPkg = Boolean(pa.IMG_PKG_PRM_F || assets.IMG_PKG_PRM_F);
-        const regPicsCount = (hasRegF ? 1 : 0) + (hasRegR ? 1 : 0) + (hasRegPkg ? 1 : 0);
-        const totalPicsCount = regPicsCount + (hasPrmF ? 1 : 0) + (hasPrmR ? 1 : 0) + (hasPrmPkg ? 1 : 0);
-        const pkgPrinted = Boolean(up.packagePrinted || up.fleetPackaged >= fleetTotal);
-        const hasSocials = Boolean(b.socialCopy && (b.socialCopy.launch?.ig || b.socialCopy.teaser?.ig));
+        const hasGlory = Boolean(pa.IMG_GLORY || assets.IMG_GLORY || up.heroPhoto || b.hero);
+        const hasCardArtwork = Boolean(
+          b.cardArtDataUrl || b.cardData?.front || b.cardData?.back ||
+          pa.PKG_MASTER_F || assets.PKG_MASTER_F || pa.PKG_PRINT_F || assets.PKG_PRINT_F ||
+          up.packageDesignDone || up.packagePrinted
+        );
+        const hasCardF = Boolean(pa.IMG_CARD_F || assets.IMG_CARD_F);
+        const hasCardR = Boolean(pa.IMG_CARD_R || assets.IMG_CARD_R);
+        const cardPicsDone = hasCardF && hasCardR;
+
+        up.cardsPrinted = Math.max(0, Number(up.cardsPrinted) || 0);
+        up.cardsListed = Math.max(0, Number(up.cardsListed) || 0);
+        up.cardsSold = Math.max(0, Number(up.cardsSold) || 0);
+        up.donorCarsOnHand = Math.max(0, Number(up.donorCarsOnHand) || 0);
+        up.packagedListed = Math.max(0, Number(up.packagedListed) || 0);
+        up.packagedSold = Math.max(0, Number(up.packagedSold) || 0);
+        if (up.cardsPrinted >= 1) up.cardProofed = true;
+        const cardProofed = Boolean(up.cardProofed || up.cardsPrinted >= 1);
+        const cardOnlyUnlocked = cardPicsDone && cardProofed;
+
+        const hasPkgF = Boolean(pa.IMG_PKG_F || assets.IMG_PKG_F);
+        const hasPkgAng2 = Boolean(pa.IMG_PKG_ANG2 || assets.IMG_PKG_ANG2);
+        const hasPkgAng3 = Boolean(pa.IMG_PKG_ANG3 || assets.IMG_PKG_ANG3);
+        const hasCtx1 = Boolean(pa.IMG_CTX_1 || assets.IMG_CTX_1);
+        const hasCtx2 = Boolean(pa.IMG_CTX_2 || assets.IMG_CTX_2);
+        const hasPkgVid = Boolean(pa.RAW_VID_CARD_FULL || assets.RAW_VID_CARD_FULL || pa.RAW_VID_CARD_CU || assets.RAW_VID_CARD_CU);
+        const pkgMediaCount = [hasPkgF, hasPkgAng2, hasPkgAng3, hasCtx1, hasCtx2, hasPkgVid].filter(Boolean).length;
+        const pkgPicsUnlocked = up.fleetPackaged > 0;
+        const pkgPicsDone = pkgPicsUnlocked && hasPkgF && (hasPkgAng2 || hasPkgAng3 || hasCtx1 || hasCtx2);
+
+        const hasSocials = Boolean(up.socialsSkipped || (b.socialCopy && (b.socialCopy.launch?.ig || b.socialCopy.teaser?.ig)));
+        const pkgGoal = Math.min(3, up.fleetPackaged);
+
         steps.length = 0;
         steps.push(
           {
             id: 'glory',
             num: 1,
             name: 'Glory Shot',
-            sub: 'Hero / Car Photo for Card & Storefront',
-            isDone: Boolean(up.heroPhoto || b.hero),
-            isActionable: !up.heroPhoto && !b.hero,
+            sub: hasGlory ? 'IMG_GLORY / Hero Ready ✓' : 'Shoot loose car in LlamaCam Add New',
+            isDone: hasGlory,
+            isActionable: !hasGlory,
             isUpcoming: false,
             toolName: 'Llama Cam',
             toolIcon: '📸',
             toolAction: 'openLlamaCamModal()',
-            progress: (up.heroPhoto || b.hero) ? 100 : 0,
+            progress: hasGlory ? 100 : 0,
             renderAction: () => `
               <div class="flex items-center gap-2">
                 <input type="file" id="nlgMasterHeroPhotoInput" accept="image/*" class="hidden" onchange="nlgHandleQuickLooseHero(this)" />
@@ -7025,67 +7119,125 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
               </div>`
           },
           {
-            id: 'packaging',
+            id: 'package_design',
             num: 2,
-            name: 'Packaging',
-            sub: pkgPrinted ? 'Package Printed ✓' : 'Design card & mark Package Printed',
-            isDone: pkgPrinted,
-            isActionable: !pkgPrinted,
+            name: 'Package Design',
+            sub: hasCardArtwork ? 'Front/Back Card Artwork Saved ✓' : 'Open Card Builder & save front/back artwork',
+            isDone: hasCardArtwork,
+            isActionable: !hasCardArtwork,
             isUpcoming: false,
             toolName: 'Card Builder',
             toolIcon: '📦',
             toolAction: 'openPackageToolForCurrentBatch()',
-            progress: pkgPrinted ? 100 : 0,
+            progress: hasCardArtwork ? 100 : 0,
             renderAction: () => `
               <div class="flex items-center gap-2 flex-wrap">
                 <button type="button" onclick="openPackageToolForCurrentBatch()" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-orbitron font-bold text-xs transition flex items-center gap-1.5 shadow"><span>📦</span> Card Builder ↗</button>
-                <button type="button" onclick="nlgMarkPackagePrinted()" class="px-3 py-1.5 rounded-lg ${pkgPrinted ? 'bg-emerald-600 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'} font-bold text-xs transition">${pkgPrinted ? '✓ Package Printed' : '🖨️ Mark Package Printed'}</button>
+                <button type="button" onclick="nlgMarkPackagePrinted()" class="px-2.5 py-1.5 rounded-lg ${hasCardArtwork ? 'bg-emerald-600 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'} font-bold text-xs transition">${hasCardArtwork ? '✓ Artwork Saved' : 'Mark Saved'}</button>
               </div>`
           },
           {
-            id: 'final_pics',
+            id: 'card_pics',
             num: 3,
-            name: 'Final Pics',
-            sub: `Reg (Front, Back, Pkg) + Prm (Front, Rear, Pkg) (${totalPicsCount}/6)`,
-            isDone: regPicsCount >= 3,
-            isActionable: regPicsCount < 3,
+            name: 'Card Pics (Pics 1 & 2)',
+            sub: `Unsealed Card Front & Rear (${(hasCardF ? 1 : 0) + (hasCardR ? 1 : 0)}/2)`,
+            isDone: cardPicsDone,
+            isActionable: !cardPicsDone,
             isUpcoming: false,
-            progress: Math.round((regPicsCount / 3) * 100),
+            progress: Math.round((((hasCardF ? 1 : 0) + (hasCardR ? 1 : 0)) / 2) * 100),
             renderAction: () => `
               <div class="flex items-center gap-1.5 flex-wrap">
-                <button type="button" onclick="_nlgDirectUploadTag='PKG_PRINT_F'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2 py-1 rounded-lg ${hasRegF ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 text-slate-200 border-slate-700'} border font-bold text-[10px]">${hasRegF ? '✓' : '📤'} 1) Reg Front</button>
-                <button type="button" onclick="_nlgDirectUploadTag='PKG_PRINT_R'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2 py-1 rounded-lg ${hasRegR ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 text-slate-200 border-slate-700'} border font-bold text-[10px]">${hasRegR ? '✓' : '📤'} 2) Reg Back</button>
-                <button type="button" onclick="_nlgDirectUploadTag='IMG_PKG_F'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2 py-1 rounded-lg ${hasRegPkg ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 text-slate-200 border-slate-700'} border font-bold text-[10px]">${hasRegPkg ? '✓' : '📤'} 3) Reg Packaged</button>
-                <button type="button" onclick="_nlgDirectUploadTag='PKG_PRINT_PRM_F'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2 py-1 rounded-lg ${hasPrmF ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-900 text-slate-400 border-slate-800'} border font-bold text-[10px]">${hasPrmF ? '✓' : '📤'} 4) Prm Front</button>
-                <button type="button" onclick="_nlgDirectUploadTag='PKG_PRINT_PRM_R'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2 py-1 rounded-lg ${hasPrmR ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-900 text-slate-400 border-slate-800'} border font-bold text-[10px]">${hasPrmR ? '✓' : '📤'} 5) Prm Rear</button>
-                <button type="button" onclick="_nlgDirectUploadTag='IMG_PKG_PRM_F'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2 py-1 rounded-lg ${hasPrmPkg ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-900 text-slate-400 border-slate-800'} border font-bold text-[10px]">${hasPrmPkg ? '✓' : '📤'} 6) Prm Packaged</button>
+                <button type="button" onclick="_nlgDirectUploadTag='IMG_CARD_F'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2.5 py-1 rounded-lg ${hasCardF ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 text-slate-200 border-slate-700'} border font-bold text-[10px]">${hasCardF ? '✓' : '📤'} IMG_CARD_F</button>
+                <button type="button" onclick="_nlgDirectUploadTag='IMG_CARD_R'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2.5 py-1 rounded-lg ${hasCardR ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 text-slate-200 border-slate-700'} border font-bold text-[10px]">${hasCardR ? '✓' : '📤'} IMG_CARD_R</button>
+              </div>`
+          },
+          {
+            id: 'list_card_only',
+            num: 4,
+            name: 'List Card Only (Evergreen Print-to-Order)',
+            sub: cardOnlyUnlocked
+              ? `Goal: Keep 3 listed (${up.cardsListed}/3 listed • ${up.cardsPrinted} on shelf)`
+              : 'Unlocks after Step 3 (IMG_CARD_F + IMG_CARD_R) & ≥1 Card Printed',
+            isDone: cardOnlyUnlocked && up.cardsListed >= 3,
+            isActionable: cardOnlyUnlocked && up.cardsListed < 3,
+            isUpcoming: !cardOnlyUnlocked,
+            progress: cardOnlyUnlocked ? Math.min(100, Math.round((up.cardsListed / 3) * 100)) : 0,
+            renderAction: () => `
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" onclick="nlgAdjPkgMetric('cardsPrinted', 1)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-xs border border-slate-700">+1 Card Printed</button>
+                <button type="button" onclick="nlgSetPkgMetric('cardsListed', 3)" class="px-3 py-1.5 rounded-lg ${cardOnlyUnlocked ? 'bg-emerald-500 hover:bg-emerald-400 text-black' : 'bg-slate-800 text-slate-500 cursor-not-allowed'} font-orbitron font-black text-xs transition" ${cardOnlyUnlocked ? '' : 'disabled'}>Set Listed = 3</button>
+              </div>`
+          },
+          {
+            id: 'bubble_apply',
+            num: 5,
+            name: 'Bubble Apply',
+            sub: up.donorCarsOnHand > 0
+              ? `${up.donorCarsOnHand} Donor Cars on Bench • ${up.fleetPackaged} Packaged`
+              : 'Skipped/Idle (0 donor cars on bench — add Donor Car below to activate)',
+            isDone: up.donorCarsOnHand === 0 && up.fleetPackaged > 0,
+            isActionable: up.donorCarsOnHand > 0,
+            isUpcoming: up.donorCarsOnHand === 0 && up.fleetPackaged === 0,
+            renderAction: () => `
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" onclick="nlgBubbleApplyPkg()" class="px-3 py-1.5 rounded-lg ${up.donorCarsOnHand > 0 ? 'bg-cyan-600 hover:bg-cyan-500 text-white' : 'bg-slate-900 text-slate-600 border border-slate-800 cursor-not-allowed'} font-orbitron font-bold text-xs transition" ${up.donorCarsOnHand > 0 ? '' : 'disabled'}>+1 Packaged (Donor → Sealed)</button>
+              </div>`
+          },
+          {
+            id: 'packaged_pics',
+            num: 6,
+            name: 'Packaged Pics (Rest of Pics / Vid)',
+            sub: pkgPicsUnlocked
+              ? `Sealed Media (${pkgMediaCount}/6: PKG_F, ANG2, ANG3, CTX1, CTX2, Reels)`
+              : 'Unlocks once at least 1 car is sealed (fleetPackaged > 0)',
+            isDone: pkgPicsDone,
+            isActionable: pkgPicsUnlocked && !pkgPicsDone,
+            isUpcoming: !pkgPicsUnlocked,
+            progress: pkgPicsUnlocked ? Math.round((pkgMediaCount / 6) * 100) : 0,
+            renderAction: () => `
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button type="button" onclick="_nlgDirectUploadTag='IMG_PKG_F'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2 py-1 rounded-lg ${hasPkgF ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 text-slate-200 border-slate-700'} border font-bold text-[10px]">${hasPkgF ? '✓' : '📤'} PKG_F</button>
+                <button type="button" onclick="_nlgDirectUploadTag='IMG_PKG_ANG2'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2 py-1 rounded-lg ${hasPkgAng2 ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 text-slate-200 border-slate-700'} border font-bold text-[10px]">${hasPkgAng2 ? '✓' : '📤'} ANG2</button>
+                <button type="button" onclick="_nlgDirectUploadTag='IMG_PKG_ANG3'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2 py-1 rounded-lg ${hasPkgAng3 ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 text-slate-200 border-slate-700'} border font-bold text-[10px]">${hasPkgAng3 ? '✓' : '📤'} ANG3</button>
+                <button type="button" onclick="_nlgDirectUploadTag='IMG_CTX_1'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2 py-1 rounded-lg ${hasCtx1 ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 text-slate-200 border-slate-700'} border font-bold text-[10px]">${hasCtx1 ? '✓' : '📤'} CTX1</button>
+                <button type="button" onclick="_nlgDirectUploadTag='IMG_CTX_2'; document.getElementById('nlgDirectAssetUploadInput').click()" class="px-2 py-1 rounded-lg ${hasCtx2 ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 text-slate-200 border-slate-700'} border font-bold text-[10px]">${hasCtx2 ? '✓' : '📤'} CTX2</button>
+                <button type="button" onclick="openLlamaCamModal()" class="px-2 py-1 rounded-lg ${hasPkgVid ? 'bg-emerald-950/80 text-emerald-300 border-emerald-500/50' : 'bg-slate-800 text-slate-200 border-slate-700'} border font-bold text-[10px]">${hasPkgVid ? '✓' : '🎬'} Reels</button>
               </div>`
           },
           {
             id: 'socials',
-            num: 4,
-            name: 'Socials',
-            sub: hasSocials ? 'Package-Only 4-Phase Social Copy Ready ✓' : 'Generate Package-Only Social Copy ($49.99 / $13.99)',
+            num: 7,
+            name: 'Socials (Optional)',
+            sub: up.socialsSkipped ? 'Skipped (Optional) ✓' : (hasSocials ? 'Social Copy Ready ✓' : 'Optional — generate copy or skip without blocking'),
             isDone: hasSocials,
             isActionable: !hasSocials,
             isUpcoming: false,
             progress: hasSocials ? 100 : 0,
             renderAction: () => `
-              <button type="button" onclick="nlgDeployBatchToLiveStore('${b.id}')" class="px-3 py-1.5 rounded-lg bg-pink-600/80 hover:bg-pink-500 text-white font-orbitron font-bold text-xs transition flex items-center gap-1.5 shadow"><span>📣</span> Social Copy ↗</button>`
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="nlgDeployBatchToLiveStore('${b.id}')" class="px-3 py-1.5 rounded-lg bg-pink-600/80 hover:bg-pink-500 text-white font-orbitron font-bold text-xs transition flex items-center gap-1.5 shadow"><span>📣</span> Social Copy ↗</button>
+                <button type="button" onclick="nlgSkipPkgSocials()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs border border-slate-700">${up.socialsSkipped ? 'Unskip' : 'Skip (Optional)'}</button>
+              </div>`
           },
           {
-            id: 'storefront',
-            num: 5,
-            name: 'List',
-            sub: 'List Packaged ($49.99 + Ship) & Card Only ($13.99 + $2 ESE)',
-            isDone: b.section === 'active',
-            isActionable: b.section !== 'active',
-            isUpcoming: false,
+            id: 'list_packaged_car',
+            num: 8,
+            name: 'List Packaged Car (With Car)',
+            sub: up.fleetPackaged > 0
+              ? `Goal: Up to ${pkgGoal} listed (${up.packagedListed}/${pkgGoal} listed • ${up.fleetPackaged} sealed)`
+              : 'Unlocks when fleetPackaged > 0',
+            isDone: up.fleetPackaged > 0 && up.packagedListed >= pkgGoal,
+            isActionable: up.fleetPackaged > 0 && up.packagedListed < pkgGoal,
+            isUpcoming: up.fleetPackaged === 0,
             toolName: 'List',
             toolIcon: '🚀',
             toolAction: `nlgDeployBatchToLiveStore('${b.id}')`,
+            progress: pkgGoal > 0 ? Math.min(100, Math.round((up.packagedListed / pkgGoal) * 100)) : 0,
             renderAction: () => `
-              <button type="button" onclick="nlgDeployBatchToLiveStore('${b.id}')" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-orbitron font-black text-xs transition active:scale-95 shadow flex items-center gap-1.5"><span>🚀</span> List / Deploy ↗</button>`
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="nlgSetPkgMetric('packagedListed', ${pkgGoal})" class="px-2.5 py-1.5 rounded-lg ${up.fleetPackaged > 0 ? 'bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700' : 'bg-slate-900 text-slate-600 cursor-not-allowed'} font-bold text-xs" ${up.fleetPackaged > 0 ? '' : 'disabled'}>Set Listed = ${pkgGoal}</button>
+                <button type="button" onclick="nlgDeployBatchToLiveStore('${b.id}')" class="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-orbitron font-black text-xs transition active:scale-95 shadow flex items-center gap-1.5"><span>🚀</span> List / Deploy ↗</button>
+              </div>`
           }
         );
       }
@@ -7137,15 +7289,76 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
       // BUILD HTML: Visual Run Pipeline Summary Bar + Steps
       let html = isPkgMode ? `
-        <div class="bg-black/80 border border-purple-500/30 rounded-xl p-3 flex items-center justify-between flex-wrap gap-2 mb-3 shadow-lg">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-xs font-orbitron font-bold text-purple-300">📦 PACKAGE-ONLY RUN:</span>
-            <span class="px-2 py-0.5 rounded bg-purple-950/80 border border-purple-500/50 text-purple-200 font-mono font-bold text-xs">
-              ${planLabel} • ${finUnits} FINISHED (${availUnits} AVAIL / ${soldUnits} SOLD) • ${leftLabel}
-            </span>
+        <div class="bg-black/80 border border-purple-500/30 rounded-xl p-3 space-y-2.5 mb-3 shadow-lg">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-xs font-orbitron font-bold text-purple-300">📦 PACKAGE-ONLY RUN:</span>
+              <span class="px-2 py-0.5 rounded bg-purple-950/80 border border-purple-500/50 text-purple-200 font-mono font-bold text-xs">
+                ${planLabel} • ${finUnits} FINISHED (${availUnits} AVAIL / ${soldUnits} SOLD) • ${leftLabel}
+              </span>
+            </div>
+            <div class="text-[11px] font-mono text-emerald-400 font-bold">
+              ${completedCount} of ${steps.length} Steps Complete (${overallPercent}%)
+            </div>
           </div>
-          <div class="text-[11px] font-mono text-emerald-400 font-bold">
-            ${completedCount} of ${steps.length} Steps Complete (${overallPercent}%)
+
+          <div class="grid grid-cols-1 gap-2 pt-2 border-t border-slate-800/80">
+            <!-- Row A: Card-Only (Print-to-Order Evergreen) -->
+            <div class="bg-slate-950/80 border border-cyan-500/25 rounded-lg p-2.5 flex items-center justify-between flex-wrap gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-orbitron font-bold text-cyan-300">🃏 Row A — Card-Only (Evergreen Print-to-Order)</span>
+                ${(() => {
+                  const pa2 = b.pipelineAssets || {};
+                  const as2 = b.assets || {};
+                  const step3Done = Boolean((pa2.IMG_CARD_F || as2.IMG_CARD_F) && (pa2.IMG_CARD_R || as2.IMG_CARD_R));
+                  const cl = Number(up.cardsListed) || 0;
+                  if (cl === 3) return '<span class="px-2 py-0.5 rounded bg-emerald-950/90 border border-emerald-500/50 text-emerald-300 text-[10px] font-mono font-bold">✓ Goal: 3/3 Listed</span>';
+                  if (step3Done && cl < 3) return '<span class="px-2 py-0.5 rounded bg-amber-950/90 border border-amber-500/50 text-amber-300 text-[10px] font-mono font-bold">⚠ Restock to 3</span>';
+                  return '<span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-400 text-[10px] font-mono">Goal: 3</span>';
+                })()}
+              </div>
+              <div class="flex items-center gap-3 flex-wrap text-xs font-mono">
+                <label class="flex items-center gap-1.5 text-slate-300">
+                  <span>Printed:</span>
+                  <input type="number" min="0" value="${Number(up.cardsPrinted) || 0}" onchange="nlgSetPkgMetric('cardsPrinted', this.value)" class="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-cyan-300 font-bold" />
+                  <button type="button" onclick="nlgAdjPkgMetric('cardsPrinted', 1)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-bold text-[10px]">+1 Card Printed</button>
+                </label>
+                <label class="flex items-center gap-1.5 text-slate-300">
+                  <span>Listed:</span>
+                  <input type="number" min="0" value="${Number(up.cardsListed) || 0}" onchange="nlgSetPkgMetric('cardsListed', this.value)" class="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-emerald-300 font-bold" />
+                </label>
+                <label class="flex items-center gap-1.5 text-slate-300">
+                  <span>Sold:</span>
+                  <input type="number" min="0" value="${Number(up.cardsSold) || 0}" onchange="nlgSetPkgMetric('cardsSold', this.value)" class="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-amber-300 font-bold" />
+                  <button type="button" onclick="nlgAdjPkgMetric('cardsSold', 1)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 font-bold text-[10px]">+1 Card Sold</button>
+                </label>
+              </div>
+            </div>
+
+            <!-- Row B: Packaged Car (Card + Donor Car) -->
+            <div class="bg-slate-950/80 border border-purple-500/25 rounded-lg p-2.5 flex items-center justify-between flex-wrap gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-orbitron font-bold text-purple-300">🚗 Row B — Packaged Car (Card + Donor Car)</span>
+                <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 text-[10px] font-mono">Goal: up to ${Math.min(3, Number(up.fleetPackaged) || 0)}</span>
+              </div>
+              <div class="flex items-center gap-3 flex-wrap text-xs font-mono">
+                <label class="flex items-center gap-1.5 text-slate-300">
+                  <span>Donor Cars:</span>
+                  <input type="number" min="0" value="${Number(up.donorCarsOnHand) || 0}" onchange="nlgSetPkgMetric('donorCarsOnHand', this.value)" class="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-cyan-300 font-bold" />
+                  <button type="button" onclick="nlgAdjPkgMetric('donorCarsOnHand', 1)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-bold text-[10px]">+1 Donor Car</button>
+                </label>
+                <span class="text-slate-300" title="Unlisted sealed cars">Ready: <strong class="text-purple-300">${Math.max(0, (Number(up.fleetPackaged) || 0) - (Number(up.packagedListed) || 0))}</strong></span>
+                <label class="flex items-center gap-1.5 text-slate-300">
+                  <span>Listed:</span>
+                  <input type="number" min="0" value="${Number(up.packagedListed) || 0}" onchange="nlgSetPkgMetric('packagedListed', this.value)" class="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-emerald-300 font-bold" />
+                </label>
+                <label class="flex items-center gap-1.5 text-slate-300">
+                  <span>Sold:</span>
+                  <input type="number" min="0" value="${Number(up.packagedSold) || 0}" onchange="nlgSetPkgMetric('packagedSold', this.value)" class="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-amber-300 font-bold" />
+                  <button type="button" onclick="nlgAdjPkgMetric('packagedSold', 1)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 font-bold text-[10px]">+1 Packaged Sold</button>
+                </label>
+              </div>
+            </div>
           </div>
         </div>
       ` : `
@@ -10828,7 +11041,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     function nlgGetBatchHeroSrc(b) {
       if (!b) return null;
       const assets = b.assets || {};
-      const slotHero = assets.IMG_LOOSE || assets.IMG_PKG_F || assets.IMG_CHASE_L || assets.IMG_LOOSE_GRP;
+      const slotHero = assets.IMG_GLORY || assets.IMG_LOOSE || assets.IMG_PKG_F || assets.IMG_CHASE_L || assets.IMG_LOOSE_GRP;
       const cand = slotHero || b.conceptData?.img || b.hero || '';
       if (!cand || String(cand).startsWith('data:image/svg+xml')) return null;
       return cand;
