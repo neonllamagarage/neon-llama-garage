@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.6.0</title>
+  <title>Neon Llama Garage — Master Workshop v3.7.0</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -136,7 +136,7 @@
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.6.0 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.7.0 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -166,7 +166,7 @@
         <div>
           <div class="font-orbitron font-black text-white text-base tracking-wider flex items-center gap-2 flex-wrap">
             <span>NEON LLAMA</span> <span class="text-[var(--neon-cyan)] glow-cyan">WORKSHOP</span>
-            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.6.0 UNIVERSAL WIZARD</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.7.0 UNIVERSAL WIZARD</span>
             <button onclick="forceHardRefresh()" class="text-[10px] font-mono text-slate-400 hover:text-white underline cursor-pointer" title="Bypass browser cache">🔄 Clear Cache</button>
           </div>
           <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
@@ -467,7 +467,7 @@
             </div>
 
             <!-- 5-QUANTITY SSoT MATRIX: Planned | Finished (Avail + Sold) | Available | Sold | Left to Finish -->
-            <div class="bg-black/70 border border-slate-800 rounded-xl p-2.5 space-y-2">
+            <div id="nlgFullCustomQtyMatrix" class="bg-black/70 border border-slate-800 rounded-xl p-2.5 space-y-2">
               <div class="flex items-center justify-between text-[10px] font-mono">
                 <span class="text-slate-400 uppercase font-bold">Quantity SSoT <span class="text-slate-600">(Finished = Avail + Sold)</span></span>
                 <label class="flex items-center gap-1 text-purple-300 cursor-pointer">
@@ -543,6 +543,7 @@
               </div>
               <input type="hidden" id="inputBatchQty" value="10 Plan • 0 Avail" />
             </div>
+            <div id="nlgPkgOnlyQtyMatrix" class="hidden bg-black/70 border border-purple-500/30 rounded-xl p-2.5 space-y-2"></div>
 
             <div class="grid grid-cols-3 gap-2 text-[10px]">
               <div>
@@ -5658,6 +5659,77 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         if (dispLeft) dispLeft.innerText = isUnlim ? '∞' : b.leftToFinish;
 
         const isPkg = b.buildMode === 'package' || String(b.mode || '').toLowerCase().includes('package');
+        const fullMatrix = document.getElementById('nlgFullCustomQtyMatrix');
+        const pkgMatrix = document.getElementById('nlgPkgOnlyQtyMatrix');
+        if (fullMatrix) fullMatrix.classList.toggle('hidden', isPkg);
+        if (pkgMatrix) {
+          pkgMatrix.classList.toggle('hidden', !isPkg);
+          if (isPkg) {
+            const upPkg = b.unitProgress || {};
+            const pa2 = b.pipelineAssets || {};
+            const as2 = b.assets || {};
+            const step3Done = Boolean((pa2.IMG_CARD_F || as2.IMG_CARD_F) && (pa2.IMG_CARD_R || as2.IMG_CARD_R));
+            const cl = Number(upPkg.cardsListed) || 0;
+            const goalBadge = cl === 3
+              ? '<span class="px-1.5 py-0.5 rounded bg-emerald-950/90 border border-emerald-500/50 text-emerald-300 text-[9px] font-mono font-bold">✓ 3/3 Listed</span>'
+              : (step3Done && cl < 3
+                ? '<span class="px-1.5 py-0.5 rounded bg-amber-950/90 border border-amber-500/50 text-amber-300 text-[9px] font-mono font-bold">⚠ Restock to 3</span>'
+                : '<span class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-400 text-[9px] font-mono">Goal: 3</span>');
+            const pkgReady = Math.max(0, (Number(upPkg.fleetPackaged) || 0) - (Number(upPkg.packagedListed) || 0));
+            const pkgGoal = Math.min(3, Number(upPkg.fleetPackaged) || 0);
+            pkgMatrix.innerHTML = `
+              <div class="flex items-center justify-between text-[10px] font-mono">
+                <span class="text-purple-300 uppercase font-bold">📦 Package-Only Inventory</span>
+                <span class="text-slate-500 text-[9px]">Card-Only + Packaged</span>
+              </div>
+              <div class="bg-slate-950/80 border border-cyan-500/25 rounded-lg p-2 space-y-1.5">
+                <div class="flex items-center justify-between gap-1 flex-wrap">
+                  <span class="text-[10px] font-orbitron font-bold text-cyan-300">🃏 Row A — Card-Only (Evergreen Print-to-Order)</span>
+                  ${goalBadge}
+                </div>
+                <div class="flex items-center gap-2 flex-wrap text-[10px] font-mono">
+                  <label class="flex items-center gap-1 text-slate-300">
+                    <span>Printed:</span>
+                    <input type="number" min="0" value="${Number(upPkg.cardsPrinted) || 0}" onchange="nlgSetPkgMetric('cardsPrinted', this.value)" class="w-11 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-center text-cyan-300 font-bold" />
+                    <button type="button" onclick="nlgAdjPkgMetric('cardsPrinted', 1)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-bold text-[9px]">+1</button>
+                  </label>
+                  <label class="flex items-center gap-1 text-slate-300">
+                    <span>Listed:</span>
+                    <input type="number" min="0" value="${cl}" onchange="nlgSetPkgMetric('cardsListed', this.value)" class="w-11 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-center text-emerald-300 font-bold" />
+                  </label>
+                  <label class="flex items-center gap-1 text-slate-300">
+                    <span>Sold:</span>
+                    <input type="number" min="0" value="${Number(upPkg.cardsSold) || 0}" onchange="nlgSetPkgMetric('cardsSold', this.value)" class="w-11 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-center text-amber-300 font-bold" />
+                    <button type="button" onclick="nlgAdjPkgMetric('cardsSold', 1)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 font-bold text-[9px]">+1</button>
+                  </label>
+                </div>
+              </div>
+              <div class="bg-slate-950/80 border border-purple-500/25 rounded-lg p-2 space-y-1.5">
+                <div class="flex items-center justify-between gap-1 flex-wrap">
+                  <span class="text-[10px] font-orbitron font-bold text-purple-300">🚗 Row B — Packaged Car (Card + Donor Car)</span>
+                  <span class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 text-[9px] font-mono">Goal: up to ${pkgGoal}</span>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap text-[10px] font-mono">
+                  <label class="flex items-center gap-1 text-slate-300">
+                    <span>Donor:</span>
+                    <input type="number" min="0" value="${Number(upPkg.donorCarsOnHand) || 0}" onchange="nlgSetPkgMetric('donorCarsOnHand', this.value)" class="w-11 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-center text-cyan-300 font-bold" />
+                    <button type="button" onclick="nlgAdjPkgMetric('donorCarsOnHand', 1)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-bold text-[9px]">+1</button>
+                  </label>
+                  <span class="text-slate-300" title="Unlisted sealed cars">Ready: <strong class="text-purple-300">${pkgReady}</strong></span>
+                  <label class="flex items-center gap-1 text-slate-300">
+                    <span>Listed:</span>
+                    <input type="number" min="0" value="${Number(upPkg.packagedListed) || 0}" onchange="nlgSetPkgMetric('packagedListed', this.value)" class="w-11 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-center text-emerald-300 font-bold" />
+                  </label>
+                  <label class="flex items-center gap-1 text-slate-300">
+                    <span>Sold:</span>
+                    <input type="number" min="0" value="${Number(upPkg.packagedSold) || 0}" onchange="nlgSetPkgMetric('packagedSold', this.value)" class="w-11 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-center text-amber-300 font-bold" />
+                    <button type="button" onclick="nlgAdjPkgMetric('packagedSold', 1)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 font-bold text-[9px]">+1</button>
+                  </label>
+                </div>
+              </div>
+            `;
+          }
+        }
         const chaseRow = document.getElementById('nlgChaseQtyRow');
         if (chaseRow) chaseRow.classList.toggle('hidden', isPkg);
         const up = b.unitProgress || {};
@@ -6054,8 +6126,10 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           break;
         case 'ART_SIDE':
           findImageMatches(['ART_SIDE']);
-          if (results.length === 0 && b.hero && !b.hero.includes('media.neonllamagarage.com')) addUnique(b.hero);
-          addUnique(st?.heroMock);
+          if (!(b.buildMode === 'package' || String(b.mode || '').toLowerCase().includes('package'))) {
+            if (results.length === 0 && b.hero && !b.hero.includes('media.neonllamagarage.com')) addUnique(b.hero);
+            addUnique(st?.heroMock);
+          }
           break;
         case 'ART_TOP':
           findImageMatches(['ART_TOP']);
@@ -6106,9 +6180,13 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           if (results.length === 0) addUnique(b.hero);
           break;
         case 'IMG_LOOSE':
-          addUnique(st?.heroPhotoDataUrl || b.heroPhoto);
-          findImageMatches(['IMG_LOOSE', 'LOOSE_SINGLE', 'IMG_GLORY']);
-          if (results.length === 0) addUnique(b.hero);
+          if (b.buildMode === 'package' || String(b.mode || '').toLowerCase().includes('package')) {
+            findImageMatches(['IMG_LOOSE', 'LOOSE_SINGLE']);
+          } else {
+            addUnique(st?.heroPhotoDataUrl || b.heroPhoto);
+            findImageMatches(['IMG_LOOSE', 'LOOSE_SINGLE', 'IMG_GLORY']);
+            if (results.length === 0) addUnique(b.hero);
+          }
           break;
         case 'IMG_PKG_F':
           findImageMatches(['IMG_PKG_F']);
@@ -6241,24 +6319,40 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const hasChase = parseFloat(b.plannedChase ?? parsedQty.chase ?? 0) > 0;
       const totalCap = parseFloat(b.plannedTotal ?? parsedQty.total ?? 1);
 
+      const isPkgMode = b.buildMode === 'package' || String(b.mode || '').toLowerCase().includes('package');
+      const pkgAllowedArt = new Set(['ART_CARD', 'ART_LOGO']);
+      const pkgAllowedPromo = new Set(['IMG_GLORY', 'IMG_CARD_F', 'IMG_CARD_R', 'IMG_PKG_F', 'IMG_PKG_ANG2', 'IMG_PKG_ANG3', 'IMG_CTX_1', 'IMG_CTX_2']);
+      const pkgAllowedVideo = new Set(['VID_TEASER', 'VID_REVEAL', 'VID_LAUNCH', 'RAW_VID_CARD_FULL', 'RAW_VID_CARD_CU']);
+
       // Build clone of canonical sections with Garage MES dynamic Chase & Group slots
-      const activeSections = CANONICAL_ASSET_SECTIONS.map(sec => {
-        const sClone = { ...sec, slots: [...sec.slots] };
-        if (hasChase) {
-          if (sec.id === 'sec_decals') sClone.slots.push({ tag: 'DCL_CHASE', label: '⚡ Chase Decals', tool: 'decal' });
-          if (sec.id === 'sec_pkg') sClone.slots.splice(1, 0, { tag: 'PKG_CHASE_F', label: 'Front Card (Chase)', tool: 'card' });
-          if (sec.id === 'sec_promo') {
-            sClone.slots.push({ tag: 'IMG_CHASE_L', label: 'Chase Loose', tool: 'cam' });
-            sClone.slots.push({ tag: 'IMG_CHASE_P', label: 'Chase Pkg', tool: 'cam' });
-            sClone.slots.push({ tag: 'IMG_SET_P', label: 'Pkg Set', tool: 'cam' });
-            sClone.slots.push({ tag: 'IMG_SET_L', label: 'Loose Set', tool: 'cam' });
+      const activeSections = CANONICAL_ASSET_SECTIONS
+        .filter(sec => !isPkgMode || (sec.id !== 'sec_masks' && sec.id !== 'sec_decals'))
+        .map(sec => {
+          const sClone = { ...sec, slots: [...sec.slots], extraTags: sec.extraTags ? [...sec.extraTags] : [] };
+          if (!isPkgMode) {
+            if (hasChase) {
+              if (sec.id === 'sec_decals') sClone.slots.push({ tag: 'DCL_CHASE', label: '⚡ Chase Decals', tool: 'decal' });
+              if (sec.id === 'sec_pkg') sClone.slots.splice(1, 0, { tag: 'PKG_CHASE_F', label: 'Front Card (Chase)', tool: 'card' });
+              if (sec.id === 'sec_promo') {
+                sClone.slots.push({ tag: 'IMG_CHASE_L', label: 'Chase Loose', tool: 'cam' });
+                sClone.slots.push({ tag: 'IMG_CHASE_P', label: 'Chase Pkg', tool: 'cam' });
+                sClone.slots.push({ tag: 'IMG_SET_P', label: 'Pkg Set', tool: 'cam' });
+                sClone.slots.push({ tag: 'IMG_SET_L', label: 'Loose Set', tool: 'cam' });
+              }
+            }
+            if (totalCap > 1 && sec.id === 'sec_promo') {
+              sClone.slots.push({ tag: 'IMG_GROUP', label: 'Fleet / Pkg Group', tool: 'cam' });
+            }
+          } else {
+            if (sec.id === 'sec_art') sClone.slots = sClone.slots.filter(sl => pkgAllowedArt.has(sl.tag));
+            if (sec.id === 'sec_promo') sClone.slots = sClone.slots.filter(sl => pkgAllowedPromo.has(sl.tag));
+            if (sec.id === 'sec_video') {
+              sClone.slots = sClone.slots.filter(sl => pkgAllowedVideo.has(sl.tag));
+              sClone.extraTags = sClone.extraTags.filter(et => !et.startsWith('RAW_VID_CHASE_'));
+            }
           }
-        }
-        if (totalCap > 1 && sec.id === 'sec_promo') {
-          sClone.slots.push({ tag: 'IMG_GROUP', label: 'Fleet / Pkg Group', tool: 'cam' });
-        }
-        return sClone;
-      });
+          return sClone;
+        });
 
       let totalFilledSlots = 0;
       let totalSlots = 0;
@@ -6421,150 +6515,88 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       }
 
       // -----------------------------------------------------------------------
-      // B. RENDER VIEW 2: 4 GROUPED BUCKETS
+      // B. RENDER VIEW 2: 4 GROUPED BUCKETS (Mode-Aware, SSoT via nlgResolveSlotAssets)
       // -----------------------------------------------------------------------
-      if (bucketConcepts) {
-        const concepts = [];
-        const heroImg = b.hero || b.conceptData?.img || st?.heroMock;
-        if (heroImg) concepts.push({ label: 'Primary Hero Mock', type: 'HERO', image: heroImg });
-        const subList = (b.subIdeas && Array.isArray(b.subIdeas) && b.subIdeas.length > 0) ? b.subIdeas : (st?.subIdeas || []);
-        subList.forEach((si, i) => {
-          if (si && si.img && !concepts.some(c => c.image === si.img)) {
-            concepts.push({ label: si.title || `Sub-Idea #${i + 1}`, type: 'SUB-IDEA', image: si.img });
-          }
+      const collectBucketFromSections = (secIds) => {
+        const items = [];
+        const seen = new Set();
+        activeSections.filter(s => secIds.includes(s.id)).forEach(sec => {
+          sec.slots.forEach(slot => {
+            nlgResolveSlotAssets(b, st, slot.tag).forEach(url => {
+              if (url && !seen.has(url)) {
+                seen.add(url);
+                items.push({ label: slot.label, tag: slot.tag, image: url });
+              }
+            });
+          });
         });
-        concepts.forEach(registerVaultAsset);
+        return items;
+      };
 
-        if (concepts.length > 0) {
-          bucketConcepts.innerHTML = `
+      const renderBucketGrid = (el, items, accentText, borderHover, emptyHtml) => {
+        if (!el) return;
+        items.forEach(registerVaultAsset);
+        if (items.length > 0) {
+          el.innerHTML = `
             <div class="grid grid-cols-2 gap-1.5 max-h-56 overflow-y-auto pr-1">
-              ${concepts.map(c => `
-                <div class="h-20 rounded bg-slate-900 border border-slate-800 hover:border-pink-500/50 overflow-hidden relative cursor-zoom-in group p-1 flex flex-col justify-between" onclick="openImageLightbox('${c.image}', '${(b.theme + ' — ' + c.label).replace(/'/g, "\'")}')">
+              ${items.map(c => `
+                <div class="h-20 rounded bg-slate-900 border border-slate-800 ${borderHover} overflow-hidden relative cursor-zoom-in group p-1 flex flex-col justify-between" onclick="openImageLightbox('${c.image}', '${(b.theme + " — " + c.label).replace(/'/g, "\\'")}')">
                   <img src="${c.image}" class="w-full h-14 object-cover object-center group-hover:scale-105 transition" />
                   <div class="flex items-center justify-between text-[8px] font-mono text-slate-400">
-                    <span class="truncate max-w-[65px] text-pink-300 font-bold">${c.label}</span>
-                    <a href="${c.image}" download="${(b.theme + '_' + c.label).toLowerCase().replace(/[^a-z0-9]+/g, '_')}.png" onclick="event.stopPropagation()" class="text-cyan-400 hover:text-white">⬇</a>
+                    <span class="truncate max-w-[65px] ${accentText} font-bold">${c.label}</span>
+                    <a href="${c.image}" download="${(b.theme + "_" + c.label).toLowerCase().replace(/[^a-z0-9]+/g, "_")}.png" onclick="event.stopPropagation()" class="text-cyan-400 hover:text-white">⬇</a>
                   </div>
                 </div>
-              `).join('')}
+              `).join("")}
             </div>
-            <span class="text-[9px] text-pink-400 block text-center font-mono font-bold">${concepts.length} Concept File${concepts.length > 1 ? 's' : ''}</span>
+            <span class="text-[9px] ${accentText} block text-center font-mono font-bold">${items.length} File${items.length > 1 ? "s" : ""}</span>
           `;
         } else {
-          bucketConcepts.innerHTML = `<span class="italic text-slate-500">No mockups yet</span><button type="button" onclick="openConceptGenModal()" class="px-2 py-1 rounded bg-pink-950 text-pink-300 font-bold text-[9px] border border-pink-500/40">Open Idea Lab</button>`;
+          el.innerHTML = emptyHtml;
         }
-      }
+      };
+
+      const conceptsItems = collectBucketFromSections(isPkgMode ? ["sec_art"] : ["sec_masks", "sec_art"]);
+      renderBucketGrid(
+        bucketConcepts,
+        conceptsItems,
+        "text-pink-300",
+        "hover:border-pink-500/50",
+        `<span class="italic text-slate-500">No art/concepts yet</span><button type="button" onclick="openConceptGenModal()" class="px-2 py-1 rounded bg-pink-950 text-pink-300 font-bold text-[9px] border border-pink-500/40">Open Idea Lab</button>`
+      );
 
       if (bucketDecals) {
-        const decals = (st && Array.isArray(st.savedDecals) && st.savedDecals.length > 0) ? st.savedDecals : (b.savedDecals || []);
-        if (decals.length > 0) {
-          bucketDecals.innerHTML = `
-            <div class="grid grid-cols-2 gap-1.5">
-              ${decals.map(d => {
-                const img = d.cmykPng || d.underbasePng;
-                registerVaultAsset({ label: d.label || d.key, type: 'DECAL CMYK', image: img, underbase: d.underbasePng });
-                return `
-                  <div class="h-20 rounded bg-slate-900 border border-slate-800 hover:border-cyan-500/50 overflow-hidden relative cursor-zoom-in group p-1 flex flex-col justify-between" onclick="openImageLightbox('${img}', '${(b.theme + ' — ' + (d.label || d.key)).replace(/'/g, "\'")}')">
-                    <img src="${img}" class="w-full h-14 object-contain group-hover:scale-105 transition" />
-                    <div class="flex items-center justify-between text-[8px] font-mono text-slate-400">
-                      <span class="truncate max-w-[65px] text-cyan-300 font-bold">${d.label || d.key}</span>
-                      <a href="${img}" download="${(b.theme + '_' + (d.label || d.key)).toLowerCase().replace(/[^a-z0-9]+/g, '_')}.png" onclick="event.stopPropagation()" class="text-cyan-400 hover:text-white">⬇</a>
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-            <div class="flex items-center justify-between pt-1">
-              <span class="text-[9px] text-cyan-400 font-mono font-bold">${decals.length} Print Panels Ready</span>
-              <button type="button" onclick="openDecalStudioForCurrentBatch()" class="text-[9px] text-cyan-300 underline">Decals Studio ↗</button>
-            </div>
-          `;
+        if (isPkgMode) {
+          bucketDecals.innerHTML = `<span class="italic text-slate-600 text-[10px]">N/A in Package-Only Mode</span>`;
         } else {
-          bucketDecals.innerHTML = `
-            <span class="italic text-slate-500">Drive decals not synced yet</span>
-            <button type="button" onclick="openDecalStudioForCurrentBatch()" class="px-2 py-1 rounded bg-cyan-950 text-cyan-300 font-bold text-[9px] border border-cyan-500/40">Open Decals Studio</button>
-          `;
+          const decalItems = collectBucketFromSections(["sec_decals"]);
+          renderBucketGrid(
+            bucketDecals,
+            decalItems,
+            "text-cyan-300",
+            "hover:border-cyan-500/50",
+            `<span class="italic text-slate-500">No decals yet</span><button type="button" onclick="openDecalStudioForCurrentBatch()" class="px-2 py-1 rounded bg-cyan-950 text-cyan-300 font-bold text-[9px] border border-cyan-500/40">Open Decal Studio</button>`
+          );
         }
       }
 
-      if (bucketBlister) {
-        const cardArt = st?.cardArtDataUrl || st?.cardArt || b.cardArtDataUrl;
-        const wordmark = st?.wordmarkDataUrl || b.wordmarkDataUrl;
-        const blisterItems = [];
-        if (cardArt) blisterItems.push({ label: '300 DPI Card Art', type: 'CARD ART', image: cardArt });
-        if (wordmark) blisterItems.push({ label: 'AI Series Logo', type: 'WORDMARK', image: wordmark });
-        blisterItems.forEach(registerVaultAsset);
+      const pkgItems = collectBucketFromSections(["sec_pkg"]);
+      renderBucketGrid(
+        bucketBlister,
+        pkgItems,
+        "text-purple-300",
+        "hover:border-purple-500/50",
+        `<span class="italic text-slate-500">No packaging yet</span><button type="button" onclick="openCardBackStudioForCurrentBatch()" class="px-2 py-1 rounded bg-purple-950 text-purple-300 font-bold text-[9px] border border-purple-500/40">Open Card Studio</button>`
+      );
 
-        if (blisterItems.length > 0) {
-          bucketBlister.innerHTML = `
-            <div class="grid grid-cols-2 gap-1.5">
-              ${blisterItems.map(item => `
-                <div class="h-20 rounded bg-slate-900 border border-slate-800 hover:border-purple-500/50 overflow-hidden relative cursor-zoom-in group p-1 flex flex-col justify-between" onclick="openImageLightbox('${item.image}', '${(b.theme + ' — ' + item.label).replace(/'/g, "\'")}')">
-                  <img src="${item.image}" class="w-full h-14 object-contain group-hover:scale-105 transition" />
-                  <div class="flex items-center justify-between text-[8px] font-mono text-slate-400">
-                    <span class="truncate max-w-[65px] text-purple-300 font-bold">${item.label}</span>
-                    <a href="${item.image}" download="${(b.theme + '_' + item.label).toLowerCase().replace(/[^a-z0-9]+/g, '_')}.png" onclick="event.stopPropagation()" class="text-purple-300 hover:text-white">⬇</a>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-            <div class="flex items-center justify-between pt-1">
-              <span class="text-[9px] text-purple-400 font-mono font-bold">${blisterItems.length} Packaging File${blisterItems.length > 1 ? 's' : ''}</span>
-              <button type="button" onclick="openCardModal()" class="text-[9px] text-purple-300 underline">Card Builder ↗</button>
-            </div>
-          `;
-        } else {
-          bucketBlister.innerHTML = `
-            <span class="italic text-slate-500">No blister card saved</span>
-            <button type="button" onclick="openCardModal()" class="px-2 py-1 rounded bg-purple-950 text-purple-300 font-bold text-[9px] border border-purple-500/40">Open Card Builder</button>
-          `;
-        }
-      }
-
-      if (bucketPhotos) {
-        const photoList = [];
-        if (Array.isArray(b.images) && b.images.length > 0) {
-          b.images.forEach((imgUrl, idx) => {
-            if (imgUrl && typeof imgUrl === 'string') {
-              photoList.push({ label: `${formatPhotoLabel(imgUrl)} #${idx + 1}`, type: 'CATALOG PHOTO', image: imgUrl });
-            }
-          });
-        }
-        const donor = b.donorPhoto || (String(b.model || '').toLowerCase().includes('dairy') ? 'assets/dairy_donor_side_cutout.png' : null);
-        if (donor && !photoList.some(p => p.image === donor)) {
-          photoList.push({ label: 'Donor Casting', type: 'PHYSICAL DONOR', image: donor });
-        }
-        const camShot = st?.heroPhotoDataUrl || b.heroPhoto || (b.hero && !b.hero.startsWith('data:') && !b.hero.includes('donor') ? b.hero : null);
-        if (camShot && !photoList.some(p => p.image === camShot)) {
-          photoList.unshift({ label: st?.heroPhotoDataUrl ? 'Glory Shot (Cam)' : 'Loose Glory Shot', type: 'GLORY SHOT', image: camShot });
-        }
-        photoList.forEach(registerVaultAsset);
-
-        if (photoList.length > 0) {
-          bucketPhotos.innerHTML = `
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-56 overflow-y-auto pr-1">
-              ${photoList.map(item => `
-                <div class="h-20 rounded bg-slate-900 border border-slate-800 hover:border-yellow-500/50 overflow-hidden relative cursor-zoom-in group p-1 flex flex-col justify-between" onclick="openImageLightbox('${item.image}', '${(b.theme + ' — ' + item.label).replace(/'/g, "\'")}')">
-                  <img src="${item.image}" onerror="handleImageError(this, '${String(b.theme || '').replace(/'/g, "\'")}', '${String(b.model || '').replace(/'/g, "\'")}', '${String(b.color || '').replace(/'/g, "\'")}')" class="w-full h-14 object-contain group-hover:scale-105 transition" />
-                  <div class="flex items-center justify-between text-[8px] font-mono text-slate-400">
-                    <span class="truncate max-w-[65px] text-yellow-300 font-bold">${item.label}</span>
-                    <a href="${item.image}" download="${(b.theme + '_' + item.label).toLowerCase().replace(/[^a-z0-9]+/g, '_')}.jpg" onclick="event.stopPropagation()" class="text-yellow-400 hover:text-white">⬇</a>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-            <div class="flex items-center justify-between pt-1">
-              <span class="text-[9px] text-yellow-400 font-mono font-bold">${photoList.length} Physical Photo${photoList.length > 1 ? 's' : ''} Mapped</span>
-              <button type="button" onclick="openLlamaCamModal()" class="text-[9px] text-yellow-300 underline">Llama Cam ↗</button>
-            </div>
-          `;
-        } else {
-          bucketPhotos.innerHTML = `
-            <span class="italic text-slate-500">Loose glory shot needed</span>
-            <button type="button" onclick="openLlamaCamModal()" class="px-2 py-1 rounded bg-yellow-950 text-yellow-300 font-bold text-[9px] border border-yellow-500/40">Shoot in Llama Cam</button>
-          `;
-        }
-      }
+      const photoItems = collectBucketFromSections(["sec_promo", "sec_video"]);
+      renderBucketGrid(
+        bucketPhotos,
+        photoItems,
+        "text-emerald-300",
+        "hover:border-emerald-500/50",
+        `<span class="italic text-slate-500">No photos yet</span><button type="button" onclick="openLlamaCamModal()" class="px-2 py-1 rounded bg-yellow-950 text-yellow-300 font-bold text-[9px] border border-yellow-500/40">Shoot in Llama Cam</button>`
+      );
 
       window.currentCarVaultAssets = allVaultAssets;
 
@@ -6804,6 +6836,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (field === 'cardsPrinted' && num >= 1) b.unitProgress.cardProofed = true;
       if (typeof nlgSaveBatchToSheet === 'function') nlgSaveBatchToSheet(b);
       else if (typeof saveBatches === 'function') saveBatches();
+      if (typeof nlgRefreshQtyMatrixUI === 'function') nlgRefreshQtyMatrixUI(b);
       renderMasterChecklist(b);
     }
 
@@ -6826,6 +6859,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       }
       if (typeof nlgSaveBatchToSheet === 'function') nlgSaveBatchToSheet(b);
       else if (typeof saveBatches === 'function') saveBatches();
+      if (typeof nlgRefreshQtyMatrixUI === 'function') nlgRefreshQtyMatrixUI(b);
       renderMasterChecklist(b);
     }
 
@@ -7289,7 +7323,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
       // BUILD HTML: Visual Run Pipeline Summary Bar + Steps
       let html = isPkgMode ? `
-        <div class="bg-black/80 border border-purple-500/30 rounded-xl p-3 space-y-2.5 mb-3 shadow-lg">
+        <div class="bg-black/80 border border-purple-500/30 rounded-xl p-3 mb-3 shadow-lg">
           <div class="flex items-center justify-between flex-wrap gap-2">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="text-xs font-orbitron font-bold text-purple-300">📦 PACKAGE-ONLY RUN:</span>
@@ -7299,65 +7333,6 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             </div>
             <div class="text-[11px] font-mono text-emerald-400 font-bold">
               ${completedCount} of ${steps.length} Steps Complete (${overallPercent}%)
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 gap-2 pt-2 border-t border-slate-800/80">
-            <!-- Row A: Card-Only (Print-to-Order Evergreen) -->
-            <div class="bg-slate-950/80 border border-cyan-500/25 rounded-lg p-2.5 flex items-center justify-between flex-wrap gap-2">
-              <div class="flex items-center gap-2">
-                <span class="text-[11px] font-orbitron font-bold text-cyan-300">🃏 Row A — Card-Only (Evergreen Print-to-Order)</span>
-                ${(() => {
-                  const pa2 = b.pipelineAssets || {};
-                  const as2 = b.assets || {};
-                  const step3Done = Boolean((pa2.IMG_CARD_F || as2.IMG_CARD_F) && (pa2.IMG_CARD_R || as2.IMG_CARD_R));
-                  const cl = Number(up.cardsListed) || 0;
-                  if (cl === 3) return '<span class="px-2 py-0.5 rounded bg-emerald-950/90 border border-emerald-500/50 text-emerald-300 text-[10px] font-mono font-bold">✓ Goal: 3/3 Listed</span>';
-                  if (step3Done && cl < 3) return '<span class="px-2 py-0.5 rounded bg-amber-950/90 border border-amber-500/50 text-amber-300 text-[10px] font-mono font-bold">⚠ Restock to 3</span>';
-                  return '<span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-400 text-[10px] font-mono">Goal: 3</span>';
-                })()}
-              </div>
-              <div class="flex items-center gap-3 flex-wrap text-xs font-mono">
-                <label class="flex items-center gap-1.5 text-slate-300">
-                  <span>Printed:</span>
-                  <input type="number" min="0" value="${Number(up.cardsPrinted) || 0}" onchange="nlgSetPkgMetric('cardsPrinted', this.value)" class="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-cyan-300 font-bold" />
-                  <button type="button" onclick="nlgAdjPkgMetric('cardsPrinted', 1)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-bold text-[10px]">+1 Card Printed</button>
-                </label>
-                <label class="flex items-center gap-1.5 text-slate-300">
-                  <span>Listed:</span>
-                  <input type="number" min="0" value="${Number(up.cardsListed) || 0}" onchange="nlgSetPkgMetric('cardsListed', this.value)" class="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-emerald-300 font-bold" />
-                </label>
-                <label class="flex items-center gap-1.5 text-slate-300">
-                  <span>Sold:</span>
-                  <input type="number" min="0" value="${Number(up.cardsSold) || 0}" onchange="nlgSetPkgMetric('cardsSold', this.value)" class="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-amber-300 font-bold" />
-                  <button type="button" onclick="nlgAdjPkgMetric('cardsSold', 1)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 font-bold text-[10px]">+1 Card Sold</button>
-                </label>
-              </div>
-            </div>
-
-            <!-- Row B: Packaged Car (Card + Donor Car) -->
-            <div class="bg-slate-950/80 border border-purple-500/25 rounded-lg p-2.5 flex items-center justify-between flex-wrap gap-2">
-              <div class="flex items-center gap-2">
-                <span class="text-[11px] font-orbitron font-bold text-purple-300">🚗 Row B — Packaged Car (Card + Donor Car)</span>
-                <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 text-[10px] font-mono">Goal: up to ${Math.min(3, Number(up.fleetPackaged) || 0)}</span>
-              </div>
-              <div class="flex items-center gap-3 flex-wrap text-xs font-mono">
-                <label class="flex items-center gap-1.5 text-slate-300">
-                  <span>Donor Cars:</span>
-                  <input type="number" min="0" value="${Number(up.donorCarsOnHand) || 0}" onchange="nlgSetPkgMetric('donorCarsOnHand', this.value)" class="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-cyan-300 font-bold" />
-                  <button type="button" onclick="nlgAdjPkgMetric('donorCarsOnHand', 1)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 font-bold text-[10px]">+1 Donor Car</button>
-                </label>
-                <span class="text-slate-300" title="Unlisted sealed cars">Ready: <strong class="text-purple-300">${Math.max(0, (Number(up.fleetPackaged) || 0) - (Number(up.packagedListed) || 0))}</strong></span>
-                <label class="flex items-center gap-1.5 text-slate-300">
-                  <span>Listed:</span>
-                  <input type="number" min="0" value="${Number(up.packagedListed) || 0}" onchange="nlgSetPkgMetric('packagedListed', this.value)" class="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-emerald-300 font-bold" />
-                </label>
-                <label class="flex items-center gap-1.5 text-slate-300">
-                  <span>Sold:</span>
-                  <input type="number" min="0" value="${Number(up.packagedSold) || 0}" onchange="nlgSetPkgMetric('packagedSold', this.value)" class="w-12 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-center text-amber-300 font-bold" />
-                  <button type="button" onclick="nlgAdjPkgMetric('packagedSold', 1)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 font-bold text-[10px]">+1 Packaged Sold</button>
-                </label>
-              </div>
             </div>
           </div>
         </div>
@@ -7631,7 +7606,8 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const statusSel = document.getElementById('specStatusSelect');
       if (statusSel) statusSel.value = (b.section === 'archived' || b.section === 'vault') ? 'vault' : (b.section === 'active' ? 'active' : ((b.section === 'ideas' || b.section === 'idea') ? 'ideas' : 'wip'));
       const whlEl = document.getElementById('inputBatchWheels');
-      if (whlEl) whlEl.value = b.wheels || 'Real Riders';
+      const isPkgForWhl = b.buildMode === 'package' || String(b.mode || '').toLowerCase().includes('package');
+      if (whlEl) whlEl.value = isPkgForWhl ? (b.wheels || '') : (b.wheels || 'Real Riders');
       const baseCardEl = document.getElementById('inputBatchBaseCardPrice');
       if (baseCardEl) baseCardEl.value = b.cardOnlyPrice ?? 13.99;
       const prmCardEl = document.getElementById('inputBatchPrmCardPrice');
@@ -12066,7 +12042,14 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (b) {
         b.buildMode = m;
         if (m === 'package') {
-          if (!b.price || b.price === 50) b.price = 49.99;
+          if (!b.price || b.price === 50 || b.price === 49.99) b.price = 59.99;
+          if (!b.wheels || b.wheels === 'Real Riders') {
+            b.wheels = '';
+            const whlEl = document.getElementById('inputBatchWheels');
+            if (whlEl) whlEl.value = '';
+          }
+          const prEl = document.getElementById('inputBatchPrice');
+          if (prEl && (!prEl.value || Number(prEl.value) === 50 || Number(prEl.value) === 49.99)) prEl.value = b.price;
           b.sellCardOnlyVariant = true;
           b.cardOnlyPrice = 13.99;
           const curQ = Math.max(0, parseInt(b.totalStock ?? (String(b.qty || '').match(/\d+/)?.[0] || 1), 10) || 0);
@@ -12076,6 +12059,8 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         }
         if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
         if (typeof renderFleetRows === 'function') renderFleetRows();
+        if (typeof nlgRefreshQtyMatrixUI === 'function') nlgRefreshQtyMatrixUI(b);
+        if (typeof nlgRenderAssetDrawer === 'function') nlgRenderAssetDrawer(b);
         if (typeof renderMasterChecklist === 'function') renderMasterChecklist(b);
       }
       nlgSyncBatchBuildModeUI(m);
@@ -12284,20 +12269,73 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
     async function nlgDeleteBatchAsset(tag, url) {
       const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
-      if (!b || !confirm(`Remove this asset from [${tag}]?`)) return;
+      if (!b) return;
+      const choice = prompt(
+        `Delete asset from [${tag}]?\n\n` +
+        `Enter 1 — Remove Tag Only (Keep File in Drive)\n` +
+        `Enter 2 — Delete File & Tag (Trash in Drive / R2)\n` +
+        `Cancel — Abort`,
+        '1'
+      );
+      if (choice !== '1' && choice !== '2') return;
+      const deleteRemoteFile = (choice === '2');
+
+      // 1. Unmap from pipelineAssets, assets, R2_Media_Cache, images, driveFiles
       if (b.pipelineAssets && b.pipelineAssets[tag]) {
         if (Array.isArray(b.pipelineAssets[tag])) b.pipelineAssets[tag] = b.pipelineAssets[tag].filter(u => u !== url);
         else if (b.pipelineAssets[tag] === url) delete b.pipelineAssets[tag];
       }
       if (b.assets && b.assets[tag] === url) delete b.assets[tag];
+      if (b.r2MediaCache && typeof b.r2MediaCache === 'object') {
+        if (Array.isArray(b.r2MediaCache[tag])) b.r2MediaCache[tag] = b.r2MediaCache[tag].filter(u => u !== url);
+        else if (b.r2MediaCache[tag] === url) delete b.r2MediaCache[tag];
+      }
       if (Array.isArray(b.images)) b.images = b.images.filter(u => u !== url);
-      if (Array.isArray(b.driveFiles)) b.driveFiles = b.driveFiles.filter(df => df.thumb !== url);
+
+      // Find any attached Drive file ID before filtering driveFiles
+      let driveFileId = null;
+      if (Array.isArray(b.driveFiles)) {
+        const matchedDf = b.driveFiles.find(df => df && (df.thumb === url || df.url === url));
+        if (matchedDf && matchedDf.id) driveFileId = matchedDf.id;
+        b.driveFiles = b.driveFiles.filter(df => df.thumb !== url && df.url !== url);
+      }
+      if (!driveFileId && typeof url === 'string') {
+        const m = url.match(/[?&]id=([a-zA-Z0-9_-]+)/) || url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+        if (m) driveFileId = m[1];
+      }
+
+      // 2. Remove MEDIA_DONE_<slotKey> from completedSteps (Completed_Steps_JSON)
+      const stepKey = `MEDIA_DONE_${tag}`;
+      if (Array.isArray(b.completedSteps)) {
+        b.completedSteps = b.completedSteps.filter(s => s !== stepKey);
+      }
+
+      // 3. Clear Hero_Image if this slot was the active hero
       if (b.hero === url) b.hero = '';
       if (b.heroPhoto === url) b.heroPhoto = '';
+
+      // 4. Option 2: Delete/trash remote file in Drive / R2 if requested
+      if (deleteRemoteFile && driveFileId && typeof GAS_API_URL === 'string' && GAS_API_URL) {
+        try {
+          await fetch(GAS_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'deleteFile', fileId: driveFileId })
+          });
+        } catch (e) {
+          console.warn('Remote Drive delete warning:', e);
+        }
+      }
+
+      // 5. Persist immediately to localStorage + Drops Google Sheet + re-render
       if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+      if (typeof nlgSsotUpsertDrop === 'function') await nlgSsotUpsertDrop(b);
       if (typeof renderFleetRows === 'function') renderFleetRows();
+      if (typeof renderMasterChecklist === 'function') renderMasterChecklist(b);
       await nlgRenderAssetDrawer(b);
-      if (typeof showToast === 'function') showToast(`Removed asset from [${tag}]`, '🗑');
+      if (typeof showToast === 'function') {
+        showToast(deleteRemoteFile ? `Deleted file & tag for [${tag}]` : `Removed tag [${tag}] (Drive file kept)`, '🗑');
+      }
     }
 
     async function nlgAssignAlbumItemToExistingCar(itemId) {
