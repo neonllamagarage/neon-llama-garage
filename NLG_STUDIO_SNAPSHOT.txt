@@ -1,5 +1,5 @@
 # NLG STUDIO SNAPSHOT
-Generated: 2026-12-05T15:16:26.585Z
+Generated: 2026-12-05T15:28:19.188Z
 
 
 ================================================================================
@@ -10619,7 +10619,14 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         const db = await nlgOpenStateDB();
         return await new Promise((resolve) => {
           const req = db.transaction('carStates', 'readonly').objectStore('carStates').get(batchId);
-          req.onsuccess = () => resolve(req.result || null);
+          req.onsuccess = () => {
+            const st = req.result || null;
+            if (st) {
+              window._nlgCarStateCache = window._nlgCarStateCache || {};
+              window._nlgCarStateCache[batchId] = st;
+            }
+            resolve(st);
+          };
           req.onerror = () => resolve(null);
         });
       } catch (e) { return null; }
