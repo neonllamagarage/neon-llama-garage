@@ -633,6 +633,94 @@ export default {
     }
 
     // -------------------------------------------------------------------------
+    // 3A-2. 1-CLICK SYNC PHOTOS (AND OPTIONAL HTML) TO LIVE EBAY LISTING
+    // -------------------------------------------------------------------------
+    if (url.pathname === "/api/ebay/sync-photos" && request.method === "POST") {
+      try {
+        if (!env.NLG_DB) return jsonResp({ ok: false, success: false, error: "NLG_DB KV not bound" }, 503);
+        const body = await request.json();
+        const dropId = String(body.dropId || "").trim();
+        const target = body.target === "car" ? "car" : "card";
+        const rawUrls = Array.isArray(body.imageUrls) ? body.imageUrls : [];
+        const descriptionHtml = typeof body.descriptionHtml === "string" && body.descriptionHtml.trim() ? body.descriptionHtml.trim() : null;
+
+        if (!dropId) return jsonResp({ ok: false, success: false, error: "Missing dropId" }, 400);
+        if (rawUrls.length === 0) return jsonResp({ ok: false, success: false, error: "Select at least 1 photo to sync." }, 400);
+
+        const batches = (await env.NLG_DB.get("batches_v1", "json")) || [];
+        const batch = batches.find((x) => x.id === dropId);
+        const itemId = String(
+          body.itemId ||
+          (target === "car" ? batch?.ebayItemId : batch?.cardOnlyEbayItemId) ||
+          ""
+        ).trim();
+
+        if (!itemId) {
+          return jsonResp({ ok: false, success: false, error: `No live eBay Item ID found for ${dropId} (${target}). Publish it first.` }, 404);
+        }
+
+        // Mirror any Google Drive / external HTTPS URLs into R2 at full resolution (=s0)
+        const safeDrop = dropId.replace(/[^a-zA-Z0-9_-]/g, "_");
+        const finalUrls = [];
+        for (let i = 0; i < rawUrls.length; i++) {
+          const u = rawUrls[i];
+          if (!u || typeof u !== "string" || !u.startsWith("https://")) continue;
+          if (u.includes("media.neonllamagarage.com/")) {
+            if (!finalUrls.includes(u)) finalUrls.push(u);
+            continue;
+          }
+          if (env.MEDIA_BUCKET) {
+            try {
+              const fetchUrl = u.replace(/(lh3\.googleusercontent\.com\/d\/[a-zA-Z0-9_-]+)=[ws]\d+/i, "$1=s0");
+              const resp = await fetch(fetchUrl, { headers: { "User-Agent": "Mozilla/5.0 (compatible; NeonLlamaGarage/1.0)" } });
+              if (resp.ok) {
+                const buf = new Uint8Array(await resp.arrayBuffer());
+                const r2Key = `drops/${safeDrop}/ebay_sync_${target}_${i}_${Date.now()}.jpg`;
+                await env.MEDIA_BUCKET.put(r2Key, buf, { httpMetadata: { contentType: "image/jpeg" } });
+                const pub = `https://media.neonllamagarage.com/${r2Key}`;
+                if (!finalUrls.includes(pub)) finalUrls.push(pub);
+                continue;
+              }
+            } catch (_) {}
+          }
+          if (!finalUrls.includes(u)) finalUrls.push(u);
+        }
+
+        const gallery = finalUrls.slice(0, 12);
+        if (gallery.length === 0) {
+          return jsonResp({ ok: false, success: false, error: "No valid HTTPS image URLs available to push." }, 400);
+        }
+
+        const descXml = descriptionHtml ? `<Description><![CDATA[${descriptionHtml}]]></Description>` : "";
+        const reviseXml = `<Item>
+        <ItemID>${xmlEscape(itemId)}</ItemID>
+        ${descXml}
+        <PictureDetails>${gallery.map((u) => `<PictureURL>${xmlEscape(u)}</PictureURL>`).join("")}</PictureDetails>
+      </Item>`;
+
+        const resObj = await callEbayTradingApi(env, "ReviseFixedPriceItem", reviseXml);
+
+        if (batch) {
+          batch.hero = gallery[0];
+          batch.images = gallery;
+          await env.NLG_DB.put("batches_v1", JSON.stringify(batches));
+        }
+
+        return jsonResp({
+          ok: true,
+          success: true,
+          itemId,
+          ebayUrl: `https://www.ebay.com/itm/${itemId}`,
+          photoCount: gallery.length,
+          updatedHtml: Boolean(descriptionHtml),
+          warnings: resObj.warnings || [],
+        });
+      } catch (err) {
+        return jsonResp({ ok: false, success: false, error: err.message }, 500);
+      }
+    }
+
+    // -------------------------------------------------------------------------
     // 3B. PACKAGE-ONLY TWO-LISTING EBAY + STOREFRONT PUBLISHER
     // -------------------------------------------------------------------------
     if (url.pathname === "/api/deploy/publish-package-drop" && request.method === "POST") {
@@ -2858,6 +2946,14 @@ export function buildPolicySafeEbayHtml(batch) {
     <p style="margin-top:18px;font-size:13px;color:#64748b;background:#f8fafc;padding:12px;border-radius:6px;">
       <strong>Collector Note:</strong> Each Neon Llama Garage piece is individually hand-customized from an authentic 1:64 diecast casting and sealed on a custom collector card. Packed carefully in a crush-resistant shipping box.
     </p>
+    <div style="margin-top:20px;padding:16px;background:#020c1b;border-radius:8px;border-top:3px solid #00f0ff;text-align:center;">
+      <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#22d3ee;font-weight:bold;margin-bottom:10px;">MORE FROM NEON LLAMA GARAGE</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;">
+        <a href="https://www.ebay.com/sch/i.html?_ssn=neonllamagarage&_nkw=Mattel+Brick+Shop" style="display:inline-block;padding:8px 14px;background:#0e7490;color:#ffffff;text-decoration:none;border-radius:6px;font-size:12px;font-weight:bold;">Shop Mattel Brick Shop Cards</a>
+        <a href="https://www.ebay.com/sch/i.html?_ssn=neonllamagarage&_nkw=Custom+Hot+Wheels" style="display:inline-block;padding:8px 14px;background:#be185d;color:#ffffff;text-decoration:none;border-radius:6px;font-size:12px;font-weight:bold;">Shop Premium 1:64 Customs</a>
+        <a href="https://www.ebay.com/sch/i.html?_ssn=neonllamagarage" style="display:inline-block;padding:8px 14px;background:#1e293b;color:#e2e8f0;text-decoration:none;border-radius:6px;font-size:12px;font-weight:bold;border:1px solid #334155;">View All Store Listings</a>
+      </div>
+    </div>
   </div>
 </div>`;
 }

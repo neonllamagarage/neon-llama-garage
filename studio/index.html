@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.22.2</title>
+  <title>Neon Llama Garage — Master Workshop v3.23.0</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -136,7 +136,7 @@
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.22.2 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.23.0 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -166,7 +166,7 @@
         <div>
           <div class="font-orbitron font-black text-white text-base tracking-wider flex items-center gap-2 flex-wrap">
             <span>NEON LLAMA</span> <span class="text-[var(--neon-cyan)] glow-cyan">WORKSHOP</span>
-            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.22.2 UNIVERSAL WIZARD</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.23.0 UNIVERSAL WIZARD</span>
             <button onclick="forceHardRefresh()" class="text-[10px] font-mono text-slate-400 hover:text-white underline cursor-pointer" title="Bypass browser cache">🔄 Clear Cache</button>
           </div>
           <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
@@ -13355,6 +13355,16 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           <input id="nlgCropZoom" type="range" min="1" max="3" step="0.05" value="1" oninput="nlgDrawCropCanvas()" class="w-20 accent-cyan-400" />
         </div>
       </div>
+      <div class="flex flex-wrap items-center gap-2 text-[10px] font-mono bg-slate-900/80 border border-emerald-500/30 rounded-lg px-2.5 py-1.5">
+        <button type="button" id="btnAutoWhiteBgCenter" onclick="nlgAutoWhiteBgAndCenter()" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-orbitron font-bold text-[10px] shadow transition">
+          ✨ Auto White BG + Center (1600×1600)
+        </button>
+        <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+          <input type="checkbox" id="nlgCropSoftShadow" checked class="accent-emerald-400" />
+          <span>Soft Studio Shadow</span>
+        </label>
+        <span id="nlgAutoBgStatus" class="ml-auto text-emerald-300 text-[10px]"></span>
+      </div>
       <div class="flex flex-wrap items-center gap-2 text-[10px] font-mono bg-slate-900/80 border border-amber-500/30 rounded-lg px-2.5 py-1.5">
         <label class="flex items-center gap-1.5 text-amber-300 font-bold cursor-pointer">
           <input type="checkbox" id="nlgCropCardOnlyBadge" onchange="nlgDrawCropCanvas()" class="accent-amber-500" />
@@ -13380,6 +13390,128 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     function nlgRotateCrop(deg) {
       _nlgCropState.rotation = ((_nlgCropState.rotation || 0) + deg + 360) % 360;
       nlgDrawCropCanvas();
+    }
+
+    async function nlgAutoWhiteBgAndCenter() {
+      if (!_nlgCropState.img) return;
+      const btn = document.getElementById('btnAutoWhiteBgCenter');
+      const statusEl = document.getElementById('nlgAutoBgStatus');
+      const useShadow = Boolean(document.getElementById('nlgCropSoftShadow')?.checked);
+      if (btn) { btn.disabled = true; btn.innerText = '⏳ Removing BG (First run loads model)...'; }
+      if (statusEl) statusEl.innerText = 'Processing in browser...';
+
+      try {
+        // 1. Render current rotated image to a clean blob
+        const img = _nlgCropState.img;
+        const rot = ((_nlgCropState.rotation || 0) * Math.PI) / 180;
+        const isSwapped = (_nlgCropState.rotation === 90 || _nlgCropState.rotation === 270);
+        const rw = isSwapped ? img.height : img.width;
+        const rh = isSwapped ? img.width : img.height;
+        const srcCanvas = document.createElement('canvas');
+        srcCanvas.width = rw;
+        srcCanvas.height = rh;
+        const sctx = srcCanvas.getContext('2d');
+        sctx.translate(rw / 2, rh / 2);
+        sctx.rotate(rot);
+        sctx.drawImage(img, -img.width / 2, -img.height / 2);
+
+        const srcBlob = await new Promise((resolve) => srcCanvas.toBlob(resolve, 'image/png'));
+
+        // 2. Load @imgly/background-removal on demand (cached by browser after first run)
+        if (!window._nlgImglyRemoveBg) {
+          const mod = await import('https://esm.sh/@imgly/background-removal@1.4.5');
+          window._nlgImglyRemoveBg = mod.removeBackground || mod.default;
+        }
+        const cutoutBlob = await window._nlgImglyRemoveBg(srcBlob);
+        const cutoutUrl = URL.createObjectURL(cutoutBlob);
+
+        const cutImg = await new Promise((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = reject;
+          im.src = cutoutUrl;
+        });
+
+        // 3. Find tight alpha bounding box of the card
+        const scanC = document.createElement('canvas');
+        scanC.width = cutImg.naturalWidth || cutImg.width;
+        scanC.height = cutImg.naturalHeight || cutImg.height;
+        const scanCtx = scanC.getContext('2d');
+        scanCtx.drawImage(cutImg, 0, 0);
+        const pixels = scanCtx.getImageData(0, 0, scanC.width, scanC.height).data;
+
+        let minX = scanC.width, minY = scanC.height, maxX = 0, maxY = 0;
+        for (let y = 0; y < scanC.height; y++) {
+          for (let x = 0; x < scanC.width; x++) {
+            if (pixels[(y * scanC.width + x) * 4 + 3] > 20) {
+              if (x < minX) minX = x;
+              if (x > maxX) maxX = x;
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (maxX <= minX || maxY <= minY) {
+          minX = 0; minY = 0; maxX = scanC.width - 1; maxY = scanC.height - 1;
+        }
+
+        const bw = maxX - minX + 1;
+        const bh = maxY - minY + 1;
+
+        // 4. Composite onto 1600x1600 pure #FFFFFF canvas, scaled to 85% and dead-centered
+        const SIZE = 1600;
+        const TARGET = Math.round(SIZE * 0.85); // 1360px
+        const scale = Math.min(TARGET / bw, TARGET / bh);
+        const dw = Math.round(bw * scale);
+        const dh = Math.round(bh * scale);
+        const dx = Math.round((SIZE - dw) / 2);
+        const dy = Math.round((SIZE - dh) / 2);
+
+        const outC = document.createElement('canvas');
+        outC.width = SIZE;
+        outC.height = SIZE;
+        const octx = outC.getContext('2d');
+        octx.fillStyle = '#FFFFFF';
+        octx.fillRect(0, 0, SIZE, SIZE);
+
+        if (useShadow) {
+          octx.save();
+          octx.shadowColor = 'rgba(15, 23, 42, 0.20)';
+          octx.shadowBlur = 32;
+          octx.shadowOffsetX = 0;
+          octx.shadowOffsetY = 14;
+          octx.drawImage(cutImg, minX, minY, bw, bh, dx, dy, dw, dh);
+          octx.restore();
+        } else {
+          octx.drawImage(cutImg, minX, minY, bw, bh, dx, dy, dw, dh);
+        }
+
+        URL.revokeObjectURL(cutoutUrl);
+
+        // 5. Load normalized 1600x1600 image back into the cropper at 1:1
+        const finalDataUrl = outC.toDataURL('image/jpeg', 0.94);
+        const normalizedImg = await new Promise((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = reject;
+          im.src = finalDataUrl;
+        });
+
+        _nlgCropState.img = normalizedImg;
+        _nlgCropState.rotation = 0;
+        _nlgCropState.zoom = 1;
+        const zoomEl = document.getElementById('nlgCropZoom');
+        if (zoomEl) zoomEl.value = '1';
+        nlgSetCropAspect('1:1');
+        if (statusEl) statusEl.innerText = '✅ Pure White + Centered!';
+        if (typeof showToast === 'function') showToast('Pure white background + auto-centered (1600×1600)!', '✨');
+      } catch (err) {
+        console.error('Auto White BG error:', err);
+        if (statusEl) statusEl.innerText = '❌ ' + (err?.message || 'Failed');
+        if (typeof showToast === 'function') showToast('BG removal error: ' + (err?.message || err), '⚠️');
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = '✨ Auto White BG + Center (1600×1600)'; }
+      }
     }
 
     function nlgOpenPhotoCropper(url, slotTag, label) {
@@ -13712,25 +13844,55 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const seoTags = [rawModel, theme, 'Neon Llama Garage', 'Custom Hot Wheels Card', '1:64 Diecast'].filter(Boolean).join(', ');
       const pkgReady = Math.max(0, Number(b.unitProgress?.fleetPackaged) || 0);
       const hasLiveCar = pkgReady > 0 && Boolean(b.ebayItemId);
+
       const crossLink = hasLiveCar
-        ? `<!-- NLG_CAR_CROSSLINK_START --><div style="border:2px solid #00f0ff;background:#12121a;color:#ffffff;padding:14px;border-radius:8px;margin-bottom:18px;font-family:Arial,sans-serif;"><strong>🔥 Packaged Car In-Stock!</strong><br/>Want the complete sealed car + custom card? <a href="https://www.ebay.com/itm/${b.ebayItemId}" style="color:#00f0ff;font-weight:bold;text-decoration:underline;">👉 View the Packaged Car Listing on eBay</a></div><!-- NLG_CAR_CROSSLINK_END -->\n`
+        ? `<!-- NLG_CAR_CROSSLINK_START --><div style="border:2px solid #00f0ff;background:#0b132b;color:#ffffff;padding:14px 16px;border-radius:8px;margin-bottom:16px;font-family:Arial,Helvetica,sans-serif;font-size:14px;"><strong style="color:#22d3ee;">🔥 Packaged Car In-Stock!</strong><br/>Want the complete sealed 1:64 car + custom card? <a href="https://www.ebay.com/itm/${b.ebayItemId}" style="color:#ffe600;font-weight:bold;text-decoration:underline;">👉 View the Packaged Car Listing on eBay</a></div><!-- NLG_CAR_CROSSLINK_END -->\n`
         : '';
-      const shippingNote = target === 'card'
-        ? `<div style="border:2px solid #ef4444;background:#fef2f2;color:#991b1b;padding:10px 12px;border-radius:8px;margin-bottom:12px;font-weight:bold;">⚠️ CARD ONLY — NO DIECAST CAR, BLISTER, OR SET INCLUDED</div>
-           <p style="margin:0 0 10px 0;">Elevate your custom 1:64 build with a <strong>factory-quality Neon Llama Garage Collector Card</strong>! Printed in vibrant <strong>full-color front &amp; back</strong> on <strong>heavyweight cardstock matching the exact thickness and feel of a standard Hot Wheels card</strong>, and <strong>precision laser-cut to exact Hot Wheels dimensions</strong> for a true showroom finish.</p>
-           <ul style="margin:0 0 10px 18px;padding:0;line-height:1.6;">
-             <li><strong>Series / Theme:</strong> ${theme}</li>
-             <li><strong>Vehicle / Casting:</strong> ${rawModel} (${color})</li>
-             <li><strong>Print &amp; Cut:</strong> Factory-grade heavyweight stock, full-color front &amp; back, precision laser-cut</li>
-             <li><strong>Protected Shipping:</strong> Shipped flat in a rigid chipboard mailer with corner protection</li>
-           </ul>`
-        : `<p style="margin:0 0 10px 0;">Own the complete <strong>Neon Llama Garage ${theme} (${rawModel})</strong> collector release! Features a 1:64 scale diecast sealed in a crystal-clear blister on our <strong>factory-grade, heavyweight full-color front &amp; back laser-cut custom card</strong>.</p>
-           <ul style="margin:0 0 10px 18px;padding:0;line-height:1.6;">
-             <li><strong>Series / Theme:</strong> ${theme}</li>
-             <li><strong>Vehicle / Casting:</strong> ${rawModel} (${color})</li>
-             <li><strong>Protected Shipping:</strong> Shipped in a protective clamshell inside a sturdy collector box</li>
-           </ul>`;
-      const storyHtml = `${crossLink}<div style="font-family:Arial,Helvetica,sans-serif;color:#0f172a;line-height:1.5;"><h3 style="margin:0 0 8px 0;color:#0284c7;">Neon Llama Garage — ${theme} (${rawModel})</h3>${shippingNote}</div>`;
+
+      const storeLinksFooter = `
+        <div style="margin-top:20px;padding:16px;background:#020c1b;border-radius:8px;border-top:3px solid #00f0ff;text-align:center;">
+          <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#22d3ee;font-weight:bold;margin-bottom:10px;">MORE FROM NEON LLAMA GARAGE</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;">
+            <a href="https://www.ebay.com/sch/i.html?_ssn=neonllamagarage&_nkw=Mattel+Brick+Shop" style="display:inline-block;padding:9px 14px;background:#0e7490;color:#ffffff;text-decoration:none;border-radius:6px;font-size:12px;font-weight:bold;">Shop All Mattel Brick Shop Cards</a>
+            <a href="https://www.ebay.com/sch/i.html?_ssn=neonllamagarage&_nkw=Custom+Hot+Wheels" style="display:inline-block;padding:9px 14px;background:#be185d;color:#ffffff;text-decoration:none;border-radius:6px;font-size:12px;font-weight:bold;">Shop Premium 1:64 Customs</a>
+            <a href="https://www.ebay.com/sch/i.html?_ssn=neonllamagarage" style="display:inline-block;padding:9px 14px;background:#1e293b;color:#e2e8f0;text-decoration:none;border-radius:6px;font-size:12px;font-weight:bold;border:1px solid #334155;">View All Store Listings</a>
+          </div>
+        </div>`;
+
+      const bodyBlock = target === 'card'
+        ? `<div style="border:2px solid #ef4444;background:#fef2f2;color:#991b1b;padding:12px 14px;border-radius:8px;margin-bottom:16px;font-weight:bold;font-size:14px;text-align:center;">⚠️ CARD ONLY — NO DIECAST CAR, BLISTER, OR SET INCLUDED</div>
+          <p style="margin:0 0 16px 0;font-size:15px;color:#1e293b;">Elevate your custom 1:64 build with a <strong>factory-quality Neon Llama Garage Collector Card</strong>! Printed in vibrant <strong>full-color front &amp; back</strong> on <strong>heavyweight cardstock matching the exact thickness and feel of a standard Hot Wheels card</strong>, and <strong>precision laser-cut to exact Hot Wheels dimensions</strong> for a true showroom finish.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+            <div style="flex:1 1 220px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;"><div style="font-size:11px;text-transform:uppercase;color:#64748b;font-weight:bold;">Series / Theme</div><div style="font-size:14px;color:#0f172a;font-weight:bold;margin-top:2px;">${theme}</div></div>
+            <div style="flex:1 1 220px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;"><div style="font-size:11px;text-transform:uppercase;color:#64748b;font-weight:bold;">Vehicle / Casting</div><div style="font-size:14px;color:#0f172a;font-weight:bold;margin-top:2px;">${rawModel} (${color})</div></div>
+            <div style="flex:1 1 220px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;"><div style="font-size:11px;text-transform:uppercase;color:#64748b;font-weight:bold;">Print &amp; Cut</div><div style="font-size:13px;color:#0f172a;margin-top:2px;">Heavyweight stock, full-color front &amp; back, precision laser-cut</div></div>
+            <div style="flex:1 1 220px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;"><div style="font-size:11px;text-transform:uppercase;color:#64748b;font-weight:bold;">Protected Shipping</div><div style="font-size:13px;color:#0f172a;margin-top:2px;">Shipped flat in a rigid chipboard mailer with corner protection</div></div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:10px;background:#f1f5f9;border-radius:8px;font-size:12px;font-weight:bold;color:#334155;">
+            <span>✓ Heavyweight Cardstock</span><span>•</span><span>✓ Precision Laser-Cut</span><span>•</span><span>✓ Rigid Flat Mailer</span>
+          </div>`
+        : `<p style="margin:0 0 16px 0;font-size:15px;color:#1e293b;">Own the complete <strong>Neon Llama Garage ${theme} (${rawModel})</strong> collector release! Features a 1:64 scale diecast sealed in a crystal-clear blister on our <strong>factory-grade, heavyweight full-color front &amp; back laser-cut custom card</strong>.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+            <div style="flex:1 1 220px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;"><div style="font-size:11px;text-transform:uppercase;color:#64748b;font-weight:bold;">Series / Theme</div><div style="font-size:14px;color:#0f172a;font-weight:bold;margin-top:2px;">${theme}</div></div>
+            <div style="flex:1 1 220px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;"><div style="font-size:11px;text-transform:uppercase;color:#64748b;font-weight:bold;">Vehicle / Casting</div><div style="font-size:14px;color:#0f172a;font-weight:bold;margin-top:2px;">${rawModel} (${color})</div></div>
+            <div style="flex:1 1 220px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;"><div style="font-size:11px;text-transform:uppercase;color:#64748b;font-weight:bold;">Packaging</div><div style="font-size:13px;color:#0f172a;margin-top:2px;">Sealed blister on heavyweight full-color laser-cut card</div></div>
+            <div style="flex:1 1 220px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;"><div style="font-size:11px;text-transform:uppercase;color:#64748b;font-weight:bold;">Protected Shipping</div><div style="font-size:13px;color:#0f172a;margin-top:2px;">Protective clamshell inside a sturdy collector shipping box</div></div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:10px;background:#f1f5f9;border-radius:8px;font-size:12px;font-weight:bold;color:#334155;">
+            <span>✓ 1:64 Scale Diecast</span><span>•</span><span>✓ Laser-Cut Collector Card</span><span>•</span><span>✓ Clamshell + Box Shipping</span>
+          </div>`;
+
+      const storyHtml = `${crossLink}<div style="font-family:Arial,Helvetica,sans-serif;max-width:760px;margin:0 auto;color:#0f172a;line-height:1.55;">
+        <div style="background:#020c1b;color:#ffffff;padding:18px 22px;border-radius:10px 10px 0 0;border-bottom:4px solid #00f0ff;">
+          <div style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#22d3ee;font-weight:bold;">NEON LLAMA GARAGE • ${target === 'card' ? 'CUSTOM COLLECTOR CARD' : 'SEALED COLLECTOR RELEASE'}</div>
+          <h2 style="margin:6px 0 0 0;font-size:21px;color:#ffffff;line-height:1.25;">${theme} — ${rawModel}</h2>
+        </div>
+        <div style="border:1px solid #cbd5e1;border-top:none;padding:20px;border-radius:0 0 10px 10px;background:#ffffff;">
+          ${bodyBlock}
+          ${storeLinksFooter}
+        </div>
+      </div>`;
+
       return {
         ebayTitle: target === 'car' ? carEbayTitle : cardEbayTitle,
         storeTitle,
@@ -13889,6 +14051,10 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const statusBanner = document.getElementById('pkgDeployStatusBanner');
       if (statusBanner) { statusBanner.classList.add('hidden'); statusBanner.innerHTML = ''; }
 
+      const liveItemId = target === 'car' ? b.ebayItemId : b.cardOnlyEbayItemId;
+      document.getElementById('btnPkgSyncPhotosOnly')?.classList.toggle('hidden', !liveItemId);
+      document.getElementById('btnPkgSyncPhotosAndHtml')?.classList.toggle('hidden', !liveItemId);
+
       modal.classList.remove('hidden');
     };
 
@@ -13959,6 +14125,56 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           statusBanner.className = 'rounded-lg p-2.5 text-xs font-mono bg-emerald-950/80 border border-emerald-500/50 text-emerald-300';
           statusBanner.innerText = `✅ Dry Run Validation Passed! Ready to publish live.${data.fees ? ' Est. Fees: ' + data.fees : ''}`;
         }
+      } catch (err) {
+        if (statusBanner) {
+          statusBanner.className = 'rounded-lg p-2.5 text-xs font-mono bg-rose-950/80 border border-rose-500/50 text-rose-300';
+          statusBanner.innerText = `❌ ${err.message}`;
+        }
+      }
+    };
+
+    window.nlgSyncPhotosToEbay = async function nlgSyncPhotosToEbay(includeHtml = false) {
+      const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === _pkgDeployCtx.batchId) : null;
+      if (!b) return;
+      const target = _pkgDeployCtx.target || 'card';
+      const itemId = target === 'car' ? b.ebayItemId : b.cardOnlyEbayItemId;
+      if (!itemId) return alert('No live eBay Item ID linked yet. Use Publish Live first.');
+
+      const checkedUrls = Array.from(document.querySelectorAll('#pkgDeployPhotoStrip input[type="checkbox"]:checked'))
+        .map(el => el.getAttribute('data-pkg-photo-url'))
+        .filter(Boolean);
+      if (checkedUrls.length === 0) return alert('Check at least 1 photo to sync.');
+
+      const descVal = includeHtml ? (document.getElementById('pkgDeployDesc')?.value || '').trim() : undefined;
+      const statusBanner = document.getElementById('pkgDeployStatusBanner');
+      if (statusBanner) {
+        statusBanner.classList.remove('hidden');
+        statusBanner.className = 'rounded-lg p-2.5 text-xs font-mono bg-slate-900 border border-cyan-500/40 text-cyan-300';
+        statusBanner.innerText = includeHtml
+          ? `🔄 Syncing ${checkedUrls.length} photo(s) + updated HTML to live eBay #${itemId}...`
+          : `🔄 Syncing ${checkedUrls.length} photo(s) to live eBay #${itemId} (preserving watchers/history)...`;
+      }
+
+      const workerBase = (typeof AI_API_BASE === 'string' && AI_API_BASE) ? AI_API_BASE.replace(/\/api$/, '') : 'https://neonllamagarage.com';
+      try {
+        const res = await fetch(`${workerBase}/api/ebay/sync-photos`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            dropId: b.id,
+            target,
+            itemId,
+            imageUrls: checkedUrls,
+            descriptionHtml: descVal
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Sync failed');
+        if (statusBanner) {
+          statusBanner.className = 'rounded-lg p-2.5 text-xs font-mono bg-emerald-950/80 border border-emerald-500/50 text-emerald-300';
+          statusBanner.innerHTML = `✅ Synced ${data.photoCount} photo(s)${data.updatedHtml ? ' + HTML' : ''} to eBay! <a href="${data.ebayUrl}" target="_blank" class="underline font-bold ml-1">View Listing ↗</a>`;
+        }
+        if (typeof showToast === 'function') showToast(`Synced ${data.photoCount} photo(s) to eBay!`, '🔄');
       } catch (err) {
         if (statusBanner) {
           statusBanner.className = 'rounded-lg p-2.5 text-xs font-mono bg-rose-950/80 border border-rose-500/50 text-rose-300';
@@ -14045,6 +14261,8 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
       <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
         <button type="button" onclick="document.getElementById('pkgDeployModal').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-orbitron font-bold text-xs">Cancel</button>
+        <button type="button" id="btnPkgSyncPhotosOnly" onclick="window.nlgSyncPhotosToEbay(false)" class="hidden px-3 py-2 rounded-lg bg-cyan-950/80 hover:bg-cyan-800 border border-cyan-500/50 text-cyan-200 font-orbitron font-bold text-xs">🔄 Sync Photos Only</button>
+        <button type="button" id="btnPkgSyncPhotosAndHtml" onclick="window.nlgSyncPhotosToEbay(true)" class="hidden px-3 py-2 rounded-lg bg-purple-950/80 hover:bg-purple-800 border border-purple-500/50 text-purple-200 font-orbitron font-bold text-xs">🔄 Sync Photos + HTML</button>
         <button type="button" onclick="window.nlgSubmitPkgDeployModal(true)" class="px-4 py-2 rounded-lg bg-amber-600/20 hover:bg-amber-600/40 border border-amber-500/50 text-amber-300 font-orbitron font-bold text-xs">🔍 Validate (Dry Run)</button>
         <button type="button" onclick="window.nlgSubmitPkgDeployModal(false)" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-orbitron font-black text-xs shadow-lg">🚀 Confirm &amp; Publish Live</button>
       </div>
