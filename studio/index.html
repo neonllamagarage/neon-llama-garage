@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.24.2</title>
+  <title>Neon Llama Garage — Master Workshop v3.24.3</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -136,7 +136,7 @@
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.24.2 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.24.3 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -166,7 +166,7 @@
         <div>
           <div class="font-orbitron font-black text-white text-base tracking-wider flex items-center gap-2 flex-wrap">
             <span>NEON LLAMA</span> <span class="text-[var(--neon-cyan)] glow-cyan">WORKSHOP</span>
-            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.24.2 UNIVERSAL WIZARD</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.24.3 UNIVERSAL WIZARD</span>
             <button onclick="forceHardRefresh()" class="text-[10px] font-mono text-slate-400 hover:text-white underline cursor-pointer" title="Bypass browser cache">🔄 Clear Cache</button>
           </div>
           <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
@@ -300,6 +300,9 @@
           <span id="headerLaneBadge" class="px-2.5 py-1 rounded-lg text-xs font-orbitron font-bold bg-cyan-950/80 text-cyan-300 border border-cyan-500/40" title="Status synced with Drops Sheet">
             ⚡ WIP
           </span>
+          <button type="button" id="btnHeaderEbaySync" onclick="window.nlgOpenPkgDeployModal(currentActiveBatchId, 'card')" class="px-3 py-1.5 rounded-lg bg-emerald-950/80 hover:bg-emerald-800 text-emerald-300 font-orbitron font-bold text-xs border border-emerald-500/50 flex items-center gap-1.5 transition active:scale-95 shadow" title="Open eBay Listing & Sync Photos / HTML">
+            <span>🔄</span> EBAY / SYNC
+          </button>
           <button type="button" onclick="nlgToggleAssetDrawer()" id="btnAssetMenuToggle" class="px-3.5 py-1.5 rounded-lg bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 font-orbitron font-bold text-xs border border-cyan-400/60 flex items-center gap-1.5 transition active:scale-95 shadow" title="Expand / collapse assets tray">
             <span>📁</span> ASSETS <span id="assetMenuArrow">▾</span> (<span id="stickyAssetCount">0</span>)
           </button>
@@ -6463,63 +6466,57 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const countEl = document.getElementById('detailFilmstripCount');
       if (!strip || !b) return;
 
-      const items = [];
-      const seen = new Set();
+      const delSet = new Set([
+        ...(Array.isArray(b.unitProgress?.deletedMediaIds) ? b.unitProgress.deletedMediaIds : []),
+        ...(window._nlgDeletedMediaByBatch?.[b.id] ? Array.from(window._nlgDeletedMediaByBatch[b.id]) : [])
+      ].filter(Boolean).map(u => String(u)));
       const origHidden = new Set(Object.values((b.unitProgress && b.unitProgress.origMedia) || {}).filter(Boolean));
-      const pushItem = (url, label) => {
-        if (!url || typeof url !== 'string' || url === '[stored_in_indexeddb]' || seen.has(url) || origHidden.has(url)) return;
-        seen.add(url);
-        items.push({ url, label });
+      const seenBaseUrls = new Set();
+      const items = [];
+
+      const pushItem = (url, label, slotTag) => {
+        if (!url || typeof url !== 'string' || url === '[stored_in_indexeddb]') return;
+        const baseUrl = url.split('?')[0];
+        if (delSet.has(url) || delSet.has(baseUrl) || origHidden.has(url) || seenBaseUrls.has(baseUrl)) return;
+        seenBaseUrls.add(baseUrl);
+        items.push({ url, label, slotTag: slotTag || '' });
       };
 
-      // 1. Canonical Slot Registry lookup via nlgResolveSlotAssets
-      const canonicalSlots = [
-        { tag: 'IMG_GLORY', label: 'Glory Shot' },
-        { tag: 'IMG_CARD_F', label: 'Card Front (Unsealed)' },
-        { tag: 'IMG_CARD_R', label: 'Card Rear (Unsealed)' },
-        { tag: 'IMG_CTX_1', label: 'Context Shot 1' },
-        { tag: 'IMG_CTX_2', label: 'Context Shot 2' },
-        { tag: 'IMG_PKG_F', label: 'Package Front' },
-        { tag: 'IMG_PKG_R', label: 'Package Rear' },
-        { tag: 'IMG_PKG_ANG2', label: 'Package Angle 2' },
-        { tag: 'IMG_PKG_ANG3', label: 'Package Angle 3' },
-        { tag: 'IMG_PKG_WHT', label: 'Package White BG' },
-        { tag: 'IMG_LOOSE', label: 'Loose Car' },
-        { tag: 'IMG_TOP', label: 'Top View' },
-        { tag: 'IMG_GROUP', label: 'Group Shot' }
-      ];
-      const urlToSlotLabel = {};
+      const isPkgMode = b.buildMode === 'package' || String(b.mode || '').toLowerCase().includes('package');
+      const canonicalSlots = isPkgMode
+        ? [
+            { tag: 'IMG_CARD_F', label: 'Card Front (Unsealed)' },
+            { tag: 'IMG_CARD_R', label: 'Card Rear (Unsealed)' },
+            { tag: 'IMG_CTX_1', label: 'Context Shot 1' },
+            { tag: 'IMG_CTX_2', label: 'Context Shot 2' },
+            { tag: 'IMG_GLORY', label: 'Glory Shot' },
+            { tag: 'IMG_PKG_F', label: 'Package Front' },
+            { tag: 'IMG_PKG_ANG2', label: 'Package Angle 2' },
+            { tag: 'IMG_PKG_ANG3', label: 'Package Angle 3' }
+          ]
+        : [
+            { tag: 'IMG_LOOSE', label: 'Loose Car' },
+            { tag: 'IMG_PKG_F', label: 'Package Front' },
+            { tag: 'IMG_PKG_R', label: 'Package Rear' },
+            { tag: 'IMG_PKG_WHT', label: 'Package White BG' },
+            { tag: 'IMG_TOP', label: 'Top View' },
+            { tag: 'IMG_DCL_CU', label: 'Decal Close-up' },
+            { tag: 'IMG_GROUP', label: 'Group Shot' },
+            { tag: 'IMG_GLORY', label: 'Glory Shot' }
+          ];
+
       canonicalSlots.forEach(cs => {
-        nlgResolveSlotAssets(b, st, cs.tag).forEach(u => {
-          if (!urlToSlotLabel[u]) urlToSlotLabel[u] = cs.label;
-        });
+        const matches = nlgResolveSlotAssets(b, st, cs.tag);
+        if (matches.length > 0) {
+          pushItem(matches[0], cs.label, cs.tag);
+        }
       });
 
-      // Primary Hero
-      pushItem(b.hero, urlToSlotLabel[b.hero] || formatPhotoLabel(b.hero));
-
-      // 2. All R2 / physical photography in b.images
-      if (Array.isArray(b.images)) {
-        b.images.forEach((u, idx) => pushItem(u, urlToSlotLabel[u] || `${formatPhotoLabel(u)} #${idx + 1}`));
-      }
-
-      // 3. Card Art & Wordmark
-      const cardArt = st?.cardArtDataUrl || st?.cardArt || b.cardArtDataUrl;
-      if (cardArt) pushItem(cardArt, '300 DPI Card Art');
-      const wordmark = st?.wordmarkDataUrl || b.wordmarkDataUrl;
-      if (wordmark) pushItem(wordmark, 'Series Wordmark');
-
-      // 4. Saved Decals
-      const decals = (st && Array.isArray(st.savedDecals) && st.savedDecals.length > 0) ? st.savedDecals : (b.savedDecals || []);
-      decals.forEach(d => pushItem(d.cmykPng || d.underbasePng, d.label || d.key || 'UV Decal'));
-
-      // 5. Sub-ideas / Concept Mocks
-      const subs = (b.subIdeas && b.subIdeas.length > 0) ? b.subIdeas : (st?.subIdeas || []);
-      subs.forEach((si, idx) => pushItem(si?.img, si?.title || `Concept #${idx + 1}`));
-
-      // 6. Any extra pipelineAssets
-      if (Array.isArray(extraAssets)) {
-        extraAssets.forEach(a => pushItem(a?.image, a?.label || a?.type || 'Asset'));
+      if (items.length === 0) {
+        pushItem(b.hero, formatPhotoLabel(b.hero), '');
+        if (Array.isArray(b.images) && b.images[0]) {
+          pushItem(b.images[0], formatPhotoLabel(b.images[0]), '');
+        }
       }
 
       if (countEl) {
@@ -6528,19 +6525,19 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
       const activeSrc = document.getElementById('detailHeroImg')?.getAttribute('src') || b.hero;
       strip.innerHTML = items.map(it => {
-        const safeLabel = String(it.label || 'Asset').replace(/'/g, "\'");
-        const safeUrl = String(it.url).replace(/'/g, "\'");
+        const safeLabel = String(it.label || 'Asset').replace(/'/g, "\\'");
+        const safeUrl = String(it.url).replace(/'/g, "\\'");
         const isActive = it.url === activeSrc;
         return `
           <div class="relative flex-shrink-0 w-20 group">
             <button type="button" data-thumb-url="${it.url}" onclick="nlgSelectHeroPreview('${safeUrl}', '${safeLabel}')" class="w-full rounded-lg bg-slate-900 border ${isActive ? 'ring-2 ring-cyan-400 border-cyan-400' : 'border-slate-800 hover:border-cyan-500/60'} p-1 flex flex-col justify-between transition text-left">
               <div class="w-full h-12 rounded bg-black/60 overflow-hidden flex items-center justify-center">
-                <img src="${it.url}" onerror="handleImageError(this, '${String(b.theme || '').replace(/'/g, "\'")}', '${String(b.model || '').replace(/'/g, "\'")}', '${String(b.color || '').replace(/'/g, "\'")}')" class="w-full h-full object-cover group-hover:scale-105 transition" />
+                <img src="${it.url}" onerror="handleImageError(this, '${String(b.theme || '').replace(/'/g, "\\'")}', '${String(b.model || '').replace(/'/g, "\\'")}', '${String(b.color || '').replace(/'/g, "\\'")}')" class="w-full h-full object-cover group-hover:scale-105 transition" />
               </div>
               <span class="text-[8px] font-mono font-bold text-slate-300 truncate w-full mt-1" title="${it.label}">${it.label}</span>
             </button>
-            <button type="button" onclick="event.stopPropagation(); nlgOpenPhotoCropper('${safeUrl}', '', '${safeLabel}')" title="Edit Photo" class="absolute -top-1 -left-1 w-4 h-4 rounded-full bg-cyan-950/95 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/60 text-[8px] font-bold flex items-center justify-center shadow-md opacity-85 group-hover:opacity-100 transition">✏️</button>
-            <button type="button" onclick="event.stopPropagation(); nlgDeleteFilmstripAsset('${safeUrl}', '${safeLabel}')" title="Remove Tag / Delete File" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-950/95 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/60 text-[9px] font-bold flex items-center justify-center shadow-md opacity-85 group-hover:opacity-100 transition">✕</button>
+            <button type="button" onclick="event.stopPropagation(); nlgOpenPhotoCropper('${safeUrl}', '${it.slotTag || ''}', '${safeLabel}')" title="Edit Photo" class="absolute -top-1 -left-1 w-4 h-4 rounded-full bg-cyan-950/95 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/60 text-[8px] font-bold flex items-center justify-center shadow-md opacity-85 group-hover:opacity-100 transition">✏️</button>
+            <button type="button" onclick="event.stopPropagation(); nlgDeleteBatchAsset('${it.slotTag || 'IMG_OTHER'}', '${safeUrl}')" title="Remove Tag / Delete File" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-950/95 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/60 text-[9px] font-bold flex items-center justify-center shadow-md opacity-85 group-hover:opacity-100 transition">✕</button>
           </div>
         `;
       }).join('');
@@ -7576,6 +7573,9 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             isActionable: cardOnlyUnlocked && up.cardsListed < 3,
             isUpcoming: !cardOnlyUnlocked,
             progress: cardOnlyUnlocked ? Math.min(100, Math.round((up.cardsListed / 3) * 100)) : 0,
+            toolName: 'eBay Sync',
+            toolIcon: '🔄',
+            toolAction: "window.nlgOpenPkgDeployModal(currentActiveBatchId, 'card')",
             renderAction: () => `
               <div class="flex items-center gap-2 flex-wrap">
                 <button type="button" onclick="window.nlgOpenPkgDeployModal(currentActiveBatchId, 'card')" class="px-3 py-1.5 rounded-lg ${cardOnlyUnlocked ? 'bg-emerald-500 hover:bg-emerald-400 text-black' : 'bg-slate-800 text-slate-500 cursor-not-allowed'} font-orbitron font-black text-xs transition" ${cardOnlyUnlocked ? '' : 'disabled'}>🚀 List Card on eBay + Site</button>
