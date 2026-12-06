@@ -7563,7 +7563,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             renderAction: () => `
               <div class="flex items-center gap-2 flex-wrap">
                 <button type="button" onclick="openPackageToolForCurrentBatch()" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-orbitron font-bold text-xs transition flex items-center gap-1.5 shadow"><span>📦</span> Card Builder ↗</button>
-                <button type="button" onclick="nlgMarkPackagePrinted()" class="px-2.5 py-1.5 rounded-lg ${hasCardArtwork ? 'bg-emerald-600 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'} font-bold text-xs transition">${hasCardArtwork ? '✓ Artwork Saved' : 'Mark Saved'}</button>
+                <button type="button" onclick="nlgMarkPackagePrinted()" class="px-2.5 py-1.5 rounded-lg ${up.packagePrinted ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'} font-bold text-xs transition" title="Click to toggle Package Printed">${up.packagePrinted ? '✓ Package Printed' : 'Mark Printed'}</button>
               </div>`
           },
           {
@@ -7606,13 +7606,14 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             name: 'Bubble Apply',
             sub: up.donorCarsOnHand > 0
               ? `${up.donorCarsOnHand} Donor Cars on Bench • ${up.fleetPackaged} Packaged`
-              : 'Skipped/Idle (0 donor cars on bench — add Donor Car below to activate)',
+              : (up.fleetPackaged > 0 ? `0 Donor Cars on Bench • ${up.fleetPackaged} Packaged` : 'Skipped/Idle (0 donor cars on bench — add Donor Car below to activate)'),
             isDone: up.donorCarsOnHand === 0 && up.fleetPackaged > 0,
             isActionable: up.donorCarsOnHand > 0,
             isUpcoming: up.donorCarsOnHand === 0 && up.fleetPackaged === 0,
             renderAction: () => `
               <div class="flex items-center gap-2 flex-wrap">
                 <button type="button" onclick="nlgBubbleApplyPkg()" class="px-3 py-1.5 rounded-lg ${up.donorCarsOnHand > 0 ? 'bg-cyan-600 hover:bg-cyan-500 text-white' : 'bg-slate-900 text-slate-600 border border-slate-800 cursor-not-allowed'} font-orbitron font-bold text-xs transition" ${up.donorCarsOnHand > 0 ? '' : 'disabled'}>+1 Packaged (Donor → Sealed)</button>
+                ${up.fleetPackaged > 0 ? `<button type="button" onclick="nlgAdjPkgMetric('fleetPackaged', -1)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/80 text-slate-300 hover:text-rose-200 border border-slate-700 font-bold text-xs transition" title="Undo 1 Packaged (Bubble)">-1 Packaged</button>` : ''}
               </div>`
           },
           {
