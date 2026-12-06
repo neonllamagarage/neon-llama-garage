@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.24.0</title>
+  <title>Neon Llama Garage — Master Workshop v3.24.1</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -136,7 +136,7 @@
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.24.0 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.24.1 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -166,7 +166,7 @@
         <div>
           <div class="font-orbitron font-black text-white text-base tracking-wider flex items-center gap-2 flex-wrap">
             <span>NEON LLAMA</span> <span class="text-[var(--neon-cyan)] glow-cyan">WORKSHOP</span>
-            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.24.0 UNIVERSAL WIZARD</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.24.1 UNIVERSAL WIZARD</span>
             <button onclick="forceHardRefresh()" class="text-[10px] font-mono text-slate-400 hover:text-white underline cursor-pointer" title="Bypass browser cache">🔄 Clear Cache</button>
           </div>
           <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
@@ -6623,13 +6623,14 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const totalCap = parseFloat(b.plannedTotal ?? parsedQty.total ?? 1);
 
       const isPkgMode = b.buildMode === 'package' || String(b.mode || '').toLowerCase().includes('package');
-      const pkgAllowedArt = new Set(['ART_CARD', 'ART_LOGO']);
-      const pkgAllowedPromo = new Set(['IMG_GLORY', 'IMG_CARD_F', 'IMG_CARD_R', 'IMG_PKG_F', 'IMG_PKG_ANG2', 'IMG_PKG_ANG3', 'IMG_CTX_1', 'IMG_CTX_2']);
+      const fleetPackagedCount = Number(b.unitProgress?.fleetPackaged || 0);
+      const pkgAlwaysPromo = new Set(['IMG_CARD_F', 'IMG_CARD_R', 'IMG_CTX_1', 'IMG_CTX_2']);
+      const pkgPkgPromo = new Set(['IMG_PKG_F', 'IMG_PKG_ANG2', 'IMG_PKG_ANG3']);
       const pkgAllowedVideo = new Set(['VID_TEASER', 'VID_REVEAL', 'VID_LAUNCH', 'RAW_VID_CARD_FULL', 'RAW_VID_CARD_CU']);
 
       // Build clone of canonical sections with Garage MES dynamic Chase & Group slots
       const activeSections = CANONICAL_ASSET_SECTIONS
-        .filter(sec => !isPkgMode || (sec.id !== 'sec_masks' && sec.id !== 'sec_decals'))
+        .filter(sec => !isPkgMode || (sec.id !== 'sec_masks' && sec.id !== 'sec_decals' && sec.id !== 'sec_art' && sec.id !== 'sec_pkg'))
         .map(sec => {
           const sClone = { ...sec, slots: [...sec.slots], extraTags: sec.extraTags ? [...sec.extraTags] : [] };
           if (!isPkgMode) {
@@ -6647,14 +6648,27 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
               sClone.slots.push({ tag: 'IMG_GROUP', label: 'Fleet / Pkg Group', tool: 'cam' });
             }
           } else {
-            if (sec.id === 'sec_art') sClone.slots = sClone.slots.filter(sl => pkgAllowedArt.has(sl.tag));
-            if (sec.id === 'sec_promo') sClone.slots = sClone.slots.filter(sl => pkgAllowedPromo.has(sl.tag));
+            if (sec.id === 'sec_promo') {
+              sClone.slots = sClone.slots.filter(sl => {
+                if (pkgAlwaysPromo.has(sl.tag)) return true;
+                if (sl.tag === 'IMG_GLORY') return nlgResolveSlotAssets(b, st, 'IMG_GLORY').length > 0;
+                if (pkgPkgPromo.has(sl.tag)) return fleetPackagedCount > 0 || nlgResolveSlotAssets(b, st, sl.tag).length > 0;
+                return false;
+              });
+            }
             if (sec.id === 'sec_video') {
               sClone.slots = sClone.slots.filter(sl => pkgAllowedVideo.has(sl.tag));
               sClone.extraTags = sClone.extraTags.filter(et => !et.startsWith('RAW_VID_CHASE_'));
             }
           }
           return sClone;
+        })
+        .filter(sec => {
+          if (isPkgMode && sec.id === 'sec_video') {
+            const hasFilledVideo = sec.slots.some(sl => nlgResolveSlotAssets(b, st, sl.tag).length > 0);
+            return fleetPackagedCount > 0 || hasFilledVideo;
+          }
+          return true;
         });
 
       let totalFilledSlots = 0;
@@ -6675,35 +6689,33 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             if (matches.length > 0) {
               secFilledCount++;
               totalFilledSlots++;
-              return matches.map((assetUrl, mIdx) => {
-                slottedUrls.add(assetUrl);
-                const counterLabel = matches.length > 1 ? ` #${mIdx + 1}` : '';
-                registerVaultAsset({ label: `${slot.label}${counterLabel}`, type: slot.tag, image: assetUrl });
-                const safeAssetUrl = assetUrl.replace(/'/g, "\\'");
-                const safeSlotLabel = (slot.label + counterLabel).replace(/'/g, "\\'");
-                const moveOptions = activeSections.flatMap(s => s.slots).map(s => `<option value="${s.tag}" ${s.tag === slot.tag ? 'disabled' : ''}>${s.label} [${s.tag}]</option>`).join('');
-                return `
-                  <div class="flex-shrink-0 w-36 rounded-lg bg-slate-900 border border-emerald-500/50 p-1.5 flex flex-col justify-between relative group shadow">
-                    <div class="flex items-center justify-between text-[9px] font-mono font-bold text-emerald-400 mb-1">
-                      <span class="truncate max-w-[96px]" title="${slot.label}${counterLabel}">✅ ${slot.label}${counterLabel}</span>
-                      <span class="text-[8px] text-slate-500">[${slot.tag.split('_')[0]}]</span>
-                    </div>
-                    <div class="w-full h-16 rounded bg-black/60 overflow-hidden cursor-zoom-in flex items-center justify-center relative" onclick="openImageLightbox('${safeAssetUrl}', '${(b.theme + ' — ' + slot.label + counterLabel).replace(/'/g, "\\'")}')" >
-                      <img src="${assetUrl}" class="w-full h-full object-contain group-hover:scale-105 transition" onerror="handleImageError(this, '${String(b.theme || '').replace(/'/g, "\\'")}', '${String(b.model || '').replace(/'/g, "\\'")}', '${String(b.color || '').replace(/'/g, "\\'")}')" />
-                    </div>
-                    <div class="flex items-center justify-between mt-1 pt-1 border-t border-slate-800 text-[9px] font-mono gap-1">
-                      <button type="button" onclick="nlgOpenPhotoCropper('${safeAssetUrl}', '${slot.tag}', '${safeSlotLabel}')" class="text-cyan-300 hover:text-cyan-200 font-bold" title="Edit Photo">✏️ Edit</button>
-                      <button type="button" onclick="nlgSetBatchHeroFromAsset('${safeAssetUrl}')" class="text-amber-300 hover:text-amber-200" title="Make this the Car Hero Shot">⭐</button>
-                      <button type="button" onclick="nlgMoveAssetToAlbum('${safeAssetUrl}', '${safeSlotLabel}')" class="text-purple-300 hover:text-purple-200" title="Send to Casting Albums">🖼️</button>
-                      <button type="button" onclick="nlgDeleteBatchAsset('${slot.tag}', '${safeAssetUrl}')" class="text-red-400 hover:text-red-300" title="Delete asset from slot">🗑</button>
-                    </div>
-                    <select onchange="if(this.value){ nlgReassignSlot('${slot.tag}', this.value, '${safeAssetUrl}'); this.value=''; }" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-[8px] font-mono text-cyan-300 cursor-pointer" title="Move photo to another slot">
-                      <option value="">🔀 Move to...</option>
-                      ${moveOptions}
-                    </select>
+              matches.forEach(u => slottedUrls.add(u));
+              const assetUrl = matches[0];
+              registerVaultAsset({ label: slot.label, type: slot.tag, image: assetUrl });
+              const safeAssetUrl = assetUrl.replace(/'/g, "\\'");
+              const safeSlotLabel = slot.label.replace(/'/g, "\\'");
+              const moveOptions = activeSections.flatMap(s => s.slots).map(s => `<option value="${s.tag}" ${s.tag === slot.tag ? 'disabled' : ''}>${s.label} [${s.tag}]</option>`).join('');
+              return `
+                <div class="flex-shrink-0 w-36 rounded-lg bg-slate-900 border border-emerald-500/50 p-1.5 flex flex-col justify-between relative group shadow">
+                  <div class="flex items-center justify-between text-[9px] font-mono font-bold text-emerald-400 mb-1">
+                    <span class="truncate max-w-[96px]" title="${slot.label}">✅ ${slot.label}</span>
+                    <span class="text-[8px] text-slate-500">[${slot.tag.split('_')[0]}]</span>
                   </div>
-                `;
-              }).join('');
+                  <div class="w-full h-16 rounded bg-black/60 overflow-hidden cursor-zoom-in flex items-center justify-center relative" onclick="openImageLightbox('${safeAssetUrl}', '${(b.theme + ' — ' + slot.label).replace(/'/g, "\\'")}')" >
+                    <img src="${assetUrl}" class="w-full h-full object-contain group-hover:scale-105 transition" onerror="handleImageError(this, '${String(b.theme || '').replace(/'/g, "\\'")}', '${String(b.model || '').replace(/'/g, "\\'")}', '${String(b.color || '').replace(/'/g, "\\'")}')" />
+                  </div>
+                  <div class="flex items-center justify-between mt-1 pt-1 border-t border-slate-800 text-[9px] font-mono gap-1">
+                    <button type="button" onclick="nlgOpenPhotoCropper('${safeAssetUrl}', '${slot.tag}', '${safeSlotLabel}')" class="text-cyan-300 hover:text-cyan-200 font-bold" title="Edit Photo">✏️ Edit</button>
+                    <button type="button" onclick="nlgSetBatchHeroFromAsset('${safeAssetUrl}')" class="text-amber-300 hover:text-amber-200" title="Make this the Car Hero Shot">⭐</button>
+                    <button type="button" onclick="nlgMoveAssetToAlbum('${safeAssetUrl}', '${safeSlotLabel}')" class="text-purple-300 hover:text-purple-200" title="Send to Casting Albums">🖼️</button>
+                    <button type="button" onclick="nlgDeleteBatchAsset('${slot.tag}', '${safeAssetUrl}')" class="text-red-400 hover:text-red-300" title="Delete asset from slot">🗑</button>
+                  </div>
+                  <select onchange="if(this.value){ nlgReassignSlot('${slot.tag}', this.value, '${safeAssetUrl}'); this.value=''; }" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-[8px] font-mono text-cyan-300 cursor-pointer" title="Move photo to another slot">
+                    <option value="">🔀 Move to...</option>
+                    ${moveOptions}
+                  </select>
+                </div>
+              `;
             } else {
               let toolAction = `openDirectSlotLinkModal('${slot.tag}', '${slot.label.replace(/'/g, "\'")}')`;
               let toolLabel = '+ Link File';
@@ -6755,22 +6767,31 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           }
           if (sectionExtras.length > 0) {
             extraCount = sectionExtras.length;
+            const extraMoveOptions = activeSections.flatMap(s => s.slots).map(s => `<option value="${s.tag}">${s.label} [${s.tag}]</option>`).join('');
             slotCardsHtml += sectionExtras.map((ex) => {
               registerVaultAsset({ label: ex.label, type: ex.tag, image: ex.url, viewUrl: ex.viewUrl });
               const icon = ex.mime.startsWith('video/') ? '🎬' : (ex.mime.includes('photoshop') || ex.label.endsWith('.empf') ? '🗂️' : '📎');
+              const safeExUrl = ex.url.replace(/'/g, "\\'");
+              const safeExLabel = ex.label.replace(/'/g, "\\'");
               return `
-                <div class="flex-shrink-0 w-32 rounded-lg bg-slate-900 border border-cyan-500/40 p-1.5 flex flex-col justify-between relative group shadow">
+                <div class="flex-shrink-0 w-36 rounded-lg bg-slate-900 border border-cyan-500/40 p-1.5 flex flex-col justify-between relative group shadow">
                   <div class="flex items-center justify-between text-[9px] font-mono font-bold text-cyan-300 mb-1">
-                    <span class="truncate max-w-[92px]" title="${ex.label}">${icon} ${ex.label}</span>
+                    <span class="truncate max-w-[96px]" title="${ex.label}">${icon} ${ex.label}</span>
                     <span class="text-[8px] text-slate-500">[+]</span>
                   </div>
-                  <div class="w-full h-16 rounded bg-black/60 overflow-hidden cursor-zoom-in flex items-center justify-center relative" onclick="${ex.mime.startsWith('video/') || ex.mime.includes('photoshop') || ex.label.endsWith('.empf') ? `window.open('${ex.viewUrl}', '_blank')` : `openImageLightbox('${ex.url}', '${(b.theme + ' — ' + ex.label).replace(/'/g, "\'")}')`}">
+                  <div class="w-full h-16 rounded bg-black/60 overflow-hidden cursor-zoom-in flex items-center justify-center relative" onclick="${ex.mime.startsWith('video/') || ex.mime.includes('photoshop') || ex.label.endsWith('.empf') ? `window.open('${ex.viewUrl}', '_blank')` : `openImageLightbox('${safeExUrl}', '${(b.theme + ' — ' + ex.label).replace(/'/g, "\\'")}')`}">
                     <img src="${ex.url}" class="w-full h-full object-contain group-hover:scale-105 transition" onerror="this.style.display='none';this.parentElement.innerHTML='<span class=\'text-[10px] text-cyan-300 font-mono p-1 text-center\'>${icon} Drive File</span>'" />
                   </div>
-                  <div class="flex items-center justify-between mt-1 pt-1 border-t border-slate-800 text-[8px] font-mono">
-                    <span class="text-slate-400 truncate max-w-[72px]" title="${ex.tag}">${ex.tag}</span>
-                    <a href="${ex.viewUrl}" target="_blank" onclick="event.stopPropagation()" class="text-cyan-400 hover:text-white" title="Open / Download in Google Drive">↗</a>
+                  <div class="flex items-center justify-between mt-1 pt-1 border-t border-slate-800 text-[9px] font-mono gap-1">
+                    <button type="button" onclick="nlgOpenPhotoCropper('${safeExUrl}', '${ex.tag}', '${safeExLabel}')" class="text-cyan-300 hover:text-cyan-200 font-bold" title="Edit Photo">✏️ Edit</button>
+                    <button type="button" onclick="nlgSetBatchHeroFromAsset('${safeExUrl}')" class="text-amber-300 hover:text-amber-200" title="Make this the Car Hero Shot">⭐</button>
+                    <button type="button" onclick="nlgMoveAssetToAlbum('${safeExUrl}', '${safeExLabel}')" class="text-purple-300 hover:text-purple-200" title="Send to Casting Albums">🖼️</button>
+                    <button type="button" onclick="nlgDeleteBatchAsset('${ex.tag}', '${safeExUrl}')" class="text-red-400 hover:text-red-300" title="Delete asset">🗑</button>
                   </div>
+                  <select onchange="if(this.value){ nlgReassignSlot('${ex.tag}', this.value, '${safeExUrl}'); this.value=''; }" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-[8px] font-mono text-cyan-300 cursor-pointer" title="Move photo to another slot">
+                    <option value="">🔀 Move to...</option>
+                    ${extraMoveOptions}
+                  </select>
                 </div>
               `;
             }).join('');
@@ -6815,7 +6836,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
                   </span>
                 </div>
               </div>
-              <div class="flex gap-2 overflow-x-auto pb-1.5 custom-scrollbar">
+              <div class="flex flex-wrap gap-2.5 pb-1.5">
                 ${slotCardsHtml}
               </div>
             </div>
@@ -12578,77 +12599,109 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     async function nlgDeleteBatchAsset(tag, url) {
       const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
       if (!b) return;
-      const choice = prompt(
-        `Delete asset from [${tag}]?\n\n` +
-        `Enter 1 — Remove Tag Only (Keep File in Drive)\n` +
-        `Enter 2 — Delete File & Tag (Trash in Drive / R2)\n` +
-        `Cancel — Abort`,
-        '1'
-      );
-      if (choice !== '1' && choice !== '2') return;
-      const deleteRemoteFile = (choice === '2');
+      if (!confirm('Delete this photo from this car?')) return;
 
-      // 1. Track in session deletedMedia/deletedSteps so background polling never snaps back
+      const baseUrl = String(url || '').split('?')[0];
+      const isSameUrl = (candidate) => {
+        if (!candidate || typeof candidate !== 'string') return false;
+        return candidate === url || candidate.split('?')[0] === baseUrl;
+      };
+
+      // 1. Track in session deletedMedia/deletedSteps AND persisted b.unitProgress.deletedMediaIds so background polling never snaps back
       window._nlgDeletedMediaByBatch = window._nlgDeletedMediaByBatch || {};
       window._nlgDeletedStepsByBatch = window._nlgDeletedStepsByBatch || {};
       (window._nlgDeletedMediaByBatch[b.id] = window._nlgDeletedMediaByBatch[b.id] || new Set()).add(url);
+      if (baseUrl && baseUrl !== url) window._nlgDeletedMediaByBatch[b.id].add(baseUrl);
       (window._nlgDeletedStepsByBatch[b.id] = window._nlgDeletedStepsByBatch[b.id] || new Set()).add(`MEDIA_DONE_${tag}`);
 
-      // Unmap from pipelineAssets, assets, R2_Media_Cache, images, driveFiles
-      if (b.pipelineAssets && b.pipelineAssets[tag]) {
-        if (Array.isArray(b.pipelineAssets[tag])) b.pipelineAssets[tag] = b.pipelineAssets[tag].filter(u => u !== url);
-        else if (b.pipelineAssets[tag] === url) delete b.pipelineAssets[tag];
+      b.unitProgress = b.unitProgress || {};
+      if (!Array.isArray(b.unitProgress.deletedMediaIds)) b.unitProgress.deletedMediaIds = [];
+      if (!b.unitProgress.deletedMediaIds.includes(url)) b.unitProgress.deletedMediaIds.push(url);
+      if (baseUrl && !b.unitProgress.deletedMediaIds.includes(baseUrl)) b.unitProgress.deletedMediaIds.push(baseUrl);
+
+      // 2. Unmap from pipelineAssets, assets, r2MediaCache, images, driveFiles
+      if (b.pipelineAssets && typeof b.pipelineAssets === 'object') {
+        Object.keys(b.pipelineAssets).forEach(k => {
+          const val = b.pipelineAssets[k];
+          if (Array.isArray(val)) {
+            b.pipelineAssets[k] = val.filter(u => !isSameUrl(u));
+            if (b.pipelineAssets[k].length === 0) delete b.pipelineAssets[k];
+          } else if (isSameUrl(val)) {
+            delete b.pipelineAssets[k];
+          }
+        });
       }
-      if (b.assets && b.assets[tag] === url) delete b.assets[tag];
+      if (b.assets && typeof b.assets === 'object') {
+        Object.keys(b.assets).forEach(k => {
+          if (isSameUrl(b.assets[k])) delete b.assets[k];
+        });
+      }
       if (b.r2MediaCache && typeof b.r2MediaCache === 'object') {
-        if (Array.isArray(b.r2MediaCache[tag])) b.r2MediaCache[tag] = b.r2MediaCache[tag].filter(u => u !== url);
-        else if (b.r2MediaCache[tag] === url) delete b.r2MediaCache[tag];
+        Object.keys(b.r2MediaCache).forEach(k => {
+          const val = b.r2MediaCache[k];
+          if (Array.isArray(val)) {
+            b.r2MediaCache[k] = val.filter(u => !isSameUrl(u));
+            if (b.r2MediaCache[k].length === 0) delete b.r2MediaCache[k];
+          } else if (isSameUrl(val)) {
+            delete b.r2MediaCache[k];
+          }
+        });
       }
-      if (Array.isArray(b.images)) b.images = b.images.filter(u => u !== url);
+      if (Array.isArray(b.images)) b.images = b.images.filter(u => !isSameUrl(u));
 
       // Find any attached Drive file ID before filtering driveFiles
       let driveFileId = null;
       if (Array.isArray(b.driveFiles)) {
-        const matchedDf = b.driveFiles.find(df => df && (df.thumb === url || df.url === url));
+        const matchedDf = b.driveFiles.find(df => df && (isSameUrl(df.thumb) || isSameUrl(df.url)));
         if (matchedDf && matchedDf.id) driveFileId = matchedDf.id;
-        b.driveFiles = b.driveFiles.filter(df => df.thumb !== url && df.url !== url);
+        b.driveFiles = b.driveFiles.filter(df => df && !isSameUrl(df.thumb) && !isSameUrl(df.url));
       }
       if (!driveFileId && typeof url === 'string') {
         const m = url.match(/[?&]id=([a-zA-Z0-9_-]+)/) || url.match(/\/d\/([a-zA-Z0-9_-]+)/);
         if (m) driveFileId = m[1];
       }
 
-      // 2. Remove MEDIA_DONE_<slotKey> from completedSteps (Completed_Steps_JSON)
+      // 3. Remove MEDIA_DONE_<slotKey> from completedSteps (Completed_Steps_JSON)
       const stepKey = `MEDIA_DONE_${tag}`;
       if (Array.isArray(b.completedSteps)) {
         b.completedSteps = b.completedSteps.filter(s => s !== stepKey);
       }
 
-      // 3. Clear Hero_Image if this slot was the active hero
-      if (b.hero === url) b.hero = '';
-      if (b.heroPhoto === url) b.heroPhoto = '';
+      // 4. Clear or promote Hero_Image if this slot was the active hero
+      if (isSameUrl(b.hero) || isSameUrl(b.heroPhoto)) {
+        const nextHero = (Array.isArray(b.images) && b.images[0])
+          || Object.values(b.pipelineAssets || {}).flat().find(u => typeof u === 'string' && u)
+          || '';
+        if (isSameUrl(b.hero)) b.hero = nextHero;
+        if (isSameUrl(b.heroPhoto)) b.heroPhoto = nextHero;
+      }
 
-      // 4. Option 2: Delete/trash remote file in Drive / R2 if requested
-      if (deleteRemoteFile && driveFileId && typeof GAS_API_URL === 'string' && GAS_API_URL) {
+      // 5. Delete remote file in R2 / Drive via Worker /api/media/delete
+      let r2Key = '';
+      if (typeof baseUrl === 'string' && baseUrl.includes('media.neonllamagarage.com/')) {
+        r2Key = baseUrl.split('media.neonllamagarage.com/')[1] || '';
+      }
+      if (driveFileId || r2Key) {
         try {
-          await fetch(GAS_API_URL, {
+          const workerBase = (typeof AI_API_BASE === 'string' && AI_API_BASE) ? AI_API_BASE.replace(/\/api$/, '') : 'https://neonllamagarage.com';
+          await fetch(`${workerBase}/api/media/delete`, {
             method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ action: 'deleteFile', fileId: driveFileId })
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fileId: driveFileId || undefined, r2Key: r2Key || undefined })
           });
         } catch (e) {
-          console.warn('Remote Drive delete warning:', e);
+          console.warn('Remote media delete warning:', e);
         }
       }
 
-      // 5. Persist immediately to localStorage + Drops Google Sheet + re-render
+      // 6. Persist immediately to localStorage + Drops Google Sheet + re-render
       if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
       if (typeof nlgSsotUpsertDrop === 'function') await nlgSsotUpsertDrop(b);
       if (typeof renderFleetRows === 'function') renderFleetRows();
       if (typeof renderMasterChecklist === 'function') renderMasterChecklist(b);
       await nlgRenderAssetDrawer(b);
       if (typeof showToast === 'function') {
-        showToast(deleteRemoteFile ? `Deleted file & tag for [${tag}]` : `Removed tag [${tag}] (Drive file kept)`, '🗑');
+        showToast(`Deleted photo from [${tag}]`, '🗑');
       }
     }
 
