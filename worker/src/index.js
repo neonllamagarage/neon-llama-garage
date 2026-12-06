@@ -746,10 +746,11 @@ export default {
           if (!finalUrls.includes(u)) finalUrls.push(u);
         }
 
-        const gallery = finalUrls.slice(0, 12);
-        if (gallery.length === 0) {
+        const r2Gallery = finalUrls.slice(0, 12);
+        if (r2Gallery.length === 0) {
           return jsonResp({ ok: false, success: false, error: "No valid HTTPS image URLs available to push." }, 400);
         }
+        const gallery = await ensureEbayEpsUrls(env, r2Gallery);
 
         const titleXml = titleVal ? `<Title>${xmlEscape(titleVal)}</Title>` : "";
         const descXml = descriptionHtml ? `<Description><![CDATA[${descriptionHtml}]]></Description>` : "";
@@ -763,8 +764,9 @@ export default {
         const resObj = await callEbayTradingApi(env, "ReviseFixedPriceItem", reviseXml);
 
         if (batch) {
-          batch.hero = gallery[0];
-          batch.images = gallery;
+          batch.hero = r2Gallery[0];
+          batch.images = r2Gallery;
+          batch.epsImages = gallery;
           await env.NLG_DB.put("batches_v1", JSON.stringify(batches));
         }
 
@@ -777,6 +779,116 @@ export default {
           updatedHtml: Boolean(descriptionHtml),
           updatedTitle: Boolean(titleVal),
           warnings: resObj.warnings || [],
+        });
+      } catch (err) {
+        return jsonResp({ ok: false, success: false, error: err.message }, 500);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 3A-2. ONE-TIME EPS IMAGE REPAIR PASS FOR EXISTING ACTIVE LISTINGS
+    // -------------------------------------------------------------------------
+    if (url.pathname === "/api/ebay/repair-eps-images" && request.method === "POST") {
+      try {
+        if (!env.NLG_DB) return jsonResp({ ok: false, success: false, error: "NLG_DB KV not bound" }, 503);
+        let body = {};
+        try { body = await request.json(); } catch (_) {}
+        const dryRun = Boolean(body.dryRun);
+        const targetItemId = body.itemId ? String(body.itemId).trim() : null;
+        const limit = body.limit ? Math.max(1, parseInt(body.limit, 10) || 1) : null;
+
+        const itemIds = new Set();
+        if (targetItemId) {
+          itemIds.add(targetItemId);
+        } else {
+          // 1. Fetch active listings directly from eBay GetMyeBaySelling
+          try {
+            const sellingRes = await callEbayTradingApi(
+              env,
+              "GetMyeBaySelling",
+              `<ActiveList><Include>true</Include><Pagination><EntriesPerPage>200</EntriesPerPage><PageNumber>1</PageNumber></Pagination></ActiveList>`
+            );
+            const activeBlock = extractXmlTag(sellingRes.xml, "ActiveList");
+            const itemBlocks = extractAllXmlBlocks(activeBlock, "Item");
+            for (const blk of itemBlocks) {
+              const id = extractXmlTag(blk, "ItemID");
+              if (id) itemIds.add(id.trim());
+            }
+          } catch (_) {}
+
+          // 2. Also include any active ItemIDs tracked in KV
+          const batches = (await env.NLG_DB.get("batches_v1", "json")) || [];
+          for (const b of batches) {
+            if (b?.ebayItemId) itemIds.add(String(b.ebayItemId).trim());
+            if (b?.cardOnlyEbayItemId) itemIds.add(String(b.cardOnlyEbayItemId).trim());
+          }
+          const designs = (await env.NLG_DB.get("nlg_card_designs_v1", "json")) || [];
+          for (const d of designs) {
+            if (d?.card_only_ebay_item_id) itemIds.add(String(d.card_only_ebay_item_id).trim());
+          }
+          const runs = (await env.NLG_DB.get("nlg_donor_runs_v1", "json")) || [];
+          for (const r of runs) {
+            if (r?.with_car_ebay_item_id) itemIds.add(String(r.with_car_ebay_item_id).trim());
+          }
+        }
+
+        const allIds = [...itemIds].filter(Boolean);
+        const idsToProcess = limit ? allIds.slice(0, limit) : allIds;
+
+        const repaired = [];
+        const skipped = [];
+        const errors = [];
+
+        for (const itemId of idsToProcess) {
+          try {
+            const getItemRes = await callEbayTradingApi(
+              env,
+              "GetItem",
+              `<ItemID>${xmlEscape(itemId)}</ItemID><DetailLevel>ReturnAll</DetailLevel>`
+            );
+            const listingStatus = extractXmlTag(getItemRes.xml, "ListingStatus");
+            if (listingStatus && listingStatus !== "Active") {
+              skipped.push({ itemId, reason: `ListingStatus=${listingStatus}` });
+              continue;
+            }
+            const picDetails = extractXmlTag(getItemRes.xml, "PictureDetails");
+            const liveUrls = extractAllXmlBlocks(picDetails, "PictureURL").map((u) => u.trim()).filter(Boolean);
+
+            if (liveUrls.length === 0) {
+              skipped.push({ itemId, reason: "No PictureURLs found on eBay" });
+              continue;
+            }
+            if (liveUrls.every((u) => isEpsUrl(u))) {
+              skipped.push({ itemId, reason: "Already using i.ebayimg.com EPS URLs", count: liveUrls.length });
+              continue;
+            }
+
+            const epsUrls = await ensureEbayEpsUrls(env, liveUrls);
+            if (!dryRun) {
+              const reviseXml = `<Item>
+                <ItemID>${xmlEscape(itemId)}</ItemID>
+                <PictureDetails>${epsUrls.map((u) => `<PictureURL>${xmlEscape(u)}</PictureURL>`).join("")}</PictureDetails>
+              </Item>`;
+              await callEbayTradingApi(env, "ReviseFixedPriceItem", reviseXml);
+            }
+            repaired.push({ itemId, dryRun, before: liveUrls, after: epsUrls });
+          } catch (err) {
+            errors.push({ itemId, error: err.message });
+          }
+        }
+
+        return jsonResp({
+          ok: true,
+          success: true,
+          dryRun,
+          totalDiscovered: allIds.length,
+          totalChecked: idsToProcess.length,
+          repairedCount: repaired.length,
+          skippedCount: skipped.length,
+          errorCount: errors.length,
+          repaired,
+          skipped,
+          errors,
         });
       } catch (err) {
         return jsonResp({ ok: false, success: false, error: err.message }, 500);
@@ -865,8 +977,9 @@ export default {
 
         // 1. Card-Only Listing (CategoryID 183054, Quantity 3)
         if (target === "card" || target === "both") {
-          const cardPhotos = await ensureR2Urls(collectR2(["IMG_CARD_F", "IMG_CARD_R", "IMG_CTX_1", "IMG_CTX_2"]));
-          if (cardPhotos.length === 0) return jsonResp({ ok: false, success: false, error: "Card-Only listing requires at least 1 photo (IMG_CARD_F / IMG_CARD_R)." }, 400);
+          const rawCardPhotos = await ensureR2Urls(collectR2(["IMG_CARD_F", "IMG_CARD_R", "IMG_CTX_1", "IMG_CTX_2"]));
+          if (rawCardPhotos.length === 0) return jsonResp({ ok: false, success: false, error: "Card-Only listing requires at least 1 photo (IMG_CARD_F / IMG_CARD_R)." }, 400);
+          const cardPhotos = await ensureEbayEpsUrls(env, rawCardPhotos);
           const cardTitle = String(body.cardTitle || batch.cardTitle || `${batch.theme || "Custom"} ${batch.model || "Car"} Collector Card Only`).slice(0, 80);
           const activeCarId = packagedQty > 0 && batch.ebayItemId ? batch.ebayItemId : null;
           const cardDesc = buildCardDescriptionWithCarLink(baseDesc, activeCarId);
@@ -925,8 +1038,9 @@ export default {
 
         // 2. Packaged Car Listing (CategoryID 222, Quantity Math.min(3, packagedQty))
         if ((target === "car" || target === "both") && packagedQty > 0) {
-          const carPhotos = await ensureR2Urls(collectR2(["IMG_PKG_F", "IMG_PKG_ANG2", "IMG_PKG_ANG3", "IMG_GLORY", "IMG_CTX_1", "IMG_CTX_2"]));
-          if (carPhotos.length === 0) return jsonResp({ ok: false, success: false, error: "Packaged Car listing requires at least 1 photo (IMG_PKG_F / IMG_GLORY)." }, 400);
+          const rawCarPhotos = await ensureR2Urls(collectR2(["IMG_PKG_F", "IMG_PKG_ANG2", "IMG_PKG_ANG3", "IMG_GLORY", "IMG_CTX_1", "IMG_CTX_2"]));
+          if (rawCarPhotos.length === 0) return jsonResp({ ok: false, success: false, error: "Packaged Car listing requires at least 1 photo (IMG_PKG_F / IMG_GLORY)." }, 400);
+          const carPhotos = await ensureEbayEpsUrls(env, rawCarPhotos);
           const carTitle = String(body.carTitle || batch.ebayTitle || `${batch.theme || "Custom"} ${batch.model || "Car"} Packaged 1/64`).slice(0, 80);
           const carDesc = `${buildWithCarCrossLinkBanner(batch.cardOnlyEbayItemId)}\n${baseDesc}`;
           const qty = Math.min(3, packagedQty);
@@ -2806,6 +2920,144 @@ export async function getValidEbayAccessToken(env) {
 }
 
 // -----------------------------------------------------------------------------
+// 1B. EBAY COMMERCE MEDIA API (EPS) IMAGE UPLOAD & CACHE
+// -----------------------------------------------------------------------------
+const EBAY_MEDIA_BASE_URL = "https://apim.ebay.com/commerce/media/v1_beta/image";
+
+export function isEpsUrl(url) {
+  return typeof url === "string" && /^https:\/\/i\.ebayimg\.com\//i.test(url.trim());
+}
+
+async function fetchImageBytesForEps(env, imageUrl) {
+  const cleanUrl = String(imageUrl || "").trim();
+  const r2Match = cleanUrl.match(/^https:\/\/media\.neonllamagarage\.com\/([^?#]+)/i);
+  if (r2Match && env.MEDIA_BUCKET) {
+    const r2Key = decodeURIComponent(r2Match[1]);
+    const obj = await env.MEDIA_BUCKET.get(r2Key);
+    if (obj) {
+      const buf = await obj.arrayBuffer();
+      const contentType = obj.httpMetadata?.contentType || "image/jpeg";
+      const filename = r2Key.split("/").pop() || "image.jpg";
+      return { buf, contentType, filename };
+    }
+  }
+  const resp = await fetch(cleanUrl, {
+    headers: { "User-Agent": "Mozilla/5.0 (compatible; NeonLlamaGarage/1.0)" },
+  });
+  if (!resp.ok) {
+    throw new Error(`Failed to fetch image bytes (${resp.status}) from ${cleanUrl}`);
+  }
+  const buf = await resp.arrayBuffer();
+  const contentType = resp.headers.get("content-type") || "image/jpeg";
+  const filename = cleanUrl.split("/").pop()?.split("?")[0] || "image.jpg";
+  return { buf, contentType, filename };
+}
+
+async function uploadSingleImageToEbayEps(env, imageUrl, token) {
+  const cleanUrl = String(imageUrl || "").trim();
+  if (isEpsUrl(cleanUrl)) return cleanUrl;
+  if (!cleanUrl.startsWith("https://")) {
+    throw new Error(`Invalid image URL for EPS upload: ${cleanUrl}`);
+  }
+
+  let lastError = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    // 1. Primary: create_image_from_url
+    try {
+      const urlResp = await fetch(`${EBAY_MEDIA_BASE_URL}/create_image_from_url`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ imageUrl: cleanUrl }),
+      });
+      const urlText = await urlResp.text();
+      let urlData = {};
+      try { urlData = JSON.parse(urlText); } catch (_) {}
+      if (urlResp.ok && isEpsUrl(urlData?.imageUrl)) {
+        return urlData.imageUrl.trim();
+      }
+      lastError = `create_image_from_url HTTP ${urlResp.status}: ${urlText.slice(0, 200)}`;
+    } catch (err) {
+      lastError = `create_image_from_url error: ${err.message}`;
+    }
+
+    // 2. Fallback: fetch bytes directly from R2/URL and upload via create_image_from_file
+    try {
+      const { buf, contentType, filename } = await fetchImageBytesForEps(env, cleanUrl);
+      const form = new FormData();
+      form.append("image", new Blob([buf], { type: contentType }), filename);
+      const fileResp = await fetch(`${EBAY_MEDIA_BASE_URL}/create_image_from_file`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+        },
+        body: form,
+      });
+      const fileText = await fileResp.text();
+      let fileData = {};
+      try { fileData = JSON.parse(fileText); } catch (_) {}
+      if (fileResp.ok && isEpsUrl(fileData?.imageUrl)) {
+        return fileData.imageUrl.trim();
+      }
+      lastError = `create_image_from_file HTTP ${fileResp.status}: ${fileText.slice(0, 200)}`;
+    } catch (err) {
+      lastError = `create_image_from_file error: ${err.message}`;
+    }
+  }
+
+  throw new Error(`EPS upload failed after 2 attempts for ${cleanUrl}: ${lastError}`);
+}
+
+export async function ensureEbayEpsUrls(env, rawUrls) {
+  const input = (Array.isArray(rawUrls) ? rawUrls : [])
+    .map((u) => (typeof u === "string" ? u.trim() : ""))
+    .filter((u) => u.startsWith("https://"));
+  const uniqueInput = [...new Set(input)].slice(0, 12);
+  if (uniqueInput.length === 0) return [];
+
+  const cache = (env.NLG_DB ? await env.NLG_DB.get("ebay_eps_cache_v1", "json") : null) || {};
+  let cacheDirty = false;
+  let token = null;
+  const epsUrls = [];
+
+  for (const u of uniqueInput) {
+    if (isEpsUrl(u)) {
+      epsUrls.push(u);
+      continue;
+    }
+    if (isEpsUrl(cache[u])) {
+      epsUrls.push(cache[u]);
+      continue;
+    }
+    if (!token) {
+      token = await getValidEbayAccessToken(env);
+    }
+    const epsUrl = await uploadSingleImageToEbayEps(env, u, token);
+    if (!isEpsUrl(epsUrl)) {
+      throw new Error(`Strict EPS guardrail: non-EPS URL returned (${epsUrl})`);
+    }
+    cache[u] = epsUrl;
+    cacheDirty = true;
+    epsUrls.push(epsUrl);
+  }
+
+  if (cacheDirty && env.NLG_DB) {
+    await env.NLG_DB.put("ebay_eps_cache_v1", JSON.stringify(cache));
+  }
+
+  // Strict guardrail: never allow non-EPS URLs to be returned
+  if (epsUrls.some((u) => !isEpsUrl(u))) {
+    throw new Error("Strict EPS guardrail: refusing to return non-i.ebayimg.com URLs.");
+  }
+
+  return epsUrls;
+}
+
+// -----------------------------------------------------------------------------
 // 2. XML TRADING API TRANSPORT + SAFE PARSERS
 // -----------------------------------------------------------------------------
 function xmlEscape(str) {
@@ -3028,10 +3280,11 @@ export async function createOrVerifyEbayListing(env, batch, { dryRun = false } =
   const callName = dryRun ? "VerifyAddFixedPriceItem" : "AddFixedPriceItem";
   const title = buildEbayTitle(batch);
   const htmlDesc = buildPolicySafeEbayHtml(batch);
-  const gallery = selectOrderedEbayGallery(batch);
-  if (gallery.length === 0) {
+  const rawGallery = selectOrderedEbayGallery(batch);
+  if (rawGallery.length === 0) {
     throw new Error(`Batch ${batch.id} has no public HTTPS R2 photos for eBay.`);
   }
+  const gallery = await ensureEbayEpsUrls(env, rawGallery);
 
   const price = Number(batch.ebayPrice || env.EBAY_PRICE_USD || DEFAULT_EBAY_PRICE_USD).toFixed(2);
   const postalCode = String(env.EBAY_POSTAL_CODE || "76052").trim();
@@ -3344,10 +3597,11 @@ export async function createOrVerifyCardOnlyListing(env, design, settings = {}, 
   const stdPrice = Number(design.standard_price ?? 13.99).toFixed(2);
   const prmPrice = Number(design.premium_price ?? 15.99).toFixed(2);
   const title = `Custom Card Only (NO CAR): ${design.car_name} (${design.theme_category || "Custom"})`.replace(/\s+/g, " ").trim().slice(0, 80);
-  const gallery = (Array.isArray(design.hero_image_urls) ? design.hero_image_urls : []).filter((u) => /^https:\/\//i.test(String(u || ""))).slice(0, 12);
-  if (gallery.length === 0) {
+  const rawGallery = (Array.isArray(design.hero_image_urls) ? design.hero_image_urls : []).filter((u) => /^https:\/\//i.test(String(u || ""))).slice(0, 12);
+  if (rawGallery.length === 0) {
     throw new Error(`Design ${design.design_id} needs at least 1 public HTTPS image URL (upload photos to R2 first).`);
   }
+  const gallery = await ensureEbayEpsUrls(env, rawGallery);
   const pictureUrlsXml = gallery.map((u) => `<PictureURL>${xmlEscape(u)}</PictureURL>`).join("\n      ");
   const storefrontXml = settings.storeCustomCardsCatId
     ? `<Storefront><StoreCategoryID>${xmlEscape(settings.storeCustomCardsCatId)}</StoreCategoryID></Storefront>`
@@ -3455,10 +3709,11 @@ export async function createOrVerifyDonorCarListing(env, design, run, settings =
   const prmQty = totalQty === 1 ? (lastUnitPref === "PRM" ? 1 : 0) : Math.ceil(totalQty / 2);
 
   const title = `Custom Sealed ${design.car_name} (${design.theme_category || "Limited"}) + Protector`.replace(/\s+/g, " ").trim().slice(0, 80);
-  const gallery = (Array.isArray(design.hero_image_urls) ? design.hero_image_urls : []).filter((u) => /^https:\/\//i.test(String(u || ""))).slice(0, 12);
-  if (gallery.length === 0) {
+  const rawGallery = (Array.isArray(design.hero_image_urls) ? design.hero_image_urls : []).filter((u) => /^https:\/\//i.test(String(u || ""))).slice(0, 12);
+  if (rawGallery.length === 0) {
     throw new Error(`Design ${design.design_id} needs at least 1 public HTTPS image URL for eBay.`);
   }
+  const gallery = await ensureEbayEpsUrls(env, rawGallery);
   const pictureUrlsXml = gallery.map((u) => `<PictureURL>${xmlEscape(u)}</PictureURL>`).join("\n      ");
   const storefrontXml = settings.storeCustomCardsCatId
     ? `<Storefront><StoreCategoryID>${xmlEscape(settings.storeCustomCardsCatId)}</StoreCategoryID>${settings.storeLimitedCustomsCatId ? `<StoreCategory2ID>${xmlEscape(settings.storeLimitedCustomsCatId)}</StoreCategory2ID>` : ""}</Storefront>`
