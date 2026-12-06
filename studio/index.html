@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.23.0</title>
+  <title>Neon Llama Garage — Master Workshop v3.24.0</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -136,7 +136,7 @@
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.23.0 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.24.0 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -166,7 +166,7 @@
         <div>
           <div class="font-orbitron font-black text-white text-base tracking-wider flex items-center gap-2 flex-wrap">
             <span>NEON LLAMA</span> <span class="text-[var(--neon-cyan)] glow-cyan">WORKSHOP</span>
-            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.23.0 UNIVERSAL WIZARD</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.24.0 UNIVERSAL WIZARD</span>
             <button onclick="forceHardRefresh()" class="text-[10px] font-mono text-slate-400 hover:text-white underline cursor-pointer" title="Bypass browser cache">🔄 Clear Cache</button>
           </div>
           <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
@@ -306,111 +306,6 @@
         </div>
       </div>
 
-      <!-- EXPANDABLE ASSET MENU DRAWER (BUCKETS OF ASSETS) -->
-      <div id="cockpitAssetDrawer" class="hidden mb-3 bg-[#0a0f1d] border border-cyan-500/40 rounded-2xl p-4 shadow-2xl space-y-3 transition">
-        <!-- TOP CONTROL BAR -->
-        <div class="flex flex-wrap items-center justify-between pb-3 border-b border-slate-800 gap-3">
-          <div class="flex items-center gap-2">
-            <span class="text-base">📁</span>
-            <div>
-              <div class="flex items-center gap-2">
-                <h3 class="font-orbitron font-bold text-xs text-cyan-300 uppercase tracking-wider">PRODUCTION ASSET MATRIX</h3>
-                <span id="drawerSlotCoverageBadge" class="px-2 py-0.5 rounded-full bg-cyan-950 border border-cyan-500/50 text-cyan-300 font-mono text-[10px] font-bold">14 Canonical Slots</span>
-              </div>
-              <p class="text-[10px] text-slate-400">Authentic pipeline parity with Garage MES — Casting Masks, Concept Art, Decals, Packaging Masters, Core Promo & Video</p>
-            </div>
-          </div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <!-- VIEW MODE TOGGLE -->
-            <div class="bg-black/80 p-0.5 rounded-lg border border-slate-800 flex items-center text-[10px] font-orbitron font-bold">
-              <button type="button" id="btnAssetViewMatrix" onclick="nlgToggleAssetMatrixView('matrix')" class="px-2.5 py-1 rounded-md bg-cyan-950 text-cyan-300 border border-cyan-500/40 transition">📑 14 Slots</button>
-              <button type="button" id="btnAssetViewBuckets" onclick="nlgToggleAssetMatrixView('buckets')" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition">📦 4 Buckets</button>
-            </div>
-
-            <!-- HIDDEN DIRECT SLOT DRIVE UPLOADER -->
-            <input type="file" id="directDriveSlotFileInput" accept="image/*,video/*" class="hidden" onchange="nlgHandleDirectDriveSlotFile(event)">
-
-            <!-- SYNC STUDIO ASSETS TO GOOGLE DRIVE (DirectMediaUpload) -->
-            <input type="file" id="nlgDirectAssetUploadInput" accept="image/*,video/*" class="hidden" onchange="nlgHandleDirectAssetUpload(this)" />
-            <button type="button" onclick="nlgPromptDirectAssetUpload()" class="px-2.5 py-1 rounded-lg bg-emerald-950/80 hover:bg-emerald-800 text-emerald-300 font-orbitron font-bold text-[10px] border border-emerald-500/50 flex items-center gap-1 transition shadow active:scale-95" title="Upload a photo or asset directly into a slot">
-              <span>＋</span> Upload Asset
-            </button>
-            <button type="button" id="btnSyncCarToDrive" onclick="nlgSyncCurrentCarAssetsToDrive()" class="px-2.5 py-1 rounded-lg bg-indigo-950/80 hover:bg-indigo-800 text-indigo-300 font-orbitron font-bold text-[10px] border border-indigo-500/50 flex items-center gap-1 transition shadow active:scale-95" title="Save all local Studio decals, card art & concepts straight to Google Drive (0 Cloudflare cost)">
-              <span>☁️</span> Save to Drive
-            </button>
-
-            <!-- DRIVE BATCH FOLDER LINK -->
-            <a id="drawerDriveFolderBtn" href="#" target="_blank" class="px-2.5 py-1 rounded-lg bg-blue-950/80 hover:bg-blue-800 text-blue-300 font-orbitron font-bold text-[10px] border border-blue-500/50 flex items-center gap-1 transition shadow active:scale-95" title="Open Google Drive Batch Folder">
-              <span>📁</span> Drive Folder ↗
-            </a>
-
-            <!-- DOWNLOAD ALL FILES -->
-            <button type="button" onclick="nlgDownloadAllCarAssets()" class="px-2.5 py-1 rounded-lg bg-emerald-950/80 hover:bg-emerald-800 text-emerald-300 font-orbitron font-bold text-[10px] border border-emerald-500/50 flex items-center gap-1 transition shadow active:scale-95">
-              <span>⬇</span> Download All Mapped
-            </button>
-
-            <!-- CLOSE DRAWER -->
-            <button type="button" onclick="nlgToggleAssetDrawer()" class="text-slate-400 hover:text-white font-bold text-xs px-2 py-1">✕</button>
-          </div>
-        </div>
-
-        <!-- VIEW 1: 14-SLOT PRODUCTION MATRIX (CANONICAL 6 SECTIONS) -->
-        <div id="assetMatrix14Slots" class="space-y-2">
-          <!-- Dynamically populated by nlgRenderAssetDrawer -->
-        </div>
-
-        <!-- VIEW 2: 4 GROUPED BUCKETS -->
-        <div id="assetBuckets4Group" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <!-- BUCKET 1: CONCEPTS & MOCKUPS -->
-          <div class="bg-black/60 border border-slate-800 rounded-xl p-3 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-orbitron font-bold text-pink-300 flex items-center gap-1.5">
-                <span>💡</span> Concepts & Mocks
-              </span>
-              <button type="button" onclick="openConceptGenModal()" class="text-[10px] text-pink-400 hover:text-pink-300 underline">Idea Lab ↗</button>
-            </div>
-            <div id="assetBucketConcepts" class="space-y-1.5 min-h-[60px] flex flex-col justify-center text-center text-[10px] text-slate-500">
-            </div>
-          </div>
-
-          <!-- BUCKET 2: PRINT DECALS -->
-          <div class="bg-black/60 border border-slate-800 rounded-xl p-3 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-orbitron font-bold text-cyan-300 flex items-center gap-1.5">
-                <span>🖨️</span> Decals (CMYK + White)
-              </span>
-              <button type="button" onclick="openDecalStudioForCurrentBatch()" class="text-[10px] text-cyan-400 hover:text-cyan-300 underline">Decals Studio ↗</button>
-            </div>
-            <div id="assetBucketDecals" class="space-y-1.5 min-h-[60px] flex flex-col justify-center text-center text-[10px] text-slate-500">
-            </div>
-          </div>
-
-          <!-- BUCKET 3: BLISTER CARD -->
-          <div class="bg-black/60 border border-slate-800 rounded-xl p-3 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-orbitron font-bold text-purple-300 flex items-center gap-1.5">
-                <span>📦</span> Blister Card
-              </span>
-              <button type="button" onclick="openCardModal()" class="text-[10px] text-purple-400 hover:text-purple-300 underline">Card Builder ↗</button>
-            </div>
-            <div id="assetBucketBlister" class="space-y-1.5 min-h-[60px] flex flex-col justify-center text-center text-[10px] text-slate-500">
-            </div>
-          </div>
-
-          <!-- BUCKET 4: GLORY PHOTOS -->
-          <div class="bg-black/60 border border-slate-800 rounded-xl p-3 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-orbitron font-bold text-yellow-300 flex items-center gap-1.5">
-                <span>📸</span> Glory Photos
-              </span>
-              <button type="button" onclick="openLlamaCamModal()" class="text-[10px] text-yellow-400 hover:text-yellow-300 underline">Llama Cam ↗</button>
-            </div>
-            <div id="assetBucketPhotos" class="space-y-1.5 min-h-[60px] flex flex-col justify-center text-center text-[10px] text-slate-500">
-            </div>
-          </div>
-        </div>
-      </div>
-
       <!-- MAIN TWO-COLUMN COCKPIT -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
         
@@ -433,7 +328,7 @@
                 <span>✏️</span> UPDATE HERO
               </button>
               <button type="button" onclick="nlgOpenPhotoCropper(document.getElementById('detailHeroImg')?.getAttribute('src') || '', 'HERO', 'Active Hero')" class="px-2.5 py-1 rounded-lg bg-cyan-950/90 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/50 font-orbitron font-bold text-[10px] shadow-md transition flex items-center gap-1">
-                <span>✂️</span> CROP
+                <span>✏️</span> EDIT
               </button>
             </div>
 
@@ -722,6 +617,111 @@
 
         </div>
 
+      </div>
+
+      <!-- EXPANDABLE ASSET MENU DRAWER (BUCKETS OF ASSETS) -->
+      <div id="cockpitAssetDrawer" class="hidden mb-3 bg-[#0a0f1d] border border-cyan-500/40 rounded-2xl p-4 shadow-2xl space-y-3 transition">
+        <!-- TOP CONTROL BAR -->
+        <div class="flex flex-wrap items-center justify-between pb-3 border-b border-slate-800 gap-3">
+          <div class="flex items-center gap-2">
+            <span class="text-base">📁</span>
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="font-orbitron font-bold text-xs text-cyan-300 uppercase tracking-wider">PRODUCTION ASSET MATRIX</h3>
+                <span id="drawerSlotCoverageBadge" class="px-2 py-0.5 rounded-full bg-cyan-950 border border-cyan-500/50 text-cyan-300 font-mono text-[10px] font-bold">14 Canonical Slots</span>
+              </div>
+              <p class="text-[10px] text-slate-400">Authentic pipeline parity with Garage MES — Casting Masks, Concept Art, Decals, Packaging Masters, Core Promo & Video</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <!-- VIEW MODE TOGGLE -->
+            <div class="bg-black/80 p-0.5 rounded-lg border border-slate-800 flex items-center text-[10px] font-orbitron font-bold">
+              <button type="button" id="btnAssetViewMatrix" onclick="nlgToggleAssetMatrixView('matrix')" class="px-2.5 py-1 rounded-md bg-cyan-950 text-cyan-300 border border-cyan-500/40 transition">📑 14 Slots</button>
+              <button type="button" id="btnAssetViewBuckets" onclick="nlgToggleAssetMatrixView('buckets')" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition">📦 4 Buckets</button>
+            </div>
+
+            <!-- HIDDEN DIRECT SLOT DRIVE UPLOADER -->
+            <input type="file" id="directDriveSlotFileInput" accept="image/*,video/*" class="hidden" onchange="nlgHandleDirectDriveSlotFile(event)">
+
+            <!-- SYNC STUDIO ASSETS TO GOOGLE DRIVE (DirectMediaUpload) -->
+            <input type="file" id="nlgDirectAssetUploadInput" accept="image/*,video/*" class="hidden" onchange="nlgHandleDirectAssetUpload(this)" />
+            <button type="button" onclick="nlgPromptDirectAssetUpload()" class="px-2.5 py-1 rounded-lg bg-emerald-950/80 hover:bg-emerald-800 text-emerald-300 font-orbitron font-bold text-[10px] border border-emerald-500/50 flex items-center gap-1 transition shadow active:scale-95" title="Upload a photo or asset directly into a slot">
+              <span>＋</span> Upload Asset
+            </button>
+            <button type="button" id="btnSyncCarToDrive" onclick="nlgSyncCurrentCarAssetsToDrive()" class="px-2.5 py-1 rounded-lg bg-indigo-950/80 hover:bg-indigo-800 text-indigo-300 font-orbitron font-bold text-[10px] border border-indigo-500/50 flex items-center gap-1 transition shadow active:scale-95" title="Save all local Studio decals, card art & concepts straight to Google Drive (0 Cloudflare cost)">
+              <span>☁️</span> Save to Drive
+            </button>
+
+            <!-- DRIVE BATCH FOLDER LINK -->
+            <a id="drawerDriveFolderBtn" href="#" target="_blank" class="px-2.5 py-1 rounded-lg bg-blue-950/80 hover:bg-blue-800 text-blue-300 font-orbitron font-bold text-[10px] border border-blue-500/50 flex items-center gap-1 transition shadow active:scale-95" title="Open Google Drive Batch Folder">
+              <span>📁</span> Drive Folder ↗
+            </a>
+
+            <!-- DOWNLOAD ALL FILES -->
+            <button type="button" onclick="nlgDownloadAllCarAssets()" class="px-2.5 py-1 rounded-lg bg-emerald-950/80 hover:bg-emerald-800 text-emerald-300 font-orbitron font-bold text-[10px] border border-emerald-500/50 flex items-center gap-1 transition shadow active:scale-95">
+              <span>⬇</span> Download All Mapped
+            </button>
+
+            <!-- CLOSE DRAWER -->
+            <button type="button" onclick="nlgToggleAssetDrawer()" class="text-slate-400 hover:text-white font-bold text-xs px-2 py-1">✕</button>
+          </div>
+        </div>
+
+        <!-- VIEW 1: 14-SLOT PRODUCTION MATRIX (CANONICAL 6 SECTIONS) -->
+        <div id="assetMatrix14Slots" class="space-y-2">
+          <!-- Dynamically populated by nlgRenderAssetDrawer -->
+        </div>
+
+        <!-- VIEW 2: 4 GROUPED BUCKETS -->
+        <div id="assetBuckets4Group" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <!-- BUCKET 1: CONCEPTS & MOCKUPS -->
+          <div class="bg-black/60 border border-slate-800 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-orbitron font-bold text-pink-300 flex items-center gap-1.5">
+                <span>💡</span> Concepts & Mocks
+              </span>
+              <button type="button" onclick="openConceptGenModal()" class="text-[10px] text-pink-400 hover:text-pink-300 underline">Idea Lab ↗</button>
+            </div>
+            <div id="assetBucketConcepts" class="space-y-1.5 min-h-[60px] flex flex-col justify-center text-center text-[10px] text-slate-500">
+            </div>
+          </div>
+
+          <!-- BUCKET 2: PRINT DECALS -->
+          <div class="bg-black/60 border border-slate-800 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-orbitron font-bold text-cyan-300 flex items-center gap-1.5">
+                <span>🖨️</span> Decals (CMYK + White)
+              </span>
+              <button type="button" onclick="openDecalStudioForCurrentBatch()" class="text-[10px] text-cyan-400 hover:text-cyan-300 underline">Decals Studio ↗</button>
+            </div>
+            <div id="assetBucketDecals" class="space-y-1.5 min-h-[60px] flex flex-col justify-center text-center text-[10px] text-slate-500">
+            </div>
+          </div>
+
+          <!-- BUCKET 3: BLISTER CARD -->
+          <div class="bg-black/60 border border-slate-800 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-orbitron font-bold text-purple-300 flex items-center gap-1.5">
+                <span>📦</span> Blister Card
+              </span>
+              <button type="button" onclick="openCardModal()" class="text-[10px] text-purple-400 hover:text-purple-300 underline">Card Builder ↗</button>
+            </div>
+            <div id="assetBucketBlister" class="space-y-1.5 min-h-[60px] flex flex-col justify-center text-center text-[10px] text-slate-500">
+            </div>
+          </div>
+
+          <!-- BUCKET 4: GLORY PHOTOS -->
+          <div class="bg-black/60 border border-slate-800 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-orbitron font-bold text-yellow-300 flex items-center gap-1.5">
+                <span>📸</span> Glory Photos
+              </span>
+              <button type="button" onclick="openLlamaCamModal()" class="text-[10px] text-yellow-400 hover:text-yellow-300 underline">Llama Cam ↗</button>
+            </div>
+            <div id="assetBucketPhotos" class="space-y-1.5 min-h-[60px] flex flex-col justify-center text-center text-[10px] text-slate-500">
+            </div>
+          </div>
+        </div>
       </div>
 
     </main>
@@ -6533,11 +6533,60 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
               </div>
               <span class="text-[8px] font-mono font-bold text-slate-300 truncate w-full mt-1" title="${it.label}">${it.label}</span>
             </button>
-            <button type="button" onclick="event.stopPropagation(); nlgOpenPhotoCropper('${safeUrl}', '', '${safeLabel}')" title="Crop Photo" class="absolute -top-1 -left-1 w-4 h-4 rounded-full bg-cyan-950/95 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/60 text-[8px] font-bold flex items-center justify-center shadow-md opacity-85 group-hover:opacity-100 transition">✂️</button>
+            <button type="button" onclick="event.stopPropagation(); nlgOpenPhotoCropper('${safeUrl}', '', '${safeLabel}')" title="Edit Photo" class="absolute -top-1 -left-1 w-4 h-4 rounded-full bg-cyan-950/95 hover:bg-cyan-600 text-cyan-300 hover:text-white border border-cyan-500/60 text-[8px] font-bold flex items-center justify-center shadow-md opacity-85 group-hover:opacity-100 transition">✏️</button>
             <button type="button" onclick="event.stopPropagation(); nlgDeleteFilmstripAsset('${safeUrl}', '${safeLabel}')" title="Remove Tag / Delete File" class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-950/95 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/60 text-[9px] font-bold flex items-center justify-center shadow-md opacity-85 group-hover:opacity-100 transition">✕</button>
           </div>
         `;
       }).join('');
+    }
+
+    async function nlgReassignSlot(oldSlot, newSlot, sourceUrl) {
+      const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
+      if (!b || !newSlot || !sourceUrl || oldSlot === newSlot) return;
+      if (typeof showToast === 'function') showToast(`Moving [${oldSlot}] → [${newSlot}]...`, '🔀');
+      const workerBase = (typeof AI_API_BASE === 'string' && AI_API_BASE) ? AI_API_BASE.replace(/\/api$/, '') : 'https://neonllamagarage.com';
+      const replacedTargetUrl = (b.pipelineAssets && b.pipelineAssets[newSlot]) || (b.assets && b.assets[newSlot]) || '';
+      try {
+        const res = await fetch(`${workerBase}/api/media/reassign`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dropId: b.id, oldSlot, newSlot, sourceUrl, replacedTargetUrl })
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.ok || !json.url) throw new Error(json.error || `Reassign failed (${res.status})`);
+        const newUrl = json.url;
+
+        if (b.pipelineAssets) {
+          if (oldSlot && b.pipelineAssets[oldSlot] === sourceUrl) delete b.pipelineAssets[oldSlot];
+          b.pipelineAssets[newSlot] = newUrl;
+        }
+        if (b.assets) {
+          if (oldSlot && b.assets[oldSlot] === sourceUrl) delete b.assets[oldSlot];
+          b.assets[newSlot] = newUrl;
+        }
+        if (b.unitProgress?.origMedia) {
+          delete b.unitProgress.origMedia[oldSlot];
+          delete b.unitProgress.origMedia[newSlot];
+        }
+        if (Array.isArray(b.images)) {
+          b.images = b.images.filter(u => u !== sourceUrl && u !== replacedTargetUrl);
+          b.images.push(newUrl);
+        } else {
+          b.images = [newUrl];
+        }
+        if (b.hero === sourceUrl || b.hero === replacedTargetUrl) {
+          b.hero = newUrl;
+          const heroEl = document.getElementById('detailHeroImg');
+          if (heroEl) heroEl.src = newUrl;
+        }
+        if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+        if (typeof nlgSsotUpsertDrop === 'function') await nlgSsotUpsertDrop(b);
+        if (typeof nlgRenderHeroFilmstrip === 'function') nlgRenderHeroFilmstrip(b);
+        if (typeof nlgRenderAssetDrawer === 'function') await nlgRenderAssetDrawer(b);
+        if (typeof showToast === 'function') showToast(`Moved to [${newSlot}]!`, '✅');
+      } catch (err) {
+        if (typeof showToast === 'function') showToast('Move failed: ' + (err?.message || err), '⚠️');
+      }
     }
 
     async function nlgRenderAssetDrawer(b) {
@@ -6630,20 +6679,28 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
                 slottedUrls.add(assetUrl);
                 const counterLabel = matches.length > 1 ? ` #${mIdx + 1}` : '';
                 registerVaultAsset({ label: `${slot.label}${counterLabel}`, type: slot.tag, image: assetUrl });
+                const safeAssetUrl = assetUrl.replace(/'/g, "\\'");
+                const safeSlotLabel = (slot.label + counterLabel).replace(/'/g, "\\'");
+                const moveOptions = activeSections.flatMap(s => s.slots).map(s => `<option value="${s.tag}" ${s.tag === slot.tag ? 'disabled' : ''}>${s.label} [${s.tag}]</option>`).join('');
                 return `
-                  <div class="flex-shrink-0 w-32 rounded-lg bg-slate-900 border border-emerald-500/50 p-1.5 flex flex-col justify-between relative group shadow">
+                  <div class="flex-shrink-0 w-36 rounded-lg bg-slate-900 border border-emerald-500/50 p-1.5 flex flex-col justify-between relative group shadow">
                     <div class="flex items-center justify-between text-[9px] font-mono font-bold text-emerald-400 mb-1">
-                      <span class="truncate max-w-[92px]" title="${slot.label}${counterLabel}">✅ ${slot.label}${counterLabel}</span>
+                      <span class="truncate max-w-[96px]" title="${slot.label}${counterLabel}">✅ ${slot.label}${counterLabel}</span>
                       <span class="text-[8px] text-slate-500">[${slot.tag.split('_')[0]}]</span>
                     </div>
-                    <div class="w-full h-16 rounded bg-black/60 overflow-hidden cursor-zoom-in flex items-center justify-center relative" onclick="openImageLightbox('${assetUrl}', '${(b.theme + ' — ' + slot.label + counterLabel).replace(/'/g, "\'")}')" >
-                      <img src="${assetUrl}" class="w-full h-full object-contain group-hover:scale-105 transition" onerror="handleImageError(this, '${String(b.theme || '').replace(/'/g, "\'")}', '${String(b.model || '').replace(/'/g, "\'")}', '${String(b.color || '').replace(/'/g, "\'")}')" />
+                    <div class="w-full h-16 rounded bg-black/60 overflow-hidden cursor-zoom-in flex items-center justify-center relative" onclick="openImageLightbox('${safeAssetUrl}', '${(b.theme + ' — ' + slot.label + counterLabel).replace(/'/g, "\\'")}')" >
+                      <img src="${assetUrl}" class="w-full h-full object-contain group-hover:scale-105 transition" onerror="handleImageError(this, '${String(b.theme || '').replace(/'/g, "\\'")}', '${String(b.model || '').replace(/'/g, "\\'")}', '${String(b.color || '').replace(/'/g, "\\'")}')" />
                     </div>
                     <div class="flex items-center justify-between mt-1 pt-1 border-t border-slate-800 text-[9px] font-mono gap-1">
-                      <button type="button" onclick="nlgSetBatchHeroFromAsset('${assetUrl.replace(/'/g, "\\'")}')" class="text-amber-300 hover:text-amber-200" title="Make this the Car Hero Shot">⭐ Hero</button>
-                      <button type="button" onclick="nlgMoveAssetToAlbum('${assetUrl.replace(/'/g, "\\'")}', '${(slot.label + counterLabel).replace(/'/g, "\\'")}')" class="text-purple-300 hover:text-purple-200" title="Send to Casting Albums">🖼️ Album</button>
-                      <button type="button" onclick="nlgDeleteBatchAsset('${slot.tag}', '${assetUrl.replace(/'/g, "\\'")}')" class="text-red-400 hover:text-red-300" title="Delete asset from slot">🗑</button>
+                      <button type="button" onclick="nlgOpenPhotoCropper('${safeAssetUrl}', '${slot.tag}', '${safeSlotLabel}')" class="text-cyan-300 hover:text-cyan-200 font-bold" title="Edit Photo">✏️ Edit</button>
+                      <button type="button" onclick="nlgSetBatchHeroFromAsset('${safeAssetUrl}')" class="text-amber-300 hover:text-amber-200" title="Make this the Car Hero Shot">⭐</button>
+                      <button type="button" onclick="nlgMoveAssetToAlbum('${safeAssetUrl}', '${safeSlotLabel}')" class="text-purple-300 hover:text-purple-200" title="Send to Casting Albums">🖼️</button>
+                      <button type="button" onclick="nlgDeleteBatchAsset('${slot.tag}', '${safeAssetUrl}')" class="text-red-400 hover:text-red-300" title="Delete asset from slot">🗑</button>
                     </div>
+                    <select onchange="if(this.value){ nlgReassignSlot('${slot.tag}', this.value, '${safeAssetUrl}'); this.value=''; }" class="mt-1 w-full bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-[8px] font-mono text-cyan-300 cursor-pointer" title="Move photo to another slot">
+                      <option value="">🔀 Move to...</option>
+                      ${moveOptions}
+                    </select>
                   </div>
                 `;
               }).join('');
@@ -13336,24 +13393,10 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     <div class="bg-[#0b101d] border border-cyan-500/40 rounded-2xl w-full max-w-2xl p-4 space-y-3 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-800 pb-2">
         <div class="flex items-center gap-2">
-          <span class="text-cyan-400 text-base">✂️</span>
-          <h3 class="font-orbitron font-bold text-sm text-white">Photo Cropper <span id="nlgCropLabel" class="text-xs font-mono text-cyan-300 ml-1"></span></h3>
+          <span class="text-cyan-400 text-base">✏️</span>
+          <h3 class="font-orbitron font-bold text-sm text-white">Photo Editor <span id="nlgCropLabel" class="text-xs font-mono text-cyan-300 ml-1"></span></h3>
         </div>
         <button type="button" onclick="document.getElementById('nlgPhotoCropModal').classList.add('hidden')" class="text-slate-400 hover:text-white font-bold text-sm px-2 py-1 rounded">✕</button>
-      </div>
-      <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
-        <span class="text-slate-400 mr-1">Aspect:</span>
-        <button type="button" onclick="nlgSetCropAspect('free')" class="px-2 py-1 rounded bg-slate-800 hover:bg-cyan-900/60 text-slate-200 border border-slate-700">Free</button>
-        <button type="button" onclick="nlgSetCropAspect('4:5')" class="px-2 py-1 rounded bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 border border-cyan-500/50 font-bold">4:5 Portrait (Card/eBay)</button>
-        <button type="button" onclick="nlgSetCropAspect('1:1')" class="px-2 py-1 rounded bg-slate-800 hover:bg-cyan-900/60 text-slate-200 border border-slate-700">1:1 Square</button>
-        <button type="button" onclick="nlgSetCropAspect('3:4')" class="px-2 py-1 rounded bg-slate-800 hover:bg-cyan-900/60 text-slate-200 border border-slate-700">3:4</button>
-        <div class="ml-auto flex items-center gap-1.5">
-          <button type="button" onclick="nlgRotateCrop(-90)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-900/60 text-cyan-300 border border-slate-700" title="Rotate Left 90°">↺ -90°</button>
-          <button type="button" onclick="nlgRotateCrop(90)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-900/60 text-cyan-300 border border-slate-700" title="Rotate Right 90°">↻ +90°</button>
-          <button type="button" onclick="nlgSetCropAspect(_nlgCropState.aspect || 'free')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Reset Crop</button>
-          <span class="text-slate-400">Zoom:</span>
-          <input id="nlgCropZoom" type="range" min="1" max="3" step="0.05" value="1" oninput="nlgDrawCropCanvas()" class="w-20 accent-cyan-400" />
-        </div>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-[10px] font-mono bg-slate-900/80 border border-emerald-500/30 rounded-lg px-2.5 py-1.5">
         <button type="button" id="btnAutoWhiteBgCenter" onclick="nlgAutoWhiteBgAndCenter()" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-orbitron font-bold text-[10px] shadow transition">
@@ -13363,7 +13406,24 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           <input type="checkbox" id="nlgCropSoftShadow" checked class="accent-emerald-400" />
           <span>Soft Studio Shadow</span>
         </label>
-        <span id="nlgAutoBgStatus" class="ml-auto text-emerald-300 text-[10px]"></span>
+        <span id="nlgAutoBgStatus" class="text-emerald-300 text-[10px]"></span>
+        <div class="ml-auto flex items-center gap-1.5">
+          <button type="button" onclick="nlgRotateCrop(-90)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-900/60 text-cyan-300 border border-slate-700" title="Rotate Left 90°">↺ -90°</button>
+          <button type="button" onclick="nlgRotateCrop(90)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-cyan-900/60 text-cyan-300 border border-slate-700" title="Rotate Right 90°">↻ +90°</button>
+          <button type="button" id="btnToggleCropMode" onclick="nlgToggleCropMode()" class="px-2.5 py-0.5 rounded bg-slate-800 hover:bg-cyan-900/60 text-slate-300 border border-slate-700 font-bold transition" title="Toggle Crop Box">✂️ Enable Crop</button>
+        </div>
+      </div>
+      <div id="nlgCropControlsRow" class="hidden flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+        <span class="text-slate-400 mr-1">Aspect:</span>
+        <button type="button" onclick="nlgSetCropAspect('free')" class="px-2 py-1 rounded bg-slate-800 hover:bg-cyan-900/60 text-slate-200 border border-slate-700">Free</button>
+        <button type="button" onclick="nlgSetCropAspect('4:5')" class="px-2 py-1 rounded bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 border border-cyan-500/50 font-bold">4:5 Portrait (Card/eBay)</button>
+        <button type="button" onclick="nlgSetCropAspect('1:1')" class="px-2 py-1 rounded bg-slate-800 hover:bg-cyan-900/60 text-slate-200 border border-slate-700">1:1 Square</button>
+        <button type="button" onclick="nlgSetCropAspect('3:4')" class="px-2 py-1 rounded bg-slate-800 hover:bg-cyan-900/60 text-slate-200 border border-slate-700">3:4</button>
+        <div class="ml-auto flex items-center gap-1.5">
+          <button type="button" onclick="nlgSetCropAspect(_nlgCropState.aspect || 'free')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Reset Crop</button>
+          <span class="text-slate-400">Zoom:</span>
+          <input id="nlgCropZoom" type="range" min="1" max="3" step="0.05" value="1" oninput="nlgDrawCropCanvas()" class="w-20 accent-cyan-400" />
+        </div>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-[10px] font-mono bg-slate-900/80 border border-amber-500/30 rounded-lg px-2.5 py-1.5">
         <label class="flex items-center gap-1.5 text-amber-300 font-bold cursor-pointer">
@@ -13380,12 +13440,31 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       </div>
       <div class="flex items-center justify-end gap-2 pt-1">
         <button type="button" onclick="document.getElementById('nlgPhotoCropModal').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-orbitron font-bold text-xs">Cancel</button>
-        <button type="button" id="btnSaveCroppedPhoto" onclick="nlgSaveCroppedPhoto()" class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-orbitron font-bold text-xs shadow-lg">💾 Save Cropped Photo</button>
+        <button type="button" id="btnSaveCroppedPhoto" onclick="nlgSaveCroppedPhoto()" class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-orbitron font-bold text-xs shadow-lg">💾 Save Photo</button>
       </div>
     </div>
   </div>
   <script>
-    const _nlgCropState = { url: '', slotTag: '', label: '', img: null, aspect: '4:5', zoom: 1, rotation: 0, box: { x: 120, y: 30, w: 256, h: 320 }, dragging: false, startX: 0, startY: 0 };
+    const _nlgCropState = { url: '', slotTag: '', label: '', img: null, aspect: '4:5', zoom: 1, rotation: 0, cropEnabled: false, box: { x: 120, y: 30, w: 256, h: 320 }, dragging: false, startX: 0, startY: 0 };
+
+    function nlgToggleCropMode() {
+      _nlgCropState.cropEnabled = !_nlgCropState.cropEnabled;
+      const row = document.getElementById('nlgCropControlsRow');
+      const btn = document.getElementById('btnToggleCropMode');
+      if (row) row.classList.toggle('hidden', !_nlgCropState.cropEnabled);
+      if (btn) {
+        if (_nlgCropState.cropEnabled) {
+          btn.classList.add('bg-cyan-600', 'text-white', 'border-cyan-400');
+          btn.classList.remove('bg-slate-800', 'text-slate-300', 'border-slate-700');
+          btn.innerText = '✂️ Crop: ON';
+        } else {
+          btn.classList.remove('bg-cyan-600', 'text-white', 'border-cyan-400');
+          btn.classList.add('bg-slate-800', 'text-slate-300', 'border-slate-700');
+          btn.innerText = '✂️ Enable Crop';
+        }
+      }
+      nlgDrawCropCanvas();
+    }
 
     function nlgRotateCrop(deg) {
       _nlgCropState.rotation = ((_nlgCropState.rotation || 0) + deg + 360) % 360;
@@ -13500,9 +13579,18 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         _nlgCropState.img = normalizedImg;
         _nlgCropState.rotation = 0;
         _nlgCropState.zoom = 1;
+        _nlgCropState.cropEnabled = false;
+        const row = document.getElementById('nlgCropControlsRow');
+        if (row) row.classList.add('hidden');
+        const toggleBtn = document.getElementById('btnToggleCropMode');
+        if (toggleBtn) {
+          toggleBtn.classList.remove('bg-cyan-600', 'text-white', 'border-cyan-400');
+          toggleBtn.classList.add('bg-slate-800', 'text-slate-300', 'border-slate-700');
+          toggleBtn.innerText = '✂️ Enable Crop';
+        }
         const zoomEl = document.getElementById('nlgCropZoom');
         if (zoomEl) zoomEl.value = '1';
-        nlgSetCropAspect('1:1');
+        nlgDrawCropCanvas();
         if (statusEl) statusEl.innerText = '✅ Pure White + Centered!';
         if (typeof showToast === 'function') showToast('Pure white background + auto-centered (1600×1600)!', '✨');
       } catch (err) {
@@ -13521,6 +13609,15 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       _nlgCropState.label = label || 'Photo';
       _nlgCropState.zoom = 1;
       _nlgCropState.rotation = 0;
+      _nlgCropState.cropEnabled = false;
+      const row = document.getElementById('nlgCropControlsRow');
+      if (row) row.classList.add('hidden');
+      const toggleBtn = document.getElementById('btnToggleCropMode');
+      if (toggleBtn) {
+        toggleBtn.classList.remove('bg-cyan-600', 'text-white', 'border-cyan-400');
+        toggleBtn.classList.add('bg-slate-800', 'text-slate-300', 'border-slate-700');
+        toggleBtn.innerText = '✂️ Enable Crop';
+      }
       const zoomEl = document.getElementById('nlgCropZoom');
       if (zoomEl) zoomEl.value = '1';
       const lblEl = document.getElementById('nlgCropLabel');
@@ -13537,7 +13634,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       let triedDirect = (loadUrl === url);
       img.onload = () => {
         _nlgCropState.img = img;
-        nlgSetCropAspect('4:5');
+        nlgDrawCropCanvas();
       };
       img.onerror = () => {
         if (!triedDirect) {
@@ -13645,6 +13742,13 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
       ctx.restore();
 
+      if (!_nlgCropState.cropEnabled) {
+        const rw = iw * scale, rh = ih * scale;
+        const dx = (cw - rw) / 2, dy = (ch - rh) / 2;
+        nlgDrawCardOnlyBadge(ctx, dx, dy, rw, rh);
+        return;
+      }
+
       const b = _nlgCropState.box;
       ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
       ctx.fillRect(0, 0, cw, b.y);
@@ -13740,15 +13844,18 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         rctx.rotate(rot);
         rctx.drawImage(img, -img.width / 2, -img.height / 2);
 
-        const cw = canvas.width, ch = canvas.height;
-        const scale = Math.min(cw / rw, ch / rh) * _nlgCropState.zoom;
-        const dw = rw * scale, dh = rh * scale;
-        const dx = (cw - dw) / 2, dy = (ch - dh) / 2;
-        const b = _nlgCropState.box;
-        const sx = Math.max(0, (b.x - dx) / scale);
-        const sy = Math.max(0, (b.y - dy) / scale);
-        const sw = Math.min(rw - sx, b.w / scale);
-        const sh = Math.min(rh - sy, b.h / scale);
+        let sx = 0, sy = 0, sw = rw, sh = rh;
+        if (_nlgCropState.cropEnabled) {
+          const cw = canvas.width, ch = canvas.height;
+          const scale = Math.min(cw / rw, ch / rh) * _nlgCropState.zoom;
+          const dw = rw * scale, dh = rh * scale;
+          const dx = (cw - dw) / 2, dy = (ch - dh) / 2;
+          const b = _nlgCropState.box;
+          sx = Math.max(0, (b.x - dx) / scale);
+          sy = Math.max(0, (b.y - dy) / scale);
+          sw = Math.min(rw - sx, b.w / scale);
+          sh = Math.min(rh - sy, b.h / scale);
+        }
 
         const out = document.createElement('canvas');
         out.width = Math.max(100, Math.round(sw));
@@ -13791,22 +13898,37 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             }
           } catch (_) {}
 
-          batch.unitProgress = batch.unitProgress || {};
-          batch.unitProgress.origMedia = batch.unitProgress.origMedia || {};
-          if (_nlgCropState.url && _nlgCropState.url !== finalUrl && !batch.unitProgress.origMedia[slotKey]) {
-            batch.unitProgress.origMedia[slotKey] = _nlgCropState.url;
-          }
-          const origSet = new Set(Object.values(batch.unitProgress.origMedia).filter(Boolean));
           if (batch.pipelineAssets && slotKey !== 'CROPPED') {
             batch.pipelineAssets[slotKey] = finalUrl;
+          }
+          if (batch.assets && slotKey !== 'CROPPED') {
+            batch.assets[slotKey] = finalUrl;
+          }
+          if (batch.unitProgress?.origMedia?.[slotKey]) {
+            delete batch.unitProgress.origMedia[slotKey];
           }
           if (Array.isArray(batch.images)) {
             const idx = batch.images.indexOf(_nlgCropState.url);
             if (idx >= 0) batch.images[idx] = finalUrl;
-            else batch.images.push(finalUrl);
-            batch.images = batch.images.filter(u => !origSet.has(u));
+            else if (!batch.images.includes(finalUrl)) batch.images.push(finalUrl);
+            if (_nlgCropState.url !== finalUrl) {
+              batch.images = batch.images.filter(u => u !== _nlgCropState.url);
+            }
           } else {
             batch.images = [finalUrl];
+          }
+          if (Array.isArray(batch.driveFiles) && _nlgCropState.url !== finalUrl) {
+            batch.driveFiles = batch.driveFiles.filter(f => f?.url !== _nlgCropState.url && f?.webViewLink !== _nlgCropState.url);
+          }
+          // If old URL was a Google Drive file, trash it in background
+          const driveMatch = String(_nlgCropState.url || '').match(/\/d\/([a-zA-Z0-9_-]+)|[?&]id=([a-zA-Z0-9_-]+)/);
+          const oldDriveId = driveMatch ? (driveMatch[1] || driveMatch[2]) : null;
+          if (oldDriveId && typeof GAS_API_URL === 'string' && GAS_API_URL) {
+            fetch(GAS_API_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({ action: 'deleteFile', fileId: oldDriveId })
+            }).catch(() => {});
           }
           if (batch.hero === _nlgCropState.url) {
             batch.hero = finalUrl;
@@ -13817,11 +13939,11 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           if (typeof nlgSsotUpsertDrop === 'function') await nlgSsotUpsertDrop(batch);
           if (typeof nlgRenderHeroFilmstrip === 'function') nlgRenderHeroFilmstrip(batch);
           if (typeof nlgRenderAssetDrawer === 'function') await nlgRenderAssetDrawer(batch);
-          if (typeof showToast === 'function') showToast(`Cropped [${slotKey}] saved!`, '✂️');
+          if (typeof showToast === 'function') showToast(`Saved [${slotKey}]!`, '✅');
         }
         document.getElementById('nlgPhotoCropModal')?.classList.add('hidden');
       } finally {
-        if (btn) { btn.disabled = false; btn.innerText = '💾 Save Cropped Photo'; }
+        if (btn) { btn.disabled = false; btn.innerText = '💾 Save Photo'; }
       }
     }
 

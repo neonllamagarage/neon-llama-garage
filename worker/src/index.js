@@ -589,6 +589,7 @@ export default {
       try {
         let dropId = "unknown";
         let slotKey = "cropped";
+        let oldUrl = "";
         let bytes = null;
         let contentType = "image/jpeg";
 
@@ -598,6 +599,7 @@ export default {
           const file = form.get("file");
           dropId = String(form.get("dropId") || "unknown");
           slotKey = String(form.get("slotKey") || "cropped");
+          oldUrl = String(form.get("oldUrl") || "").trim();
           if (file && typeof file.arrayBuffer === "function") {
             bytes = new Uint8Array(await file.arrayBuffer());
             contentType = file.type || "image/jpeg";
@@ -606,6 +608,7 @@ export default {
           const body = await request.json();
           dropId = String(body.dropId || body.batchId || "unknown");
           slotKey = String(body.slotKey || body.slotTag || "cropped");
+          oldUrl = String(body.oldUrl || "").trim();
           const dataUrl = String(body.dataUrl || "");
           const b64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
           if (b64) {
@@ -621,12 +624,68 @@ export default {
 
         const safeDrop = dropId.replace(/[^a-zA-Z0-9_-]/g, "_");
         const safeSlot = slotKey.replace(/[^a-zA-Z0-9_-]/g, "_");
-        const r2Key = `drops/${safeDrop}/${safeSlot}_${Date.now()}.jpg`;
+        const r2Key = `drops/${safeDrop}/[${safeSlot}]_${safeDrop}.jpg`;
         if (env.MEDIA_BUCKET) {
           await env.MEDIA_BUCKET.put(r2Key, bytes, { httpMetadata: { contentType } });
+          if (oldUrl) {
+            const m = oldUrl.match(/media\.neonllamagarage\.com\/([^?]+)/i);
+            const oldKey = m ? decodeURIComponent(m[1]) : null;
+            if (oldKey && oldKey !== r2Key) {
+              await env.MEDIA_BUCKET.delete(oldKey).catch(() => {});
+            }
+          }
         }
-        const publicUrl = `https://media.neonllamagarage.com/${r2Key}`;
+        const publicUrl = `https://media.neonllamagarage.com/${r2Key}?v=${Date.now()}`;
         return jsonResp({ ok: true, success: true, url: publicUrl, r2Key });
+      } catch (err) {
+        return jsonResp({ ok: false, success: false, error: err.message }, 500);
+      }
+    }
+
+    if (url.pathname === "/api/media/reassign" && request.method === "POST") {
+      try {
+        const body = await request.json();
+        const dropId = String(body.dropId || "").trim();
+        const oldSlot = String(body.oldSlot || "").trim();
+        const newSlot = String(body.newSlot || "").trim();
+        const sourceUrl = String(body.sourceUrl || "").trim();
+        const replacedTargetUrl = String(body.replacedTargetUrl || "").trim();
+
+        if (!dropId || !newSlot || !sourceUrl) {
+          return jsonResp({ ok: false, success: false, error: "Missing dropId, newSlot, or sourceUrl" }, 400);
+        }
+
+        const safeDrop = dropId.replace(/[^a-zA-Z0-9_-]/g, "_");
+        const safeNewSlot = newSlot.replace(/[^a-zA-Z0-9_-]/g, "_");
+        const newKey = `drops/${safeDrop}/[${safeNewSlot}]_${safeDrop}.jpg`;
+
+        // Fetch bytes from sourceUrl (handles R2 or Drive lh3 at full res =s0)
+        const fetchUrl = sourceUrl.replace(/(lh3\.googleusercontent\.com\/d\/[a-zA-Z0-9_-]+)=[ws]\d+/i, "$1=s0");
+        const resp = await fetch(fetchUrl, { headers: { "User-Agent": "Mozilla/5.0 (compatible; NeonLlamaGarage/1.0)" } });
+        if (!resp.ok) throw new Error(`Failed to fetch source image (${resp.status})`);
+        const bytes = new Uint8Array(await resp.arrayBuffer());
+        const contentType = resp.headers.get("content-type") || "image/jpeg";
+
+        if (env.MEDIA_BUCKET) {
+          await env.MEDIA_BUCKET.put(newKey, bytes, { httpMetadata: { contentType } });
+
+          // Delete old R2 object if sourceUrl was an R2 file with a different key
+          const extractR2Key = (u) => {
+            const m = String(u || "").match(/media\.neonllamagarage\.com\/([^?]+)/i);
+            return m ? decodeURIComponent(m[1]) : null;
+          };
+          const oldKey = extractR2Key(sourceUrl);
+          if (oldKey && oldKey !== newKey) {
+            await env.MEDIA_BUCKET.delete(oldKey).catch(() => {});
+          }
+          const replacedKey = extractR2Key(replacedTargetUrl);
+          if (replacedKey && replacedKey !== newKey) {
+            await env.MEDIA_BUCKET.delete(replacedKey).catch(() => {});
+          }
+        }
+
+        const newUrl = `https://media.neonllamagarage.com/${newKey}?v=${Date.now()}`;
+        return jsonResp({ ok: true, success: true, url: newUrl, r2Key: newKey, oldSlot, newSlot });
       } catch (err) {
         return jsonResp({ ok: false, success: false, error: err.message }, 500);
       }
