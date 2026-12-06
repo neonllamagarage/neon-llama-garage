@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.24.1</title>
+  <title>Neon Llama Garage — Master Workshop v3.24.2</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -136,7 +136,7 @@
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.24.1 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.24.2 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -166,7 +166,7 @@
         <div>
           <div class="font-orbitron font-black text-white text-base tracking-wider flex items-center gap-2 flex-wrap">
             <span>NEON LLAMA</span> <span class="text-[var(--neon-cyan)] glow-cyan">WORKSHOP</span>
-            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.24.1 UNIVERSAL WIZARD</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.24.2 UNIVERSAL WIZARD</span>
             <button onclick="forceHardRefresh()" class="text-[10px] font-mono text-slate-400 hover:text-white underline cursor-pointer" title="Bypass browser cache">🔄 Clear Cache</button>
           </div>
           <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
@@ -6266,9 +6266,15 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     // Returns ALL matching URLs for a canonical slot tag (supports #1, #2 multi-shot parity with Garage MES)
     function nlgResolveSlotAssets(b, st, tag) {
       if (!b) return [];
+      const delSet = new Set([
+        ...(Array.isArray(b.unitProgress?.deletedMediaIds) ? b.unitProgress.deletedMediaIds : []),
+        ...(window._nlgDeletedMediaByBatch?.[b.id] ? Array.from(window._nlgDeletedMediaByBatch[b.id]) : [])
+      ].filter(Boolean).map(u => String(u)));
       const results = [];
       const addUnique = (u) => {
-        if (u && typeof u === 'string' && u !== '[stored_in_indexeddb]' && !results.includes(u)) {
+        if (!u || typeof u !== 'string' || u === '[stored_in_indexeddb]') return;
+        if (delSet.has(u) || delSet.has(u.split('?')[0])) return;
+        if (!results.includes(u)) {
           results.push(u);
         }
       };
@@ -6545,48 +6551,81 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (!b || !newSlot || !sourceUrl || oldSlot === newSlot) return;
       if (typeof showToast === 'function') showToast(`Moving [${oldSlot}] → [${newSlot}]...`, '🔀');
       const workerBase = (typeof AI_API_BASE === 'string' && AI_API_BASE) ? AI_API_BASE.replace(/\/api$/, '') : 'https://neonllamagarage.com';
-      const replacedTargetUrl = (b.pipelineAssets && b.pipelineAssets[newSlot]) || (b.assets && b.assets[newSlot]) || '';
+      const replacedUrl = (b.pipelineAssets && b.pipelineAssets[newSlot]) || (b.assets && b.assets[newSlot]) || '';
+      const baseSourceUrl = String(sourceUrl || '').split('?')[0];
+      const isSameSource = (u) => typeof u === 'string' && (u === sourceUrl || u.split('?')[0] === baseSourceUrl);
+
+      let finalUrl = sourceUrl;
       try {
         const res = await fetch(`${workerBase}/api/media/reassign`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dropId: b.id, oldSlot, newSlot, sourceUrl, replacedTargetUrl })
+          body: JSON.stringify({ dropId: b.id, oldSlot, newSlot, sourceUrl, replacedTargetUrl: replacedUrl })
         });
         const json = await res.json().catch(() => ({}));
-        if (!res.ok || !json.ok || !json.url) throw new Error(json.error || `Reassign failed (${res.status})`);
-        const newUrl = json.url;
+        if (res.ok && json.ok && json.url) {
+          finalUrl = json.url;
+        }
+      } catch (_) {}
 
-        if (b.pipelineAssets) {
-          if (oldSlot && b.pipelineAssets[oldSlot] === sourceUrl) delete b.pipelineAssets[oldSlot];
-          b.pipelineAssets[newSlot] = newUrl;
+      b.pipelineAssets = b.pipelineAssets || {};
+      if (oldSlot) {
+        if (Array.isArray(b.pipelineAssets[oldSlot])) {
+          b.pipelineAssets[oldSlot] = b.pipelineAssets[oldSlot].filter(u => !isSameSource(u));
+          if (b.pipelineAssets[oldSlot].length === 0) delete b.pipelineAssets[oldSlot];
+        } else if (isSameSource(b.pipelineAssets[oldSlot])) {
+          delete b.pipelineAssets[oldSlot];
         }
-        if (b.assets) {
-          if (oldSlot && b.assets[oldSlot] === sourceUrl) delete b.assets[oldSlot];
-          b.assets[newSlot] = newUrl;
-        }
-        if (b.unitProgress?.origMedia) {
-          delete b.unitProgress.origMedia[oldSlot];
-          delete b.unitProgress.origMedia[newSlot];
-        }
-        if (Array.isArray(b.images)) {
-          b.images = b.images.filter(u => u !== sourceUrl && u !== replacedTargetUrl);
-          b.images.push(newUrl);
-        } else {
-          b.images = [newUrl];
-        }
-        if (b.hero === sourceUrl || b.hero === replacedTargetUrl) {
-          b.hero = newUrl;
-          const heroEl = document.getElementById('detailHeroImg');
-          if (heroEl) heroEl.src = newUrl;
-        }
-        if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
-        if (typeof nlgSsotUpsertDrop === 'function') await nlgSsotUpsertDrop(b);
-        if (typeof nlgRenderHeroFilmstrip === 'function') nlgRenderHeroFilmstrip(b);
-        if (typeof nlgRenderAssetDrawer === 'function') await nlgRenderAssetDrawer(b);
-        if (typeof showToast === 'function') showToast(`Moved to [${newSlot}]!`, '✅');
-      } catch (err) {
-        if (typeof showToast === 'function') showToast('Move failed: ' + (err?.message || err), '⚠️');
       }
+      b.pipelineAssets[newSlot] = finalUrl;
+
+      b.assets = b.assets || {};
+      if (oldSlot && isSameSource(b.assets[oldSlot])) delete b.assets[oldSlot];
+      b.assets[newSlot] = finalUrl;
+
+      b.unitProgress = b.unitProgress || {};
+      if (replacedUrl && typeof replacedUrl === 'string' && !isSameSource(replacedUrl)) {
+        if (!Array.isArray(b.unitProgress.deletedMediaIds)) b.unitProgress.deletedMediaIds = [];
+        const replacedBase = replacedUrl.split('?')[0];
+        if (!b.unitProgress.deletedMediaIds.includes(replacedUrl)) b.unitProgress.deletedMediaIds.push(replacedUrl);
+        if (replacedBase && !b.unitProgress.deletedMediaIds.includes(replacedBase)) b.unitProgress.deletedMediaIds.push(replacedBase);
+        if (Array.isArray(b.images)) b.images = b.images.filter(u => u !== replacedUrl && u.split('?')[0] !== replacedBase);
+      }
+      if (b.unitProgress?.origMedia) {
+        delete b.unitProgress.origMedia[oldSlot];
+        delete b.unitProgress.origMedia[newSlot];
+      }
+
+      if (Array.isArray(b.completedSteps)) {
+        if (oldSlot && !b.pipelineAssets[oldSlot]) {
+          b.completedSteps = b.completedSteps.filter(s => s !== `MEDIA_DONE_${oldSlot}`);
+        }
+        if (!b.completedSteps.includes(`MEDIA_DONE_${newSlot}`)) {
+          b.completedSteps.push(`MEDIA_DONE_${newSlot}`);
+        }
+      }
+
+      if (Array.isArray(b.images)) {
+        if (finalUrl !== sourceUrl) {
+          b.images = b.images.filter(u => !isSameSource(u));
+        }
+        if (!b.images.includes(finalUrl)) b.images.push(finalUrl);
+      } else {
+        b.images = [finalUrl];
+      }
+
+      if (newSlot === 'IMG_CARD_F' || newSlot === 'IMG_PKG_F' || newSlot === 'IMG_GLORY' || isSameSource(b.hero) || (replacedUrl && b.hero === replacedUrl)) {
+        b.hero = finalUrl;
+        const heroEl = document.getElementById('detailHeroImg');
+        if (heroEl) heroEl.src = finalUrl;
+      }
+
+      if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+      if (typeof nlgSsotUpsertDrop === 'function') await nlgSsotUpsertDrop(b);
+      if (typeof nlgRenderHeroFilmstrip === 'function') nlgRenderHeroFilmstrip(b);
+      if (typeof renderMasterChecklist === 'function') renderMasterChecklist(b);
+      if (typeof nlgRenderAssetDrawer === 'function') await nlgRenderAssetDrawer(b);
+      if (typeof showToast === 'function') showToast(`Moved photo to [${newSlot}]!`, '✅');
     }
 
     async function nlgRenderAssetDrawer(b) {
@@ -6946,7 +6985,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       // Background live sync from Google Drive batch folder (?feed=assets)
       if (typeof nlgFetchLiveDriveAssetsForBatch === 'function') {
         nlgFetchLiveDriveAssetsForBatch(b).then(updated => {
-          if (updated && currentActiveBatchId === b.id) {
+          if (updated && currentActiveBatchId === b.id && document.activeElement?.tagName !== 'SELECT') {
             nlgRenderAssetDrawer(b);
           }
         });
@@ -7088,7 +7127,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     async function nlgFetchLiveDriveAssetsForBatch(b) {
       if (!b || !b.id) return false;
       const cacheKey = `${b.id}`;
-      if (window.nlgDriveAssetCache && window.nlgDriveAssetCache[cacheKey] === 'fetching') return false;
+      if (window.nlgDriveAssetCache && (window.nlgDriveAssetCache[cacheKey] === 'fetching' || window.nlgDriveAssetCache[cacheKey] === 'synced')) return false;
       window.nlgDriveAssetCache = window.nlgDriveAssetCache || {};
       window.nlgDriveAssetCache[cacheKey] = 'fetching';
 
@@ -7100,10 +7139,19 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           return false;
         }
         if (!b.pipelineAssets) b.pipelineAssets = {};
+        const deletedSet = new Set([
+          ...(Array.isArray(b.unitProgress?.deletedMediaIds) ? b.unitProgress.deletedMediaIds : []),
+          ...(window._nlgDeletedMediaByBatch?.[b.id] ? Array.from(window._nlgDeletedMediaByBatch[b.id]) : [])
+        ].filter(Boolean).map(u => String(u)));
+        const reassignedUrls = new Set(
+          Object.values(b.pipelineAssets).flat().filter(u => typeof u === 'string' && u)
+        );
         let added = 0;
         data.assets.forEach(a => {
           if (!a || !a.url) return;
+          if (deletedSet.has(a.url) || deletedSet.has(String(a.url).split('?')[0])) return;
           const tag = String(a.tag || 'IMG_OTHER').toUpperCase();
+          if (b.pipelineAssets[tag] || reassignedUrls.has(a.url)) return;
           b.pipelineAssets[tag] = a.url;
           if ((tag === 'HERO_SHOT' || tag === 'IMG_LOOSE') && !b.hero) {
             b.hero = a.url;
@@ -12674,9 +12722,15 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           || '';
         if (isSameUrl(b.hero)) b.hero = nextHero;
         if (isSameUrl(b.heroPhoto)) b.heroPhoto = nextHero;
+        const heroEl = document.getElementById('detailHeroImg');
+        if (heroEl) heroEl.src = nextHero;
       }
 
-      // 5. Delete remote file in R2 / Drive via Worker /api/media/delete
+      // 5. Persist immediately to localStorage + Drops Google Sheet
+      if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+      if (typeof nlgSsotUpsertDrop === 'function') await nlgSsotUpsertDrop(b);
+
+      // 6. Fire-and-forget remote file delete in R2 / Drive via Worker /api/media/delete
       let r2Key = '';
       if (typeof baseUrl === 'string' && baseUrl.includes('media.neonllamagarage.com/')) {
         r2Key = baseUrl.split('media.neonllamagarage.com/')[1] || '';
@@ -12684,24 +12738,23 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       if (driveFileId || r2Key) {
         try {
           const workerBase = (typeof AI_API_BASE === 'string' && AI_API_BASE) ? AI_API_BASE.replace(/\/api$/, '') : 'https://neonllamagarage.com';
-          await fetch(`${workerBase}/api/media/delete`, {
+          fetch(`${workerBase}/api/media/delete`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ fileId: driveFileId || undefined, r2Key: r2Key || undefined })
-          });
+          }).catch(e => console.warn('Remote media delete warning:', e));
         } catch (e) {
           console.warn('Remote media delete warning:', e);
         }
       }
 
-      // 6. Persist immediately to localStorage + Drops Google Sheet + re-render
-      if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
-      if (typeof nlgSsotUpsertDrop === 'function') await nlgSsotUpsertDrop(b);
+      // 7. Re-render filmstrip, fleet, checklist, and Matrix immediately
+      if (typeof nlgRenderHeroFilmstrip === 'function') nlgRenderHeroFilmstrip(b);
       if (typeof renderFleetRows === 'function') renderFleetRows();
       if (typeof renderMasterChecklist === 'function') renderMasterChecklist(b);
       await nlgRenderAssetDrawer(b);
       if (typeof showToast === 'function') {
-        showToast(`Deleted photo from [${tag}]`, '🗑');
+        showToast('Photo deleted!', '🗑');
       }
     }
 
