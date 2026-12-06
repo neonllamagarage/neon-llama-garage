@@ -1969,7 +1969,14 @@
             </div>
 
             <!-- Bg Subpanel: Gradient / Solid -->
-            <div id="nlgBgPanelGradient" class="hidden p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2">
+            <div id="nlgBgPanelGradient" class="hidden p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-2.5">
+              <div id="nlgRearGradToneWrap" class="hidden flex items-center justify-between gap-2 pb-2 border-b border-slate-800">
+                <span class="text-[10px] font-mono text-slate-400 uppercase">Back Gradient Text &amp; Panels:</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="nlgRearGradDarkBtn" onclick="nlgSetRearGradTone('dark')" class="px-2.5 py-1 rounded-lg bg-purple-600 text-white font-bold text-[10px] transition">🌑 Gradient Dark</button>
+                  <button type="button" id="nlgRearGradLightBtn" onclick="nlgSetRearGradTone('light')" class="px-2.5 py-1 rounded-lg bg-slate-950 text-slate-300 border border-slate-700 font-bold text-[10px] transition">☀️ Gradient Light</button>
+                </div>
+              </div>
               <div class="flex items-center gap-3 text-[11px] text-slate-300 flex-wrap">
                 <label class="flex items-center gap-1.5 font-bold">
                   <input type="checkbox" id="nlgChkBlankBase" onchange="nlgDrawCard()" class="accent-cyan-400" />
@@ -1979,6 +1986,18 @@
                 <label class="flex items-center gap-1"><input type="checkbox" id="nlgBlankGrad" onchange="nlgEnableGradientBase(); nlgDrawCard()" /> Gradient to</label>
                 <input type="color" id="nlgBlankColor2" value="#ff7a00" oninput="nlgEnableGradientBase(); nlgDrawCard()" class="w-7 h-6 bg-transparent border border-slate-700 rounded" />
                 <label class="flex items-center gap-1"><input type="checkbox" id="nlgChkKeepArt" onchange="nlgDrawCard()" /> Keep AI art (front)</label>
+              </div>
+              <div id="nlgFrontSamplerWrap" class="hidden pt-2 border-t border-slate-800 flex items-start gap-3">
+                <canvas id="nlgFrontColorSampler" width="110" height="152" onclick="nlgPickFrontColor(event)" class="rounded-lg border border-cyan-500/50 bg-black cursor-crosshair shrink-0 shadow" title="Click anywhere on the Front Card to sample its color"></canvas>
+                <div class="flex-1 space-y-2">
+                  <div class="text-[10px] font-mono font-bold text-cyan-300">🎨 MATCH FRONT CARD COLORS</div>
+                  <p class="text-[10px] text-slate-400 leading-snug">Click any spot on the front card preview to sample that exact color into Color 1 or Color 2.</p>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <button type="button" id="nlgSamplerTarget1" onclick="nlgSetSamplerTarget(1)" class="px-2 py-1 rounded bg-cyan-600 text-white font-bold text-[10px]">Pick Color 1</button>
+                    <button type="button" id="nlgSamplerTarget2" onclick="nlgSetSamplerTarget(2)" class="px-2 py-1 rounded bg-slate-950 text-slate-300 border border-slate-700 font-bold text-[10px]">Pick Color 2</button>
+                    <span id="nlgSamplerHex" class="text-[10px] font-mono text-slate-400 ml-1">Ready</span>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -9101,22 +9120,98 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       });
     }
 
+    window.nlgRearGradTone = window.nlgRearGradTone || 'dark';
+    window.nlgSamplerTarget = window.nlgSamplerTarget || 1;
+
+    function nlgSetRearGradTone(tone) {
+      window.nlgRearGradTone = (tone === 'light') ? 'light' : 'dark';
+      const darkBtn = document.getElementById('nlgRearGradDarkBtn');
+      const lightBtn = document.getElementById('nlgRearGradLightBtn');
+      if (darkBtn) darkBtn.className = window.nlgRearGradTone === 'dark'
+        ? 'px-2.5 py-1 rounded-lg bg-purple-600 text-white font-bold text-[10px] transition'
+        : 'px-2.5 py-1 rounded-lg bg-slate-950 text-slate-300 border border-slate-700 font-bold text-[10px] transition';
+      if (lightBtn) lightBtn.className = window.nlgRearGradTone === 'light'
+        ? 'px-2.5 py-1 rounded-lg bg-purple-600 text-white font-bold text-[10px] transition'
+        : 'px-2.5 py-1 rounded-lg bg-slate-950 text-slate-300 border border-slate-700 font-bold text-[10px] transition';
+      nlgSetRearBgMode('gradient');
+    }
+
+    function nlgSetSamplerTarget(idx) {
+      window.nlgSamplerTarget = (idx === 2) ? 2 : 1;
+      const b1 = document.getElementById('nlgSamplerTarget1');
+      const b2 = document.getElementById('nlgSamplerTarget2');
+      if (b1) b1.className = window.nlgSamplerTarget === 1
+        ? 'px-2 py-1 rounded bg-cyan-600 text-white font-bold text-[10px]'
+        : 'px-2 py-1 rounded bg-slate-950 text-slate-300 border border-slate-700 font-bold text-[10px]';
+      if (b2) b2.className = window.nlgSamplerTarget === 2
+        ? 'px-2 py-1 rounded bg-cyan-600 text-white font-bold text-[10px]'
+        : 'px-2 py-1 rounded bg-slate-950 text-slate-300 border border-slate-700 font-bold text-[10px]';
+    }
+
+    function nlgRefreshFrontColorSampler() {
+      const canvas = document.getElementById('nlgFrontColorSampler');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const src = window._nlgFrontPreviewDataUrl || (typeof nlgCardArtImg !== 'undefined' && nlgCardArtImg?.src) || '';
+      if (!src) {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        return;
+      }
+      const im = new Image();
+      if (!src.startsWith('data:')) im.crossOrigin = 'anonymous';
+      im.onload = () => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(im, 0, 0, canvas.width, canvas.height);
+      };
+      im.src = src;
+    }
+
+    function nlgPickFrontColor(event) {
+      const canvas = document.getElementById('nlgFrontColorSampler');
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = Math.max(0, Math.min(canvas.width - 1, Math.floor((event.clientX - rect.left) * (canvas.width / rect.width))));
+      const y = Math.max(0, Math.min(canvas.height - 1, Math.floor((event.clientY - rect.top) * (canvas.height / rect.height))));
+      try {
+        const px = canvas.getContext('2d', { willReadFrequently: true }).getImageData(x, y, 1, 1).data;
+        const hex = '#' + [px[0], px[1], px[2]].map(v => v.toString(16).padStart(2, '0')).join('');
+        const targetId = window.nlgSamplerTarget === 2 ? 'nlgBlankColor2' : 'nlgBlankColor';
+        const inp = document.getElementById(targetId);
+        if (inp) inp.value = hex;
+        const hexEl = document.getElementById('nlgSamplerHex');
+        if (hexEl) {
+          hexEl.innerHTML = `<span class="inline-block w-2.5 h-2.5 rounded-sm border border-white/40 align-middle mr-1" style="background:${hex}"></span>${hex}`;
+        }
+        nlgEnableGradientBase();
+        nlgDrawCard();
+      } catch (e) {
+        if (typeof showToast === 'function') showToast('Could not sample external image (CORS).', '⚠️');
+      }
+    }
+
     function nlgSetRearBgMode(mode) {
       nlgHighlightRearBgTab(mode);
       const gp = document.getElementById('nlgBgPanelGradient');
       if (gp) gp.classList.toggle('hidden', mode !== 'gradient');
+      const toneWrap = document.getElementById('nlgRearGradToneWrap');
+      if (toneWrap) toneWrap.classList.toggle('hidden', mode !== 'gradient');
+      const samplerWrap = document.getElementById('nlgFrontSamplerWrap');
+      if (samplerWrap) samplerWrap.classList.toggle('hidden', mode !== 'gradient');
+      if (mode === 'gradient') nlgRefreshFrontColorSampler();
+
       const chkLight = document.getElementById('nlgChkLightBack');
-      const isLight = mode === 'light';
-      if (isLight) {
+      const isLight = mode === 'light' || (mode === 'gradient' && window.nlgRearGradTone === 'light');
+      if (mode === 'light') {
         if (chkLight) chkLight.checked = true;
         nlgWriteBaseUI({ blank: true, c1: '#ffffff', c2: '#ffffff', grad: false, keepArt: false });
       } else if (mode === 'dark') {
         if (chkLight) chkLight.checked = false;
         nlgWriteBaseUI({ blank: true, c1: '#090c14', c2: '#070a11', grad: false, keepArt: false });
       } else {
-        if (chkLight) chkLight.checked = false;
+        if (chkLight) chkLight.checked = isLight;
         const cur = nlgReadBaseUI();
-        nlgWriteBaseUI({ blank: true, c1: (cur.c1 && cur.c1 !== '#ffffff') ? cur.c1 : '#0b0f19', c2: (cur.c2 && cur.c2 !== '#ffffff') ? cur.c2 : '#ff7a00', grad: true, keepArt: false });
+        nlgWriteBaseUI({ blank: true, c1: (cur.c1 && cur.c1 !== '#ffffff') ? cur.c1 : (isLight ? '#f8fafc' : '#0b0f19'), c2: (cur.c2 && cur.c2 !== '#ffffff') ? cur.c2 : '#ff7a00', grad: true, keepArt: false });
       }
       // Re-tint existing Back text & panel layers so switching Light <-> Dark never washes out text
       nlgEnsureLayersLoaded();
@@ -9157,6 +9252,12 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     }
 
     function nlgSetCardSide(side) {
+      if (nlgCardSide === 'front' && side === 'back') {
+        try {
+          const frontCanvas = document.getElementById('nlgCardCanvas');
+          if (frontCanvas) window._nlgFrontPreviewDataUrl = frontCanvas.toDataURL('image/png');
+        } catch (_) {}
+      }
       nlgEnsureLayersLoaded();
       nlgBaseStore[nlgCardSide] = nlgReadBaseUI();
       nlgCardSide = side;
@@ -9167,6 +9268,12 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         f.className = side === 'front' ? 'px-3 py-1.5 rounded-lg bg-pink-600 text-white font-orbitron font-black text-[11px] transition' : 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white font-orbitron font-black text-[11px] transition';
         b.className = side === 'back' ? 'px-3 py-1.5 rounded-lg bg-pink-600 text-white font-orbitron font-black text-[11px] transition' : 'px-3 py-1.5 rounded-lg text-slate-300 hover:text-white font-orbitron font-black text-[11px] transition';
       }
+      const toneWrap = document.getElementById('nlgRearGradToneWrap');
+      if (toneWrap && side !== 'back') toneWrap.classList.add('hidden');
+      const samplerWrap = document.getElementById('nlgFrontSamplerWrap');
+      if (samplerWrap) samplerWrap.classList.toggle('hidden', side !== 'back');
+      if (side === 'back') nlgRefreshFrontColorSampler();
+
       nlgSelLayerId = null;
       nlgEnsureEditableElements(side);
       nlgSyncBgTabsForSide(side);
