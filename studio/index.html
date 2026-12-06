@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.24.3</title>
+  <title>Neon Llama Garage — Master Workshop v3.24.4</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -136,7 +136,7 @@
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.24.3 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.24.4 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -166,7 +166,7 @@
         <div>
           <div class="font-orbitron font-black text-white text-base tracking-wider flex items-center gap-2 flex-wrap">
             <span>NEON LLAMA</span> <span class="text-[var(--neon-cyan)] glow-cyan">WORKSHOP</span>
-            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.24.3 UNIVERSAL WIZARD</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.24.4 UNIVERSAL WIZARD</span>
             <button onclick="forceHardRefresh()" class="text-[10px] font-mono text-slate-400 hover:text-white underline cursor-pointer" title="Bypass browser cache">🔄 Clear Cache</button>
           </div>
           <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
@@ -9299,10 +9299,11 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         return;
       }
       const img = new Image();
-      img.onload = () => {
+      img.onload = async () => {
         nlgCardArtImg = img;
         if (status) status.innerText = '✓ Text-free card art generated & locked onto canvas!';
         nlgDrawCard();
+        await nlgPersistCardBgAsDefaultHero(nlgCardArtImg.src);
       };
       img.src = res.image;
     }
@@ -11849,6 +11850,39 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       im.src = src;
     }
 
+    async function nlgPersistCardBgAsDefaultHero(dataUrl) {
+      if (!dataUrl) return;
+      const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
+      if (!b) return;
+
+      let finalUrl = dataUrl;
+      if (String(dataUrl).startsWith('data:') && typeof nlgPushAssetToDrive === 'function') {
+        try {
+          const up = await nlgPushAssetToDrive(b, 'ART_CARD', dataUrl);
+          if (up && up.success && up.url) finalUrl = up.url;
+        } catch (_) {}
+      }
+
+      b.cardArtDataUrl = finalUrl;
+      b.hero = finalUrl;
+      b.heroPhoto = finalUrl;
+      if (!b.pipelineAssets) b.pipelineAssets = {};
+      if (!b.assets) b.assets = {};
+      b.pipelineAssets.ART_CARD = finalUrl;
+      b.assets.ART_CARD = finalUrl;
+
+      const detailImg = document.getElementById('detailHeroImg');
+      if (detailImg) detailImg.src = finalUrl;
+
+      if (typeof nlgSaveCarState === 'function') {
+        await nlgSaveCarState({ cardArtDataUrl: finalUrl, heroPhotoDataUrl: finalUrl, steps: { heroVerified: true } });
+      }
+      if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+      if (typeof nlgSsotUpsertDrop === 'function') await nlgSsotUpsertDrop(b);
+      if (typeof renderFleetRows === 'function') renderFleetRows();
+      if (typeof nlgRenderHeroFilmstrip === 'function') nlgRenderHeroFilmstrip(b);
+    }
+
     function nlgHandleBgImageUpload(input) {
       if (!input.files || !input.files[0]) return;
       const reader = new FileReader();
@@ -11856,11 +11890,11 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         const chk = document.getElementById('nlgChkBlankBase');
         if (chk) chk.checked = false;
         const im = new Image();
-        im.onload = () => {
+        im.onload = async () => {
           nlgCardArtImg = im;
           nlgDrawCard();
-          nlgSaveCarState({ cardArtDataUrl: e.target.result });
-          if (typeof showToast === 'function') showToast('Custom background uploaded!', '📤');
+          await nlgPersistCardBgAsDefaultHero(e.target.result);
+          if (typeof showToast === 'function') showToast('Card Art Background saved to Drive & set as Hero!', '📤');
         };
         im.src = e.target.result;
       };
@@ -14361,7 +14395,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       }
     };
 
-    window.nlgSyncPhotosToEbay = async function nlgSyncPhotosToEbay(includeHtml = false) {
+    window.nlgSyncPhotosToEbay = async function nlgSyncPhotosToEbay(includeDetails = false) {
       const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === _pkgDeployCtx.batchId) : null;
       if (!b) return;
       const target = _pkgDeployCtx.target || 'card';
@@ -14373,13 +14407,14 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         .filter(Boolean);
       if (checkedUrls.length === 0) return alert('Check at least 1 photo to sync.');
 
-      const descVal = includeHtml ? (document.getElementById('pkgDeployDesc')?.value || '').trim() : undefined;
+      const descVal = includeDetails ? (document.getElementById('pkgDeployDesc')?.value || '').trim() : undefined;
+      const titleVal = includeDetails ? (document.getElementById('pkgDeployTitle')?.value || '').trim().slice(0, 80) : undefined;
       const statusBanner = document.getElementById('pkgDeployStatusBanner');
       if (statusBanner) {
         statusBanner.classList.remove('hidden');
         statusBanner.className = 'rounded-lg p-2.5 text-xs font-mono bg-slate-900 border border-cyan-500/40 text-cyan-300';
-        statusBanner.innerText = includeHtml
-          ? `🔄 Syncing ${checkedUrls.length} photo(s) + updated HTML to live eBay #${itemId}...`
+        statusBanner.innerText = includeDetails
+          ? `🔄 Syncing ${checkedUrls.length} photo(s) + HTML + Title to live eBay #${itemId}...`
           : `🔄 Syncing ${checkedUrls.length} photo(s) to live eBay #${itemId} (preserving watchers/history)...`;
       }
 
@@ -14393,16 +14428,19 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             target,
             itemId,
             imageUrls: checkedUrls,
-            descriptionHtml: descVal
+            descriptionHtml: descVal,
+            title: titleVal
           })
         });
         const data = await res.json();
         if (!res.ok || !data.ok) throw new Error(data.error || 'Sync failed');
         if (statusBanner) {
           statusBanner.className = 'rounded-lg p-2.5 text-xs font-mono bg-emerald-950/80 border border-emerald-500/50 text-emerald-300';
-          statusBanner.innerHTML = `✅ Synced ${data.photoCount} photo(s)${data.updatedHtml ? ' + HTML' : ''} to eBay! <a href="${data.ebayUrl}" target="_blank" class="underline font-bold ml-1">View Listing ↗</a>`;
+          statusBanner.innerHTML = `✅ Synced ${data.photoCount} photo(s)${data.updatedHtml ? ' + HTML' : ''}${data.updatedTitle ? ' + Title' : ''} to eBay! <a href="${data.ebayUrl}" target="_blank" class="underline font-bold ml-1">View Listing ↗</a>`;
         }
-        if (typeof showToast === 'function') showToast(`Synced ${data.photoCount} photo(s) to eBay!`, '🔄');
+        if (typeof showToast === 'function') {
+          showToast(includeDetails ? `Synced ${data.photoCount} photo(s) + HTML + Title to eBay!` : `Synced ${data.photoCount} photo(s) to eBay!`, '🔄');
+        }
       } catch (err) {
         if (statusBanner) {
           statusBanner.className = 'rounded-lg p-2.5 text-xs font-mono bg-rose-950/80 border border-rose-500/50 text-rose-300';
@@ -14490,7 +14528,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
         <button type="button" onclick="document.getElementById('pkgDeployModal').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-orbitron font-bold text-xs">Cancel</button>
         <button type="button" id="btnPkgSyncPhotosOnly" onclick="window.nlgSyncPhotosToEbay(false)" class="hidden px-3 py-2 rounded-lg bg-cyan-950/80 hover:bg-cyan-800 border border-cyan-500/50 text-cyan-200 font-orbitron font-bold text-xs">🔄 Sync Photos Only</button>
-        <button type="button" id="btnPkgSyncPhotosAndHtml" onclick="window.nlgSyncPhotosToEbay(true)" class="hidden px-3 py-2 rounded-lg bg-purple-950/80 hover:bg-purple-800 border border-purple-500/50 text-purple-200 font-orbitron font-bold text-xs">🔄 Sync Photos + HTML</button>
+        <button type="button" id="btnPkgSyncPhotosAndHtml" onclick="window.nlgSyncPhotosToEbay(true)" class="hidden px-3 py-2 rounded-lg bg-purple-950/80 hover:bg-purple-800 border border-purple-500/50 text-purple-200 font-orbitron font-bold text-xs">🔄 Sync Photos + HTML + Title</button>
         <button type="button" onclick="window.nlgSubmitPkgDeployModal(true)" class="px-4 py-2 rounded-lg bg-amber-600/20 hover:bg-amber-600/40 border border-amber-500/50 text-amber-300 font-orbitron font-bold text-xs">🔍 Validate (Dry Run)</button>
         <button type="button" onclick="window.nlgSubmitPkgDeployModal(false)" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-orbitron font-black text-xs shadow-lg">🚀 Confirm &amp; Publish Live</button>
       </div>

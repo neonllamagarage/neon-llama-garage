@@ -702,6 +702,7 @@ export default {
         const target = body.target === "car" ? "car" : "card";
         const rawUrls = Array.isArray(body.imageUrls) ? body.imageUrls : [];
         const descriptionHtml = typeof body.descriptionHtml === "string" && body.descriptionHtml.trim() ? body.descriptionHtml.trim() : null;
+        const titleVal = typeof body.title === "string" && body.title.trim() ? body.title.trim().slice(0, 80) : null;
 
         if (!dropId) return jsonResp({ ok: false, success: false, error: "Missing dropId" }, 400);
         if (rawUrls.length === 0) return jsonResp({ ok: false, success: false, error: "Select at least 1 photo to sync." }, 400);
@@ -750,9 +751,11 @@ export default {
           return jsonResp({ ok: false, success: false, error: "No valid HTTPS image URLs available to push." }, 400);
         }
 
+        const titleXml = titleVal ? `<Title>${xmlEscape(titleVal)}</Title>` : "";
         const descXml = descriptionHtml ? `<Description><![CDATA[${descriptionHtml}]]></Description>` : "";
         const reviseXml = `<Item>
         <ItemID>${xmlEscape(itemId)}</ItemID>
+        ${titleXml}
         ${descXml}
         <PictureDetails>${gallery.map((u) => `<PictureURL>${xmlEscape(u)}</PictureURL>`).join("")}</PictureDetails>
       </Item>`;
@@ -772,6 +775,7 @@ export default {
           ebayUrl: `https://www.ebay.com/itm/${itemId}`,
           photoCount: gallery.length,
           updatedHtml: Boolean(descriptionHtml),
+          updatedTitle: Boolean(titleVal),
           warnings: resObj.warnings || [],
         });
       } catch (err) {
