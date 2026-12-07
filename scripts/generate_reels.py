@@ -6,20 +6,28 @@ Automated 4-Reel Production Video Pipeline for Neon Llama Garage.
    from NLG_WORKER_URL (/api/storefront-feed?scope=studio) with env var overrides.
 2. Downloads raw video clips & hero photos from the car's Google Drive folder,
    plus intro.mp4, outro.mp4, and phase-specific MP3 tracks from NLG_Reel_Assets.
-3. Calls Gemini (with deterministic fallback) to plan punchy cut lists for:
+3. Calls Gemini (with 429/5xx retry + deterministic fallback) to plan punchy cut lists for:
    VID_TEASER (~10s), VID_PROCESS (~12s), VID_REVEAL (~12s), VID_LAUNCH (~16s).
-4. Renders crisp 1080x1920 30fps H.264 + AAC reels with:
-   - intro.mp4 -> 1.8x-2.3x sped-up clips w/ quick xfade transitions -> outro.mp4
-   - Phase-matched audio trimmed past leading silence, loudnorm, 0.5s fade-out
-   - Safe-zone padded, bold all-caps dark pill text overlays with staggered timing
-5. Uploads all 4 .mp4 files back to Google Drive (updating in place if existing)
-   and Cloudflare R2, then syncs the reel URLs back to Studio via NLG_WORKER_URL.
+4. Renders crisp 1080x1920 30fps H.264 + 44100Hz stereo AAC reels with:
+   - Shifted intro/outro loop seam so every reel opens on the full centered Neon Llama
+     Garage sign + wink before punching into the hyperspace tunnel, and loops seamlessly
+   - 1.8x-2.3x sped-up normalized clips w/ quick xfade transitions
+   - Beat-aligned synthwave audio synced to the tunnel-to-car smash cut, loudnorm,
+     0.15s fade-in, and smooth 0.7s log fade-out
+   - Orbitron + Rajdhani cyberpunk HUD lower-third overlays (0x07090e@0.82 pill,
+     neon pink/cyan accent bars, social-safe lower-third zone, 0.20s alpha fade in/out)
+5. Uploads all 4 .mp4 files back to Google Drive (non-fatal on SA quota) and
+   Cloudflare R2 (with HTTP 200 verification & Worker R2 bridge fallback),
+   then syncs the reel URLs back to Studio via NLG_WORKER_URL.
 """
 import json
+import math
 import os
 import re
+import struct
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 import boto3
@@ -41,7 +49,15 @@ PHASE_AUDIO_PREFS = {
     "VID_LAUNCH": ["launch soundtrack", "launch_soundtrack", "launch"],
 }
 
-# Target body durations (excluding ~1.45s intro and ~2.05s outro)
+# Verified beat-drop timestamps (seconds) for known NLG synthwave tracks
+TRACK_DROP_SECONDS = {
+    "under_full_torque": 8.0,
+    "gravity_override": 16.0,
+    "launch soundtrack": 2.0,
+    "launch_soundtrack": 2.0,
+}
+
+# Target body durations (excluding ~3.53s combined shifted intro + outro)
 PHASE_CONFIG = {
     "VID_TEASER": {
         "target_body_dur": 7.0,   # ~10s total
@@ -80,19 +96,46 @@ PHASE_TO_WORKER_KEY = {
     "VID_LAUNCH": "launchVideoUrl",
 }
 
+# Neon Llama Garage HUD palette
+HUD_BG_COLOR = "0x07090e@0.82"
+NEON_PINK = "0xff107a"
+NEON_CYAN = "0x00f0ff"
+HUD_FADE_SEC = 0.20
 
-def find_bold_font() -> str:
+# Intro/outro loop seam shift:
+# In the 2.067s outro.mp4, the full centered Neon Llama Garage sign glows from 0.50s-1.60s
+# with the llama wink at 1.25s-1.35s, then punches into the hyperspace tunnel at 1.65s-2.067s.
+# Slicing at 1.18s moves the last ~0.89s (centered sign + wink + tunnel punch-in) onto the
+# front of intro.mp4 (shifting >=0.5s earlier than the old tunnel cutoff) while trimming
+# outro.mp4 to [0.00s..1.18s] so the reel loops frame-accurately with zero double-play.
+OUTRO_WINK_CUT_SEC = 1.18
+MIN_LOOP_SHIFT_SEC = 0.50
+
+
+def find_brand_fonts() -> tuple[str, str]:
+    """Return (primary_font, secondary_font) preferring bundled Orbitron + Rajdhani .ttf files."""
     repo_root = Path(__file__).resolve().parent.parent
-    candidates = [
+    primary_candidates = [
+        repo_root / "assets" / "fonts" / "Orbitron-Black.ttf",
+        repo_root / "assets" / "fonts" / "Orbitron-ExtraBold.ttf",
         repo_root / "scripts" / "fonts" / "Montserrat-ExtraBold.ttf",
         Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
         Path("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
         Path("/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"),
     ]
-    for p in candidates:
-        if p.exists():
-            return str(p)
-    raise RuntimeError("No bold sans-serif .ttf font found for FFmpeg drawtext")
+    secondary_candidates = [
+        repo_root / "assets" / "fonts" / "Rajdhani-Bold.ttf",
+        repo_root / "assets" / "fonts" / "Orbitron-ExtraBold.ttf",
+        repo_root / "scripts" / "fonts" / "Montserrat-ExtraBold.ttf",
+        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+        Path("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
+        Path("/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"),
+    ]
+    primary = next((str(p) for p in primary_candidates if p.exists()), "")
+    secondary = next((str(p) for p in secondary_candidates if p.exists()), primary)
+    if not primary:
+        raise RuntimeError("No bold .ttf font found for FFmpeg drawtext")
+    return primary, secondary
 
 
 def run_cmd(cmd: list[str], capture: bool = False) -> subprocess.CompletedProcess:
@@ -150,6 +193,8 @@ def list_folder_files(drive, folder_id: str) -> list[dict]:
                 fields="nextPageToken, files(id, name, mimeType, size)",
                 pageSize=200,
                 pageToken=page_token,
+                supportsAllDrives=True,
+                includeItemsFromAllDrives=True,
             )
             .execute()
         )
@@ -161,7 +206,7 @@ def list_folder_files(drive, folder_id: str) -> list[dict]:
 
 
 def download_file(drive, file_id: str, dest_path: Path):
-    request = drive.files().get_media(fileId=file_id)
+    request = drive.files().get_media(fileId=file_id, supportsAllDrives=True)
     with open(dest_path, "wb") as fh:
         downloader = MediaIoBaseDownload(fh, request)
         done = False
@@ -228,15 +273,16 @@ def fetch_batch_metadata(worker_url: str, batch_id: str) -> dict:
     return {}
 
 
-def sync_reels_to_worker(worker_url: str, batch_id: str, results: dict, folder_id: str):
+def sync_reels_to_worker(worker_url: str, batch_id: str, results: dict, folder_id: str) -> bool:
     if not worker_url:
-        return
+        return False
     try:
         base = worker_url.rstrip("/")
         resp = requests.get(f"{base}/api/storefront-feed?scope=studio", timeout=20)
         resp.raise_for_status()
         batches = resp.json().get("batches", [])
         updated = False
+        synced_count = 0
         for b in batches:
             if str(b.get("id", "")).strip().upper() == batch_id.strip().upper():
                 pa = b.get("pipelineAssets")
@@ -247,6 +293,7 @@ def sync_reels_to_worker(worker_url: str, batch_id: str, results: dict, folder_i
                     if url:
                         b[PHASE_TO_WORKER_KEY[phase]] = url
                         pa[phase] = [url]
+                        synced_count += 1
                 if folder_id and not b.get("driveFolderId"):
                     b["driveFolderId"] = folder_id
                 updated = True
@@ -258,11 +305,13 @@ def sync_reels_to_worker(worker_url: str, batch_id: str, results: dict, folder_i
                 timeout=25,
             )
             sync_resp.raise_for_status()
-            print(f"[info] Synced 4 reel URLs for {batch_id} to Worker SSoT.")
-        else:
-            print(f"[warn] Batch {batch_id} not found in Worker SSoT; skipping sync.")
+            print(f"[info] Synced {synced_count} reel URL(s) for {batch_id} to Worker SSoT.")
+            return True
+        print(f"[warn] Batch {batch_id} not found in Worker SSoT; skipping sync.")
+        return False
     except Exception as exc:
         print(f"[warn] Worker sync failed (non-fatal): {exc}")
+        return False
 
 
 def is_usable_source_media(name: str, mime: str) -> bool:
@@ -356,7 +405,6 @@ def build_fallback_cut_list(media_info: list[dict], chase_qty: int) -> dict:
                 if m["name"] not in used:
                     chosen.append(m)
                     used.add(m["name"])
-        # If still short (very few files in folder), cycle through pool
         idx = 0
         while len(chosen) < count:
             chosen.append(pool_vid[idx % len(pool_vid)])
@@ -386,11 +434,9 @@ def build_fallback_cut_list(media_info: list[dict], chase_qty: int) -> dict:
     # VID_LAUNCH: loose car motion -> Chase highlight (if chase_qty > 0) -> packaged cardback hero
     launch_items = []
     used_l = set()
-    # 2 loose car motion clips
     for m in choose(b["car_motion"], 2):
         launch_items.append(m)
         used_l.add(m["name"])
-    # 1 chase highlight if chase_qty > 0 and available
     if chase_qty > 0 and b["chase"]:
         launch_items.append(b["chase"][0])
         used_l.add(b["chase"][0]["name"])
@@ -398,7 +444,6 @@ def build_fallback_cut_list(media_info: list[dict], chase_qty: int) -> dict:
         for m in choose(b["detail"] + b["all_videos"], 1, used_l):
             launch_items.append(m)
             used_l.add(m["name"])
-    # 2 packaged cardback hero shots
     pkg_pool = b["pkg_video"] + b["turntable"] + b["pkg_image"]
     for m in choose(pkg_pool, 2, used_l):
         launch_items.append(m)
@@ -411,6 +456,26 @@ def build_fallback_cut_list(media_info: list[dict], chase_qty: int) -> dict:
     return plan
 
 
+def _extract_json_object(raw_text: str) -> dict:
+    """Parse JSON from Gemini output even if wrapped in markdown fences or prose."""
+    cleaned = raw_text.strip()
+    cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+    cleaned = re.sub(r"\s*```$", "", cleaned)
+    try:
+        parsed = json.loads(cleaned)
+        if isinstance(parsed, dict):
+            return parsed
+    except Exception:
+        pass
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+    if start != -1 and end > start:
+        parsed = json.loads(cleaned[start : end + 1])
+        if isinstance(parsed, dict):
+            return parsed
+    raise ValueError("Gemini response did not contain a valid JSON object")
+
+
 def generate_cut_list(
     batch_id: str,
     model: str,
@@ -418,7 +483,7 @@ def generate_cut_list(
     chase_qty: int,
     media_info: list[dict],
 ) -> dict:
-    """Ask Gemini for an editorial cut list, then validate & merge with fallback safety."""
+    """Ask Gemini for an editorial cut list with 429/5xx retry + deterministic fallback safety."""
     fallback = build_fallback_cut_list(media_info, chase_qty)
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
@@ -447,19 +512,36 @@ Editorial rules:
 - VID_LAUNCH: 5 clips sequenced as: (1-2) loose car motion, (3) Chase highlight clip if Chase_Qty > 0 else detail clip, (4-5) packaged cardback turntable/hero shots; out_duration ~2.5-2.8s each, speed 1.9-2.2.
 Return ONLY raw JSON (no markdown fences).
 """
-    try:
-        resp = requests.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}",
-            json={"contents": [{"parts": [{"text": prompt}]}]},
-            timeout=60,
-        )
-        resp.raise_for_status()
-        text = resp.json()["candidates"][0]["content"]["parts"][0]["text"].strip()
-        text = re.sub(r"^```(?:json)?\s*", "", text)
-        text = re.sub(r"\s*```$", "", text)
-        ai_plan = json.loads(text)
-    except Exception as exc:
-        print(f"[warn] Gemini cut list failed ({exc}); using deterministic fallback.")
+    ai_plan = None
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+    payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"responseMimeType": "application/json"},
+    }
+    for attempt in range(1, 4):
+        try:
+            resp = requests.post(url, json=payload, timeout=60)
+            if resp.status_code in (429, 500, 502, 503, 504):
+                wait_s = 2 ** attempt
+                print(f"[warn] Gemini HTTP {resp.status_code} on attempt {attempt}/3; retrying in {wait_s}s...")
+                time.sleep(wait_s)
+                continue
+            resp.raise_for_status()
+            data = resp.json()
+            text = data["candidates"][0]["content"]["parts"][0]["text"]
+            ai_plan = _extract_json_object(text)
+            break
+        except Exception as exc:
+            if attempt < 3:
+                wait_s = 2 ** attempt
+                print(f"[warn] Gemini attempt {attempt}/3 failed ({exc}); retrying in {wait_s}s...")
+                time.sleep(wait_s)
+            else:
+                print(f"[warn] Gemini cut list failed after 3 attempts ({exc}); using deterministic fallback.")
+                return fallback
+
+    if not isinstance(ai_plan, dict):
+        print("[warn] Gemini cut list returned no valid plan; using deterministic fallback.")
         return fallback
 
     # Validate every clip from Gemini against actual files & probed durations
@@ -470,13 +552,18 @@ Return ONLY raw JSON (no markdown fences).
         raw_clips = (ai_plan.get(phase) or {}).get("clips") or []
         good_clips = []
         for c in raw_clips:
-            fname = c.get("file", "")
+            if not isinstance(c, dict):
+                continue
+            fname = str(c.get("file", ""))
             if fname not in by_name:
                 continue
             item = by_name[fname]
-            out_dur = max(1.2, min(4.0, float(c.get("out_duration", 2.2))))
-            speed = 1.0 if item["type"] == "image" else max(1.8, min(2.3, float(c.get("speed", cfg["speed"]))))
-            start = max(0.0, float(c.get("start", 0.0)))
+            try:
+                out_dur = max(1.2, min(4.0, float(c.get("out_duration", 2.2))))
+                speed = 1.0 if item["type"] == "image" else max(1.8, min(2.3, float(c.get("speed", cfg["speed"]))))
+                start = max(0.0, float(c.get("start", 0.0)))
+            except Exception:
+                continue
             if item["type"] == "video":
                 src_dur = max(item["duration"], 1.0)
                 raw_needed = out_dur * speed
@@ -508,8 +595,142 @@ def resolve_phase_audio(phase: str, audio_files: dict[str, Path]) -> Path | None
         for name_low, path in audio_files.items():
             if key_sub in name_low:
                 return path
-    # Fallback to any available audio track
     return next(iter(audio_files.values()), None)
+
+
+def detect_track_drop_sec(music_path: Path) -> float:
+    """Find the musical downbeat/drop timestamp in seconds for a synthwave track."""
+    name_low = music_path.name.lower()
+    for key_sub, drop_s in TRACK_DROP_SECONDS.items():
+        if key_sub in name_low:
+            return drop_s
+    # Dynamic RMS energy scan over first 30s (0.5s windows) for any new track
+    try:
+        raw = subprocess.check_output(
+            ["ffmpeg", "-v", "error", "-i", str(music_path), "-t", "30", "-ac", "1", "-ar", "10000", "-f", "s16le", "-"],
+            stderr=subprocess.DEVNULL,
+        )
+        samples = struct.unpack(f"<{len(raw) // 2}h", raw)
+        win = 5000  # 0.5s
+        dbs = []
+        for i in range(0, len(samples) - win, win):
+            chunk = samples[i : i + win]
+            rms = math.sqrt(sum(s * s for s in chunk) / win)
+            db = 20.0 * math.log10(max(rms, 1e-6) / 32768.0)
+            dbs.append((i / 10000.0, db))
+        if dbs:
+            peak_db = max(db for _, db in dbs)
+            threshold = peak_db - 3.5
+            for sec, db in dbs:
+                if sec >= 1.5 and db >= threshold:
+                    return sec
+    except Exception as exc:
+        print(f"[warn] Dynamic beat drop scan failed for {music_path.name}: {exc}")
+    return 0.0
+
+
+def compute_audio_start_offset(music_path: Path, body_start: float, total_dur: float) -> float:
+    """Align the track's beat drop with the tunnel-to-car smash cut (`body_start`)."""
+    track_dur = ffprobe_duration(music_path)
+    drop_sec = detect_track_drop_sec(music_path)
+    desired_start = max(0.0, drop_sec - body_start)
+    if track_dur > 0 and desired_start + total_dur > track_dur - 0.5:
+        desired_start = max(0.0, track_dur - total_dur - 0.5)
+    return round(desired_start, 3)
+
+
+def prepare_shifted_loop_segments(
+    work_dir: Path,
+    intro_path: Path | None,
+    outro_path: Path | None,
+) -> tuple[Path | None, Path | None]:
+    """
+    Shift the intro/outro loop seam earlier so every reel opens on the full, centered
+    Neon Llama Garage sign + wink before punching into the hyperspace tunnel, and align
+    the outro tail to the exact same boundary for a seamless loop.
+    """
+    has_intro = bool(intro_path and intro_path.exists() and ffprobe_duration(intro_path) > 0.3)
+    has_outro = bool(outro_path and outro_path.exists() and ffprobe_duration(outro_path) > 0.3)
+
+    if not has_intro and not has_outro:
+        return None, None
+
+    norm_vf = (
+        "scale=1080:1920:force_original_aspect_ratio=increase,"
+        "crop=1080:1920,fps=30,setsar=1,format=yuv420p"
+    )
+
+    if has_intro and has_outro:
+        outro_dur = ffprobe_duration(outro_path)
+        intro_dur = ffprobe_duration(intro_path)
+        # Cut outro at OUTRO_WINK_CUT_SEC (~1.18s) so we move at least 0.5s (actually ~0.89s)
+        # of the centered sign + wink + tunnel punch-in to the start of intro.mp4.
+        cut_sec = min(OUTRO_WINK_CUT_SEC, max(0.5, outro_dur - MIN_LOOP_SHIFT_SEC))
+        if outro_dur - cut_sec >= 0.35 and cut_sec >= 0.45:
+            shifted_intro = work_dir / "shifted_intro.mp4"
+            shifted_outro = work_dir / "shifted_outro.mp4"
+
+            # Shifted intro = outro[cut_sec..end] + intro[0..end]
+            run_cmd(
+                [
+                    "ffmpeg", "-y", "-v", "error",
+                    "-ss", f"{cut_sec:.3f}", "-i", str(outro_path),
+                    "-i", str(intro_path),
+                    "-filter_complex",
+                    f"[0:v]{norm_vf},setpts=PTS-STARTPTS[v0];"
+                    f"[1:v]{norm_vf},setpts=PTS-STARTPTS[v1];"
+                    f"[v0][v1]concat=n=2:v=1:a=0[vout]",
+                    "-map", "[vout]",
+                    "-r", "30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17",
+                    "-pix_fmt", "yuv420p", "-an",
+                    str(shifted_intro),
+                ]
+            )
+
+            # Shifted outro = outro[0..cut_sec]
+            run_cmd(
+                [
+                    "ffmpeg", "-y", "-v", "error",
+                    "-i", str(outro_path),
+                    "-t", f"{cut_sec:.3f}",
+                    "-vf", f"{norm_vf},setpts=PTS-STARTPTS",
+                    "-r", "30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17",
+                    "-pix_fmt", "yuv420p", "-an",
+                    str(shifted_outro),
+                ]
+            )
+            print(
+                f"[info] Shifted loop seam earlier by {outro_dur - cut_sec:.2f}s "
+                f"(cut={cut_sec:.2f}s): intro={ffprobe_duration(shifted_intro):.2f}s "
+                f"(was {intro_dur:.2f}s), outro={ffprobe_duration(shifted_outro):.2f}s "
+                f"(was {outro_dur:.2f}s)"
+            )
+            return shifted_intro, shifted_outro
+
+    # Fallback: normalize whichever of intro/outro is present
+    norm_intro = None
+    norm_outro = None
+    if has_intro:
+        norm_intro = work_dir / "norm_intro.mp4"
+        run_cmd(
+            [
+                "ffmpeg", "-y", "-v", "error", "-i", str(intro_path),
+                "-vf", f"{norm_vf},setpts=PTS-STARTPTS",
+                "-r", "30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17",
+                "-pix_fmt", "yuv420p", "-an", str(norm_intro),
+            ]
+        )
+    if has_outro:
+        norm_outro = work_dir / "norm_outro.mp4"
+        run_cmd(
+            [
+                "ffmpeg", "-y", "-v", "error", "-i", str(outro_path),
+                "-vf", f"{norm_vf},setpts=PTS-STARTPTS",
+                "-r", "30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "17",
+                "-pix_fmt", "yuv420p", "-an", str(norm_outro),
+            ]
+        )
+    return norm_intro, norm_outro
 
 
 def render_segment(src: Path, dest: Path, start: float, out_dur: float, speed: float):
@@ -517,7 +738,6 @@ def render_segment(src: Path, dest: Path, start: float, out_dur: float, speed: f
     is_image = src.suffix.lower() in IMAGE_EXTS
     if is_image:
         frames = max(1, int(round(out_dur * 30)))
-        # Subtle smooth Ken Burns zoom-in for still hero images
         vf = (
             "scale=1200:2134:force_original_aspect_ratio=increase,"
             "crop=1200:2134,"
@@ -586,93 +806,138 @@ def build_overlay_specs(
     qty: int,
 ) -> list[dict]:
     """
-    Build staggered, safe-zone-padded overlay callouts for each reel phase.
-    Safe vertical zone for IG/TikTok/YT Shorts: y in [280, 1420], centered horizontally.
+    Build Neon Llama Garage Cyberpunk HUD lower-third callouts for each reel phase.
+    Placed in the social-safe lower-third zone (y=h*0.72 to h*0.78 -> y=1382..1498 on 1080x1920)
+    so overlays never block center hero car framing or Reels/Shorts/TikTok bottom UI.
     """
     m_txt = (model or "CUSTOM CASTING").strip().upper()
-    t_txt = f"//{(theme or 'NEON LLAMA').strip().upper()}"
+    t_txt = f"// {(theme or 'NEON LLAMA').strip().upper()}"
     b_dur = max(1.0, body_end - body_start)
 
     overlays = []
+    # Social-safe lower-third anchors (1080x1920):
+    # h * 0.722 = 1386, h * 0.778 = 1494
+    PRIMARY_Y = 1384
+    SECONDARY_Y = 1486
 
-    def add_pair(
+    def add_hud_card(
         t0: float,
         t1: float,
         line1: str,
         line2: str | None = None,
-        y_base: int = 1220,
-        accent_color: str = "0x00F0FF",
-        primary_color: str = "white",
+        accent1: str = NEON_PINK,
+        accent2: str = NEON_CYAN,
+        color1: str = "white",
+        color2: str = NEON_CYAN,
     ):
         t0 = max(body_start, t0)
         t1 = min(body_end, t1)
-        if t1 <= t0 + 0.15:
+        if t1 <= t0 + 0.25:
             return
-        fs1 = 64 if len(line1) <= 16 else (54 if len(line1) <= 22 else 46)
+        txt1 = line1.strip().upper()
+        fs1 = 56 if len(txt1) <= 14 else (48 if len(txt1) <= 20 else 40)
         overlays.append(
             {
-                "text": line1,
+                "text": txt1,
                 "start": t0,
                 "end": t1,
-                "y": y_base,
+                "y": PRIMARY_Y if line2 else 1420,
                 "fontsize": fs1,
-                "color": primary_color,
-                "boxcolor": "black@0.82",
-                "boxborderw": 24,
+                "color": color1,
+                "boxcolor": HUD_BG_COLOR,
+                "boxborderw": 22,
+                "accent_color": accent1,
+                "font_role": "primary",
             }
         )
         if line2:
-            fs2 = 46 if len(line2) <= 20 else (38 if len(line2) <= 28 else 32)
+            txt2 = line2.strip().upper()
+            fs2 = 44 if len(txt2) <= 18 else (38 if len(txt2) <= 26 else 32)
             overlays.append(
                 {
-                    "text": line2,
+                    "text": txt2,
                     "start": t0,
                     "end": t1,
-                    "y": y_base + fs1 + 42,
+                    "y": SECONDARY_Y,
                     "fontsize": fs2,
-                    "color": accent_color,
-                    "boxcolor": "black@0.82",
+                    "color": color2,
+                    "boxcolor": HUD_BG_COLOR,
                     "boxborderw": 18,
+                    "accent_color": accent2,
+                    "font_role": "secondary",
                 }
             )
 
     if phase == "VID_TEASER":
-        # Fast car cuts first half -> [MODEL] + //[THEME] in second half
-        add_pair(body_start + b_dur * 0.48, body_end, m_txt, t_txt, y_base=1210)
+        # Fast car cuts first half -> HUD lower-third [MODEL] + // [THEME]
+        add_hud_card(body_start + b_dur * 0.45, body_end, m_txt, t_txt)
 
     elif phase == "VID_PROCESS":
-        # Build/detail clips -> CUSTOM BUILD -> [MODEL] + //[THEME]
-        mid = body_start + b_dur * 0.45
-        add_pair(body_start + 0.25, mid - 0.1, "CUSTOM BUILD", None, y_base=310, primary_color="0x00F0FF")
-        add_pair(mid, body_end, m_txt, t_txt, y_base=1210)
+        # Build/detail clips -> CUSTOM BUILD -> [MODEL] + // [THEME]
+        mid = body_start + b_dur * 0.44
+        add_hud_card(
+            body_start + 0.20,
+            mid - 0.12,
+            "CUSTOM BUILD",
+            "// HAND-CRAFTED 1:64",
+            accent1=NEON_PINK,
+            accent2=NEON_CYAN,
+            color1="white",
+            color2=NEON_CYAN,
+        )
+        add_hud_card(mid, body_end, m_txt, t_txt)
 
     elif phase == "VID_REVEAL":
-        # Clean turntable/hero motion -> sustained [MODEL] + //[THEME] reveal
-        add_pair(body_start + 0.9, body_end, m_txt, t_txt, y_base=1210)
+        # Clean turntable/hero motion -> sustained [MODEL] + // [THEME] reveal
+        add_hud_card(body_start + 0.80, body_end, m_txt, t_txt)
 
     elif phase == "VID_LAUNCH":
-        # Staggered callouts across ~12.8s body:
-        # VAULT IS OPEN -> //LIVE NOW -> [MODEL] / //[THEME] -> $[PRICE] - ONLY [QTY] AVAIL -> LINK IN BIO TO CLAIM
+        # Staggered HUD lower-third callouts across ~12.8s body:
         s1 = body_start + 0.15
-        s2 = body_start + b_dur * 0.18
-        s3 = body_start + b_dur * 0.34
-        s4 = body_start + b_dur * 0.60
-        s5 = body_start + b_dur * 0.82
+        s2 = body_start + b_dur * 0.22
+        s3 = body_start + b_dur * 0.56
+        s4 = body_start + b_dur * 0.80
 
-        add_pair(s1, s2 - 0.08, "VAULT IS OPEN", None, y_base=320, primary_color="white")
-        add_pair(s2, s3 - 0.08, "//LIVE NOW", None, y_base=320, primary_color="0x00F0FF")
-        add_pair(s3, s4 - 0.08, m_txt, t_txt, y_base=1210)
-        add_pair(
-            s4,
-            s5 - 0.08,
-            f"${price} - ONLY {qty} AVAIL",
-            None,
-            y_base=1230,
-            primary_color="0xFF2A85",
+        add_hud_card(
+            s1,
+            s2 - 0.10,
+            "VAULT IS OPEN",
+            "// LIVE NOW",
+            accent1=NEON_PINK,
+            accent2=NEON_CYAN,
+            color1="white",
+            color2=NEON_CYAN,
         )
-        add_pair(s5, body_end, "LINK IN BIO TO CLAIM", None, y_base=1230, primary_color="0x00F0FF")
+        add_hud_card(s2, s3 - 0.10, m_txt, t_txt)
+        add_hud_card(
+            s3,
+            s4 - 0.10,
+            f"${price}  •  ONLY {qty} AVAIL",
+            "// LIMITED VAULT DROP",
+            accent1=NEON_PINK,
+            accent2=NEON_CYAN,
+            color1="white",
+            color2=NEON_CYAN,
+        )
+        add_hud_card(
+            s4,
+            body_end,
+            "LINK IN BIO TO CLAIM",
+            "// NEONLLAMAGARAGE.COM",
+            accent1=NEON_PINK,
+            accent2=NEON_CYAN,
+            color1="white",
+            color2=NEON_CYAN,
+        )
 
     return overlays
+
+
+def _estimate_hud_pill_width(text: str, fontsize: int, boxborderw: int, font_role: str) -> int:
+    """Compute centered HUD pill width in pixels so backing plate and neon accent bars align flush."""
+    char_ratio = 0.78 if font_role == "primary" else 0.52
+    est = int(len(text) * fontsize * char_ratio) + boxborderw * 2 + 44
+    return max(340, min(940, est))
 
 
 def render_reel(
@@ -683,11 +948,13 @@ def render_reel(
     intro_path: Path | None,
     outro_path: Path | None,
     music_path: Path | None,
-    font_path: str,
+    primary_font: str,
+    secondary_font: str,
     model: str,
     theme: str,
     price: str,
     qty: int,
+    fallback_clips: list[dict] | None = None,
 ) -> Path:
     cfg = PHASE_CONFIG[phase]
     trans_dur = cfg["trans_dur"]
@@ -696,7 +963,7 @@ def render_reel(
     segments: list[Path] = []
     seg_durations: list[float] = []
 
-    # 1. Intro
+    # 1. Shifted Intro (already normalized to 1080x1920 30fps yuv420p)
     intro_dur = 0.0
     if intro_path and intro_path.exists():
         intro_dur = ffprobe_duration(intro_path)
@@ -704,25 +971,40 @@ def render_reel(
             segments.append(intro_path)
             seg_durations.append(intro_dur)
 
-    # 2. Sped-up body clips
-    for idx, clip in enumerate(spec.get("clips", [])):
+    # 2. Sped-up body clips with per-clip error resilience
+    clip_candidates = list(spec.get("clips", []))
+    if fallback_clips:
+        seen = {c.get("file") for c in clip_candidates}
+        for fc in fallback_clips:
+            if fc.get("file") not in seen:
+                clip_candidates.append(fc)
+
+    body_added = 0
+    target_clips = cfg["clip_count"]
+    for idx, clip in enumerate(clip_candidates):
+        if body_added >= target_clips:
+            break
         src = work_dir / clip["file"]
         if not src.exists():
             continue
         seg = work_dir / f"{phase}_seg_{idx}.mp4"
-        render_segment(
-            src=src,
-            dest=seg,
-            start=float(clip.get("start", 0.0)),
-            out_dur=float(clip.get("out_duration", 2.2)),
-            speed=float(clip.get("speed", cfg["speed"])),
-        )
-        d = ffprobe_duration(seg)
-        if d > 0.3:
-            segments.append(seg)
-            seg_durations.append(d)
+        try:
+            render_segment(
+                src=src,
+                dest=seg,
+                start=float(clip.get("start", 0.0)),
+                out_dur=float(clip.get("out_duration", 2.2)),
+                speed=float(clip.get("speed", cfg["speed"])),
+            )
+            d = ffprobe_duration(seg)
+            if d > 0.3:
+                segments.append(seg)
+                seg_durations.append(d)
+                body_added += 1
+        except Exception as exc:
+            print(f"[warn] Skipping bad clip {clip.get('file')} in {phase}: {exc}")
 
-    # 3. Outro
+    # 3. Shifted Outro (already normalized to 1080x1920 30fps yuv420p)
     outro_dur = 0.0
     if outro_path and outro_path.exists():
         outro_dur = ffprobe_duration(outro_path)
@@ -733,15 +1015,15 @@ def render_reel(
     if not segments:
         raise RuntimeError(f"No segments available to render {phase}")
 
-    # Build FFmpeg filter_complex: normalize each input -> chain xfade transitions -> drawtext overlays
+    # Build FFmpeg filter_complex: normalize each input -> chain xfade transitions -> HUD overlays
     cmd = ["ffmpeg", "-y", "-v", "error"]
     for seg in segments:
         cmd += ["-i", str(seg)]
 
-    has_audio = bool(music_path and music_path.exists())
+    has_audio = bool(music_path and music_path.exists() and ffprobe_duration(music_path) > 0.5)
     audio_idx = len(segments)
     if has_audio:
-        cmd += ["-i", str(music_path)]
+        cmd += ["-stream_loop", "-1", "-i", str(music_path)]
 
     filter_parts = []
     for i in range(len(segments)):
@@ -752,10 +1034,13 @@ def render_reel(
 
     cur_label = "v0"
     cur_dur = seg_durations[0]
+    first_cut_offset = 0.0
     for i in range(1, len(segments)):
         d_next = seg_durations[i]
         td = min(trans_dur, cur_dur * 0.35, d_next * 0.35)
         offset = max(0.05, cur_dur - td)
+        if i == 1 and intro_dur > 0:
+            first_cut_offset = offset
         trans_name = transitions[(i - 1) % len(transitions)]
         out_label = f"xf{i}"
         filter_parts.append(
@@ -765,18 +1050,78 @@ def render_reel(
         cur_dur = offset + d_next
 
     total_dur = cur_dur
-    body_start = max(0.2, intro_dur - trans_dur) if intro_dur > 0 else 0.2
-    body_end = max(body_start + 1.0, total_dur - outro_dur + trans_dur * 0.4) if outro_dur > 0 else total_dur - 0.2
+    body_start = max(0.2, first_cut_offset) if intro_dur > 0 else 0.2
+    body_end = max(body_start + 1.0, total_dur - outro_dur + trans_dur * 0.35) if outro_dur > 0 else total_dur - 0.2
 
-    # Write overlay text files to avoid any FFmpeg string-escaping issues
+    # Cyberpunk HUD lower-third overlays:
+    # Unified dark-navy translucent backing pill (0x07090e@0.82) + flush crisp neon left &
+    # bottom accent bars + centered Orbitron/Rajdhani all-caps text + smooth 0.20s alpha fade.
     overlays = build_overlay_specs(phase, body_start, body_end, model, theme, price, qty)
     for o_idx, ov in enumerate(overlays):
         tf = work_dir / f"{phase}_txt_{o_idx}.txt"
         tf.write_text(ov["text"], encoding="utf-8")
-        next_label = f"txt{o_idx}"
-        # Escape colons in paths if any (Linux paths won't have them, safe anyway)
-        font_esc = font_path.replace(":", "\\:")
+        t0 = ov["start"]
+        t1 = ov["end"]
+        fd = min(HUD_FADE_SEC, (t1 - t0) * 0.35)
+        fade_out_st = max(t0, t1 - fd)
+        font_choice = primary_font if ov["font_role"] == "primary" else secondary_font
+        font_esc = font_choice.replace(":", "\\:")
         tf_esc = str(tf).replace(":", "\\:")
+
+        pill_w = _estimate_hud_pill_width(ov["text"], ov["fontsize"], ov["boxborderw"], ov["font_role"])
+        pill_h = ov["fontsize"] + ov["boxborderw"] * 2
+        pill_x = max(40, (1080 - pill_w) // 2)
+        pill_y = max(0, ov["y"] - ov["boxborderw"])
+        accent_hex = ov["accent_color"]
+
+        # 1. Dark-navy translucent backing plate with 0.20s alpha fade in/out
+        bg_src = f"hudbg{o_idx}"
+        bg_out = f"ovbg{o_idx}"
+        filter_parts.append(
+            f"color=c={ov['boxcolor']}:s={pill_w}x{pill_h}:r=30:d={total_dur:.3f},format=rgba,"
+            f"fade=t=in:st={t0:.3f}:d={fd:.3f}:alpha=1,"
+            f"fade=t=out:st={fade_out_st:.3f}:d={fd:.3f}:alpha=1[{bg_src}]"
+        )
+        filter_parts.append(
+            f"[{cur_label}][{bg_src}]overlay=x={pill_x}:y={pill_y}:shortest=1:"
+            f"enable='between(t,{t0:.3f},{t1:.3f})'[{bg_out}]"
+        )
+        cur_label = bg_out
+
+        # 2. Flush neon bottom accent bar (5px) with matching 0.20s alpha fade in/out
+        bbar_src = f"bbar{o_idx}"
+        bbar_out = f"ovb{o_idx}"
+        filter_parts.append(
+            f"color=c={accent_hex}:s={pill_w}x5:r=30:d={total_dur:.3f},format=rgba,"
+            f"fade=t=in:st={t0:.3f}:d={fd:.3f}:alpha=1,"
+            f"fade=t=out:st={fade_out_st:.3f}:d={fd:.3f}:alpha=1[{bbar_src}]"
+        )
+        filter_parts.append(
+            f"[{cur_label}][{bbar_src}]overlay=x={pill_x}:y={pill_y + pill_h - 5}:shortest=1:"
+            f"enable='between(t,{t0:.3f},{t1:.3f})'[{bbar_out}]"
+        )
+        cur_label = bbar_out
+
+        # 3. Flush neon left accent bar (7px) with matching 0.20s alpha fade in/out
+        lbar_src = f"lbar{o_idx}"
+        lbar_out = f"ovl{o_idx}"
+        filter_parts.append(
+            f"color=c={accent_hex}:s=7x{pill_h}:r=30:d={total_dur:.3f},format=rgba,"
+            f"fade=t=in:st={t0:.3f}:d={fd:.3f}:alpha=1,"
+            f"fade=t=out:st={fade_out_st:.3f}:d={fd:.3f}:alpha=1[{lbar_src}]"
+        )
+        filter_parts.append(
+            f"[{cur_label}][{lbar_src}]overlay=x={pill_x}:y={pill_y}:shortest=1:"
+            f"enable='between(t,{t0:.3f},{t1:.3f})'[{lbar_out}]"
+        )
+        cur_label = lbar_out
+
+        # 4. Crisp all-caps centered Orbitron/Rajdhani text with 0.20s alpha fade in/out
+        alpha_expr = (
+            f"if(lt(t,{t0 + fd:.3f}),(t-{t0:.3f})/{fd:.3f},"
+            f"if(gt(t,{fade_out_st:.3f}),({t1:.3f}-t)/{fd:.3f},1))"
+        )
+        txt_label = f"txt{o_idx}"
         filter_parts.append(
             f"[{cur_label}]drawtext="
             f"fontfile='{font_esc}':"
@@ -784,28 +1129,38 @@ def render_reel(
             f"fontsize={ov['fontsize']}:"
             f"fontcolor={ov['color']}:"
             f"x=(w-text_w)/2:"
-            f"y={ov['y']}:"
-            f"box=1:boxcolor={ov['boxcolor']}:boxborderw={ov['boxborderw']}:"
-            f"shadowcolor=black@0.65:shadowx=3:shadowy=3:"
-            f"enable='between(t,{ov['start']:.3f},{ov['end']:.3f})'"
-            f"[{next_label}]"
+            f"y={pill_y}+({pill_h}-text_h)/2:"
+            f"shadowcolor=black@0.75:shadowx=2:shadowy=2:"
+            f"alpha='{alpha_expr}':"
+            f"enable='between(t,{t0:.3f},{t1:.3f})'"
+            f"[{txt_label}]"
         )
-        cur_label = next_label
+        cur_label = txt_label
 
     # Final video format guarantee
     filter_parts.append(f"[{cur_label}]format=yuv420p[vout]")
 
-    # Audio filtergraph: strip leading silence so beat hits immediately, loudnorm, trim to total_dur, 0.5s fade-out
+    # Audio filtergraph:
+    # Beat-aligned start synced to tunnel-to-car smash cut (body_start),
+    # loudnorm, 0.15s fade-in, smooth 0.7s log fade-out, normalized to 44100Hz stereo AAC.
+    fade_out_dur = min(0.70, max(0.25, total_dur * 0.25))
+    fade_out_start = max(0.0, total_dur - fade_out_dur)
+    audio_offset = 0.0
     if has_audio:
-        fade_out_start = max(0.0, total_dur - 0.5)
+        audio_offset = compute_audio_start_offset(music_path, body_start, total_dur)
         filter_parts.append(
             f"[{audio_idx}:a]"
-            f"silenceremove=start_periods=1:start_duration=0.05:start_threshold=-26dB:detection=rms,"
+            f"atrim=start={audio_offset:.3f}:duration={total_dur:.3f},"
             f"asetpts=PTS-STARTPTS,"
-            f"atrim=0:{total_dur:.3f},"
             f"loudnorm=I=-14:TP=-1.5:LRA=11,"
-            f"afade=t=out:st={fade_out_start:.3f}:d=0.5,"
-            f"aresample=48000[aout]"
+            f"afade=t=in:st=0:d=0.15,"
+            f"afade=t=out:st={fade_out_start:.3f}:d={fade_out_dur:.3f}:curve=log,"
+            f"aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo[aout]"
+        )
+    else:
+        filter_parts.append(
+            f"anullsrc=r=44100:cl=stereo:d={total_dur:.3f},"
+            f"aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo[aout]"
         )
 
     out_mp4 = work_dir / f"[{phase}]_{batch_id}.mp4"
@@ -814,13 +1169,16 @@ def render_reel(
         ";".join(filter_parts),
         "-map",
         "[vout]",
-    ]
-    if has_audio:
-        cmd += ["-map", "[aout]", "-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
-    else:
-        cmd += ["-an"]
-
-    cmd += [
+        "-map",
+        "[aout]",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        "-ar",
+        "44100",
+        "-ac",
+        "2",
         "-c:v",
         "libx264",
         "-preset",
@@ -838,34 +1196,44 @@ def render_reel(
         str(out_mp4),
     ]
     run_cmd(cmd)
-    print(f"[info] Rendered {out_mp4.name} ({total_dur:.2f}s, audio={music_path.name if has_audio else 'none'})")
+    print(
+        f"[info] Rendered {out_mp4.name} ({total_dur:.2f}s, smash_cut={body_start:.2f}s, "
+        f"audio={music_path.name if has_audio else 'silent'} @{audio_offset:.2f}s, 44100Hz stereo)"
+    )
     return out_mp4
 
 
 def upload_to_r2(local_path: Path, key: str, worker_url: str = "") -> str:
     from botocore.config import Config
 
-    bucket = os.environ["R2_BUCKET"].strip()
-    endpoint = os.environ["R2_ENDPOINT"].strip()
-    s3 = boto3.client(
-        "s3",
-        endpoint_url=endpoint,
-        aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"].strip(),
-        aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"].strip(),
-        region_name="auto",
-        config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
-    )
-    s3.upload_file(
-        str(local_path),
-        bucket,
-        key,
-        ExtraArgs={"ContentType": "video/mp4"},
-    )
-    base = os.environ.get("R2_PUBLIC_BASE", "").rstrip("/")
-    pub_url = f"{base}/{key}" if base else key
+    pub_url = ""
+    bucket = os.environ.get("R2_BUCKET", "").strip()
+    endpoint = os.environ.get("R2_ENDPOINT", "").strip()
+    access_key = os.environ.get("R2_ACCESS_KEY_ID", "").strip()
+    secret_key = os.environ.get("R2_SECRET_ACCESS_KEY", "").strip()
 
-    # Verify the public URL is actually reachable (200 OK); if R2_BUCKET differs from
-    # the public domain's bucket, fall back to Worker /api/upload-r2 (bound to MEDIA_BUCKET).
+    if bucket and endpoint and access_key and secret_key:
+        try:
+            s3 = boto3.client(
+                "s3",
+                endpoint_url=endpoint,
+                aws_access_key_id=access_key,
+                aws_secret_access_key=secret_key,
+                region_name="auto",
+                config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+            )
+            s3.upload_file(
+                str(local_path),
+                bucket,
+                key,
+                ExtraArgs={"ContentType": "video/mp4"},
+            )
+            base = os.environ.get("R2_PUBLIC_BASE", "").rstrip("/")
+            pub_url = f"{base}/{key}" if base else key
+        except Exception as exc:
+            print(f"[warn] Direct R2 S3 upload failed ({exc}); trying Worker R2 bridge.")
+
+    # Verify the public URL is reachable (200 OK); if not, fall back to Worker /api/upload-r2
     if pub_url.startswith("http"):
         try:
             chk = requests.head(pub_url, timeout=15, allow_redirects=True)
@@ -876,22 +1244,29 @@ def upload_to_r2(local_path: Path, key: str, worker_url: str = "") -> str:
         except Exception as exc:
             print(f"[warn] R2 HEAD check failed ({exc}): {pub_url}")
 
-        if worker_url:
-            safe_key = re.sub(r"[^a-zA-Z0-9._-]", "_", key)
-            upload_ep = f"{worker_url.rstrip('/')}/api/upload-r2?key={safe_key}"
-            with open(local_path, "rb") as fh:
-                up_resp = requests.put(
-                    upload_ep,
-                    data=fh,
-                    headers={"Content-Type": "video/mp4"},
-                    timeout=180,
-                )
-            up_resp.raise_for_status()
-            up_data = up_resp.json()
-            if up_data.get("url"):
-                print(f"[info] Uploaded via Worker R2 bridge: {up_data['url']}")
-                return up_data["url"]
+    if worker_url:
+        safe_key = re.sub(r"[^a-zA-Z0-9._-]", "_", key)
+        upload_ep = f"{worker_url.rstrip('/')}/api/upload-r2?key={safe_key}"
+        with open(local_path, "rb") as fh:
+            up_resp = requests.put(
+                upload_ep,
+                data=fh,
+                headers={"Content-Type": "video/mp4"},
+                timeout=180,
+            )
+        up_resp.raise_for_status()
+        up_data = up_resp.json()
+        final_url = up_data.get("url", "")
+        if final_url:
+            try:
+                chk2 = requests.head(final_url, timeout=15, allow_redirects=True)
+                print(f"[info] Uploaded via Worker R2 bridge (HTTP {chk2.status_code}): {final_url}")
+            except Exception:
+                print(f"[info] Uploaded via Worker R2 bridge: {final_url}")
+            return final_url
 
+    if not pub_url:
+        raise RuntimeError(f"Failed to upload {local_path.name} to R2 (direct and Worker bridge failed)")
     return pub_url
 
 
@@ -921,9 +1296,9 @@ def main():
     if not folder_id:
         raise RuntimeError(f"DRIVE_FOLDER_ID is required (not provided in env or Worker batch {batch_id})")
 
-    font_path = find_bold_font()
+    primary_font, secondary_font = find_brand_fonts()
     print(f"[info] Starting 4-reel pipeline for {batch_id} ({theme} {model}) | price=${price_str} qty={qty} chase={chase_qty}")
-    print(f"[info] Using font: {font_path}")
+    print(f"[info] Fonts: primary={primary_font} | secondary={secondary_font}")
 
     drive = get_drive_service()
     with tempfile.TemporaryDirectory() as tmp:
@@ -938,7 +1313,11 @@ def main():
         media_info = []
         for f in usable_files:
             dest = work_dir / f["name"]
-            download_file(drive, f["id"], dest)
+            try:
+                download_file(drive, f["id"], dest)
+            except Exception as exc:
+                print(f"[warn] Could not download {f['name']}: {exc}")
+                continue
             ext = dest.suffix.lower()
             if ext in VIDEO_EXTS:
                 dur = ffprobe_duration(dest)
@@ -947,11 +1326,13 @@ def main():
             elif ext in IMAGE_EXTS:
                 media_info.append({"name": f["name"], "type": "image", "duration": 3.0})
 
+        if not media_info:
+            raise RuntimeError(f"No readable video/image files downloaded from Drive folder {folder_id}")
         print(f"[info] Downloaded {len(media_info)} usable media files from Drive folder {folder_id}.")
 
         # 2. Download intro, outro, and all audio tracks from NLG_Reel_Assets
         reel_assets = list_folder_files(drive, assets_folder_id)
-        intro_path = outro_path = None
+        raw_intro = raw_outro = None
         audio_files: dict[str, Path] = {}
         for f in reel_assets:
             low = f["name"].lower()
@@ -960,47 +1341,82 @@ def main():
             dest = work_dir / f["name"]
             if low == "intro.mp4" or ("intro" in low and low.endswith(".mp4")):
                 download_file(drive, f["id"], dest)
-                intro_path = dest
+                raw_intro = dest
             elif low == "outro.mp4" or ("outro" in low and low.endswith(".mp4")):
                 download_file(drive, f["id"], dest)
-                outro_path = dest
+                raw_outro = dest
             elif low.endswith((".mp3", ".wav", ".m4a")):
                 download_file(drive, f["id"], dest)
                 audio_files[low] = dest
 
-        print(f"[info] Loaded assets: intro={bool(intro_path)}, outro={bool(outro_path)}, audio={list(audio_files.keys())}")
+        print(f"[info] Loaded assets: intro={bool(raw_intro)}, outro={bool(raw_outro)}, audio={list(audio_files.keys())}")
 
-        # 3. Generate validated cut list (Gemini + fallback safety)
+        # 2b. Shift intro/outro loop seam earlier so reels open on centered sign + wink
+        intro_path, outro_path = prepare_shifted_loop_segments(work_dir, raw_intro, raw_outro)
+
+        # 3. Generate validated cut list (Gemini + retry + fallback safety)
+        fallback_plan = build_fallback_cut_list(media_info, chase_qty)
         cut_list = generate_cut_list(batch_id, model, theme, chase_qty, media_info)
 
-        # 4. Render & upload all 4 reels
+        # 4. Render & upload all 4 reels with per-reel isolation
         results = {}
         drive_ids = {}
+        phase_status = {}
+        failed_phases = []
+
         for phase in PHASES:
-            music_path = resolve_phase_audio(phase, audio_files)
-            out_mp4 = render_reel(
-                work_dir=work_dir,
-                batch_id=batch_id,
-                phase=phase,
-                spec=cut_list[phase],
-                intro_path=intro_path,
-                outro_path=outro_path,
-                music_path=music_path,
-                font_path=font_path,
-                model=model,
-                theme=theme,
-                price=price_str,
-                qty=qty,
-            )
-            drive_ids[phase] = upload_or_update_drive(drive, folder_id, out_mp4)
-            r2_key = f"reels/{batch_id}/{phase}_{batch_id}.mp4"
-            results[phase] = upload_to_r2(out_mp4, r2_key, worker_url=worker_url)
+            try:
+                music_path = resolve_phase_audio(phase, audio_files)
+                out_mp4 = render_reel(
+                    work_dir=work_dir,
+                    batch_id=batch_id,
+                    phase=phase,
+                    spec=cut_list[phase],
+                    intro_path=intro_path,
+                    outro_path=outro_path,
+                    music_path=music_path,
+                    primary_font=primary_font,
+                    secondary_font=secondary_font,
+                    model=model,
+                    theme=theme,
+                    price=price_str,
+                    qty=qty,
+                    fallback_clips=fallback_plan[phase]["clips"],
+                )
+                drive_id = upload_or_update_drive(drive, folder_id, out_mp4)
+                r2_key = f"reels/{batch_id}/{phase}_{batch_id}.mp4"
+                r2_url = upload_to_r2(out_mp4, r2_key, worker_url=worker_url)
+                results[phase] = r2_url
+                drive_ids[phase] = drive_id
+                phase_status[phase] = {
+                    "ok": True,
+                    "r2Url": r2_url,
+                    "driveId": drive_id,
+                    "audio": music_path.name if music_path else "silent",
+                }
+            except Exception as exc:
+                print(f"[error] Phase {phase} failed: {exc}")
+                failed_phases.append(phase)
+                phase_status[phase] = {"ok": False, "error": str(exc)}
 
-        # 5. Sync finished reel URLs back to Worker SSoT for Studio
-        sync_reels_to_worker(worker_url, batch_id, results, folder_id)
+        # 5. Sync all succeeded reel URLs back to Worker SSoT for Studio
+        worker_synced = False
+        if results:
+            worker_synced = sync_reels_to_worker(worker_url, batch_id, results, folder_id)
 
-        print(json.dumps({"ok": True, "batchId": batch_id, "reels": results, "driveIds": drive_ids}, indent=2))
+        summary = {
+            "ok": len(failed_phases) == 0,
+            "batchId": batch_id,
+            "workerSynced": worker_synced,
+            "reels": results,
+            "driveIds": drive_ids,
+            "status": phase_status,
+        }
+        print(json.dumps(summary, indent=2))
+        if failed_phases:
+            raise RuntimeError(f"Failed to generate/upload reels: {', '.join(failed_phases)}")
 
 
 if __name__ == "__main__":
     main()
+
