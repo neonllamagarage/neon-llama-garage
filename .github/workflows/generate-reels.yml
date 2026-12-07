@@ -19,6 +19,18 @@ on:
         description: "Car theme/livery name"
         required: false
         type: string
+      price:
+        description: "Drop price in USD (optional, hydrated from Worker if omitted)"
+        required: false
+        type: string
+      qty:
+        description: "Available quantity (optional, hydrated from Worker if omitted)"
+        required: false
+        type: string
+      chaseQty:
+        description: "Chase quantity (optional, hydrated from Worker if omitted)"
+        required: false
+        type: string
 
 jobs:
   build-reels:
@@ -34,7 +46,7 @@ jobs:
 
       - name: Install FFmpeg & Python dependencies
         run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg
+          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
           pip install --no-cache-dir google-api-python-client google-auth requests boto3
 
       - name: Run Reel Generation Pipeline
@@ -43,6 +55,9 @@ jobs:
           DRIVE_FOLDER_ID: ${{ github.event.inputs.driveFolderId }}
           CAR_MODEL: ${{ github.event.inputs.model }}
           CAR_THEME: ${{ github.event.inputs.theme }}
+          CAR_PRICE: ${{ github.event.inputs.price }}
+          CAR_QTY: ${{ github.event.inputs.qty }}
+          CAR_CHASE_QTY: ${{ github.event.inputs.chaseQty }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           NLG_REEL_ASSETS_FOLDER_ID: ${{ secrets.NLG_REEL_ASSETS_FOLDER_ID }}
