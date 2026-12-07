@@ -1122,6 +1122,55 @@ export default {
     }
 
     // -------------------------------------------------------------------------
+    // 3B. AUTOMATED 4-REEL VIDEO PIPELINE (DISPATCH GITHUB ACTIONS FFMPEG)
+    // -------------------------------------------------------------------------
+    if (url.pathname === "/api/generate-reels" && request.method === "POST") {
+      try {
+        const body = await request.json().catch(() => ({}));
+        const batchId = String(body.batchId || "").trim();
+        if (!batchId) return jsonResp({ ok: false, error: "Missing batchId" }, 400);
+
+        const ghToken = env.GITHUB_TOKEN || env.GH_PAT || env.GH_WORKFLOW_TOKEN;
+        if (!ghToken) {
+          return jsonResp({ ok: false, error: "GITHUB_TOKEN secret not configured on Worker" }, 500);
+        }
+
+        const repo = env.GITHUB_REPO || "neonllamagarage/neon-llama-garage";
+        const ref = env.GITHUB_REF || "main";
+        const ghResp = await fetch(
+          `https://api.github.com/repos/${repo}/actions/workflows/generate-reels.yml/dispatches`,
+          {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${ghToken}`,
+              "Accept": "application/vnd.github+json",
+              "User-Agent": "NeonLlamaGarage-Worker",
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              ref,
+              inputs: {
+                batchId,
+                driveFolderId: String(body.driveFolderId || ""),
+                model: String(body.model || ""),
+                theme: String(body.theme || "")
+              }
+            })
+          }
+        );
+
+        if (!ghResp.ok) {
+          const errText = await ghResp.text();
+          return jsonResp({ ok: false, error: `GitHub dispatch failed (${ghResp.status}): ${errText}` }, 502);
+        }
+
+        return jsonResp({ ok: true, dispatched: true, batchId, workflow: "generate-reels.yml" });
+      } catch (err) {
+        return jsonResp({ ok: false, error: err.message }, 500);
+      }
+    }
+
+    // -------------------------------------------------------------------------
     // 4. 1-CLICK DEPLOY DROP + DRIVE->R2 PROMOTION + STRIPE + CHRONOS SCHEDULE
     // -------------------------------------------------------------------------
     if (url.pathname === "/api/deploy-drop" && request.method === "POST") {

@@ -602,13 +602,10 @@
               <span class="w-7 h-7 rounded-lg bg-cyan-500/20 text-cyan-300 font-bold flex items-center justify-center text-sm">📋</span>
               <div>
                 <h3 class="font-orbitron font-black text-xs text-white uppercase tracking-wider">MASTER PRODUCTION CHECKLIST</h3>
-                <p class="text-[10px] text-slate-400">Active tasks highlighted • Completed hidden • Upcoming grayed out</p>
+                <p class="text-[10px] text-slate-400">All steps visible • Reg & Chase quantities always editable</p>
               </div>
             </div>
             <div class="flex items-center gap-3">
-              <button type="button" onclick="nlgToggleShowCompletedSteps()" id="btnToggleCompletedSteps" class="text-[10px] font-mono text-slate-400 hover:text-cyan-300 underline">
-                Show Completed Steps
-              </button>
               <div class="text-xs font-mono font-bold text-emerald-400" id="batchProgressPercent">45%</div>
             </div>
           </div>
@@ -637,11 +634,6 @@
             </div>
           </div>
           <div class="flex items-center gap-2 flex-wrap">
-            <!-- VIEW MODE TOGGLE -->
-            <div class="bg-black/80 p-0.5 rounded-lg border border-slate-800 flex items-center text-[10px] font-orbitron font-bold">
-              <button type="button" id="btnAssetViewMatrix" onclick="nlgToggleAssetMatrixView('matrix')" class="px-2.5 py-1 rounded-md bg-cyan-950 text-cyan-300 border border-cyan-500/40 transition">📑 14 Slots</button>
-              <button type="button" id="btnAssetViewBuckets" onclick="nlgToggleAssetMatrixView('buckets')" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition">📦 4 Buckets</button>
-            </div>
 
             <!-- HIDDEN DIRECT SLOT DRIVE UPLOADER -->
             <input type="file" id="directDriveSlotFileInput" accept="image/*,video/*" class="hidden" onchange="nlgHandleDirectDriveSlotFile(event)">
@@ -673,57 +665,6 @@
         <!-- VIEW 1: 14-SLOT PRODUCTION MATRIX (CANONICAL 6 SECTIONS) -->
         <div id="assetMatrix14Slots" class="space-y-2">
           <!-- Dynamically populated by nlgRenderAssetDrawer -->
-        </div>
-
-        <!-- VIEW 2: 4 GROUPED BUCKETS -->
-        <div id="assetBuckets4Group" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <!-- BUCKET 1: CONCEPTS & MOCKUPS -->
-          <div class="bg-black/60 border border-slate-800 rounded-xl p-3 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-orbitron font-bold text-pink-300 flex items-center gap-1.5">
-                <span>💡</span> Concepts & Mocks
-              </span>
-              <button type="button" onclick="openConceptGenModal()" class="text-[10px] text-pink-400 hover:text-pink-300 underline">Idea Lab ↗</button>
-            </div>
-            <div id="assetBucketConcepts" class="space-y-1.5 min-h-[60px] flex flex-col justify-center text-center text-[10px] text-slate-500">
-            </div>
-          </div>
-
-          <!-- BUCKET 2: PRINT DECALS -->
-          <div class="bg-black/60 border border-slate-800 rounded-xl p-3 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-orbitron font-bold text-cyan-300 flex items-center gap-1.5">
-                <span>🖨️</span> Decals (CMYK + White)
-              </span>
-              <button type="button" onclick="openDecalStudioForCurrentBatch()" class="text-[10px] text-cyan-400 hover:text-cyan-300 underline">Decals Studio ↗</button>
-            </div>
-            <div id="assetBucketDecals" class="space-y-1.5 min-h-[60px] flex flex-col justify-center text-center text-[10px] text-slate-500">
-            </div>
-          </div>
-
-          <!-- BUCKET 3: BLISTER CARD -->
-          <div class="bg-black/60 border border-slate-800 rounded-xl p-3 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-orbitron font-bold text-purple-300 flex items-center gap-1.5">
-                <span>📦</span> Blister Card
-              </span>
-              <button type="button" onclick="openCardModal()" class="text-[10px] text-purple-400 hover:text-purple-300 underline">Card Builder ↗</button>
-            </div>
-            <div id="assetBucketBlister" class="space-y-1.5 min-h-[60px] flex flex-col justify-center text-center text-[10px] text-slate-500">
-            </div>
-          </div>
-
-          <!-- BUCKET 4: GLORY PHOTOS -->
-          <div class="bg-black/60 border border-slate-800 rounded-xl p-3 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-orbitron font-bold text-yellow-300 flex items-center gap-1.5">
-                <span>📸</span> Glory Photos
-              </span>
-              <button type="button" onclick="openLlamaCamModal()" class="text-[10px] text-yellow-400 hover:text-yellow-300 underline">Llama Cam ↗</button>
-            </div>
-            <div id="assetBucketPhotos" class="space-y-1.5 min-h-[60px] flex flex-col justify-center text-center text-[10px] text-slate-500">
-            </div>
-          </div>
         </div>
       </div>
 
@@ -6265,26 +6206,6 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       });
     }
 
-    function nlgToggleAssetMatrixView(mode) {
-      window.nlgAssetMatrixView = mode;
-      const elMatrix = document.getElementById('assetMatrix14Slots');
-      const elBuckets = document.getElementById('assetBuckets4Group');
-      const btnMatrix = document.getElementById('btnAssetViewMatrix');
-      const btnBuckets = document.getElementById('btnAssetViewBuckets');
-
-      if (mode === 'matrix') {
-        if (elMatrix) elMatrix.classList.remove('hidden');
-        if (elBuckets) elBuckets.classList.add('hidden');
-        if (btnMatrix) btnMatrix.className = 'px-2.5 py-1 rounded-md bg-cyan-950 text-cyan-300 border border-cyan-500/40 transition';
-        if (btnBuckets) btnBuckets.className = 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition';
-      } else {
-        if (elMatrix) elMatrix.classList.add('hidden');
-        if (elBuckets) elBuckets.classList.remove('hidden');
-        if (btnMatrix) btnMatrix.className = 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition';
-        if (btnBuckets) btnBuckets.className = 'px-2.5 py-1 rounded-md bg-cyan-950 text-cyan-300 border border-cyan-500/40 transition';
-      }
-    }
-
     // Returns ALL matching URLs for a canonical slot tag (supports #1, #2 multi-shot parity with Garage MES)
     function nlgResolveSlotAssets(b, st, tag) {
       if (!b) return [];
@@ -6647,10 +6568,6 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     async function nlgRenderAssetDrawer(b) {
       if (!b) return;
       const elMatrix = document.getElementById('assetMatrix14Slots');
-      const bucketConcepts = document.getElementById('assetBucketConcepts');
-      const bucketDecals = document.getElementById('assetBucketDecals');
-      const bucketBlister = document.getElementById('assetBucketBlister');
-      const bucketPhotos = document.getElementById('assetBucketPhotos');
       const badgeCount = document.getElementById('stickyAssetCount');
       const coverageBadge = document.getElementById('drawerSlotCoverageBadge');
       const driveBtn = document.getElementById('drawerDriveFolderBtn');
@@ -6942,48 +6859,6 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           el.innerHTML = emptyHtml;
         }
       };
-
-      const conceptsItems = collectBucketFromSections(isPkgMode ? ["sec_art"] : ["sec_masks", "sec_art"]);
-      renderBucketGrid(
-        bucketConcepts,
-        conceptsItems,
-        "text-pink-300",
-        "hover:border-pink-500/50",
-        `<span class="italic text-slate-500">No art/concepts yet</span><button type="button" onclick="openConceptGenModal()" class="px-2 py-1 rounded bg-pink-950 text-pink-300 font-bold text-[9px] border border-pink-500/40">Open Idea Lab</button>`
-      );
-
-      if (bucketDecals) {
-        if (isPkgMode) {
-          bucketDecals.innerHTML = `<span class="italic text-slate-600 text-[10px]">N/A in Package-Only Mode</span>`;
-        } else {
-          const decalItems = collectBucketFromSections(["sec_decals"]);
-          renderBucketGrid(
-            bucketDecals,
-            decalItems,
-            "text-cyan-300",
-            "hover:border-cyan-500/50",
-            `<span class="italic text-slate-500">No decals yet</span><button type="button" onclick="openDecalStudioForCurrentBatch()" class="px-2 py-1 rounded bg-cyan-950 text-cyan-300 font-bold text-[9px] border border-cyan-500/40">Open Decal Studio</button>`
-          );
-        }
-      }
-
-      const pkgItems = collectBucketFromSections(["sec_pkg"]);
-      renderBucketGrid(
-        bucketBlister,
-        pkgItems,
-        "text-purple-300",
-        "hover:border-purple-500/50",
-        `<span class="italic text-slate-500">No packaging yet</span><button type="button" onclick="openCardBackStudioForCurrentBatch()" class="px-2 py-1 rounded bg-purple-950 text-purple-300 font-bold text-[9px] border border-purple-500/40">Open Card Studio</button>`
-      );
-
-      const photoItems = collectBucketFromSections(["sec_promo", "sec_video"]);
-      renderBucketGrid(
-        bucketPhotos,
-        photoItems,
-        "text-emerald-300",
-        "hover:border-emerald-500/50",
-        `<span class="italic text-slate-500">No photos yet</span><button type="button" onclick="openLlamaCamModal()" class="px-2 py-1 rounded bg-yellow-950 text-yellow-300 font-bold text-[9px] border border-yellow-500/40">Shoot in Llama Cam</button>`
-      );
 
       window.currentCarVaultAssets = allVaultAssets;
 
@@ -7309,185 +7184,189 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         up.decalDesignDone = Boolean(b.printZones || b.conceptData || up.fleetDecalsPrinted || up.decalsPrinted);
       }
 
-      // 8 Master Steps: Direct 1-Click Launch into Prepress Tools!
-      // 1: Idea Lab | 3 & 4: Decal Studio | 6: Llama Cam | 7: Card Builder
+      const pa = b.pipelineAssets || {};
+      const slotHas = (tag) => Boolean(
+        (typeof nlgIsSlotDone === 'function' && nlgIsSlotDone(b, null, tag)) ||
+        (Array.isArray(pa[tag]) && pa[tag].length > 0)
+      );
+      const getSlotUrl = (tag) => {
+        if (Array.isArray(pa[tag]) && pa[tag].length > 0) return pa[tag][0];
+        const keyMap = { VID_TEASER: 'teaserVideoUrl', VID_PROCESS: 'processVideoUrl', VID_REVEAL: 'revealVideoUrl', VID_LAUNCH: 'launchVideoUrl' };
+        return (keyMap[tag] && b[keyMap[tag]]) ? b[keyMap[tag]] : '';
+      };
+
+      const unitCtrl = (key, val, maxVal) => `
+        <div class="inline-flex items-center gap-1 bg-slate-900 px-2 py-1 rounded-lg border border-slate-700 font-mono text-xs">
+          <button type="button" onclick="nlgAdjustFleetCounter('${key}', -1)" class="text-slate-400 hover:text-white px-1.5 font-bold transition active:scale-95">-</button>
+          <span class="font-bold ${val >= maxVal && maxVal > 0 ? 'text-emerald-400' : 'text-cyan-300'} min-w-[38px] text-center">${val}/${maxVal}</span>
+          <button type="button" onclick="nlgAdjustFleetCounter('${key}', 1)" class="text-slate-400 hover:text-white px-1.5 font-bold transition active:scale-95">+</button>
+        </div>
+      `;
+
+      const chaseCtrlOrDash = (key, val) => chaseTotal > 0
+        ? unitCtrl(key, val, chaseTotal)
+        : `<span class="text-slate-600 font-mono text-xs">—</span>`;
+
+      const looseMediaTags = ['IMG_LOOSE', 'IMG_TOP', 'IMG_DCL_CU', 'RAW_VID_CAR_MACRO'];
+      const looseMediaCount = looseMediaTags.filter(slotHas).length;
+      const pkgDesignTags = ['PKG_MASTER_F', 'PKG_MASTER_R', 'PKG_CHASE_F'];
+      const pkgDesignCount = pkgDesignTags.filter(slotHas).length;
+      const pkgMediaTags = ['IMG_PKG_F', 'IMG_PKG_R', 'IMG_PKG_WHT', 'IMG_GROUP', 'RAW_VID_PKG_HAND', 'RAW_VID_CARD_TT'];
+      const pkgMediaCount = pkgMediaTags.filter(slotHas).length;
+      const finalVidTags = ['VID_TEASER', 'VID_PROCESS', 'VID_REVEAL', 'VID_LAUNCH'];
+      const finalVidCount = finalVidTags.filter(t => Boolean(getSlotUrl(t))).length;
+
+      const hasSocialsFull = Boolean(
+        up.socialsDone ||
+        (b.socialCopy && (b.socialCopy.caption || b.socialCopy.ig || b.socialCopy.tiktok))
+      );
+
+      // 11 Master Steps for Full Custom
       const steps = [
         {
           id: 'concept',
           num: 1,
           name: 'Concept',
-          sub: 'Design & Livery Mockup Locked',
+          sub: 'Livery & design locked',
           isDone: true,
           isActionable: false,
           isUpcoming: false,
-          toolName: 'Idea Lab',
-          toolIcon: '💡',
-          toolAction: 'openIdeaToolForCurrentBatch()',
-          renderAction: () => `
-            <button type="button" onclick="openIdeaToolForCurrentBatch()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 font-orbitron font-bold text-xs border border-slate-700 transition flex items-center gap-1.5 shadow-sm">
-              <span>💡</span> Idea Lab ↗
-            </button>
-          `
+          chaseCell: `<span class="text-slate-600 font-mono text-xs">—</span>`,
+          regCell: `<span class="px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-300 border border-emerald-500/40 font-mono text-[10px] font-bold">LOCKED ✓</span>`,
+          toolCell: `<button type="button" onclick="openIdeaToolForCurrentBatch()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 font-orbitron font-bold text-[11px] border border-slate-700 transition">💡 Idea Lab ↗</button>`
         },
         {
           id: 'paint',
           num: 2,
           name: 'Strip & Paint',
-          sub: `Base Coat (${up.fleetPrepped}/${fleetTotal} Fleet Prepped)`,
-          isDone: up.fleetPrepped >= fleetTotal,
-          isActionable: up.fleetPrepped < fleetTotal,
+          sub: 'Base coat prepped',
+          isDone: up.fleetPrepped >= fleetTotal && up.chasePrepped >= chaseTotal,
+          isActionable: up.fleetPrepped < fleetTotal || up.chasePrepped < chaseTotal,
           isUpcoming: false,
-          progress: Math.round((up.fleetPrepped / fleetTotal) * 100),
-          renderAction: () => `
-            <div class="flex items-center gap-2 flex-wrap">
-              <div class="flex items-center gap-1 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800 font-mono text-xs" title="Track Stripped & Painted Donor Cars">
-                <button type="button" onclick="nlgAdjustFleetCounter('fleetPrepped', -1)" class="text-slate-400 hover:text-white px-1.5 font-bold transition active:scale-95">-</button>
-                <span class="font-bold text-cyan-300 min-w-[38px] text-center">${up.fleetPrepped} / ${fleetTotal}</span>
-                <button type="button" onclick="nlgAdjustFleetCounter('fleetPrepped', 1)" class="text-slate-400 hover:text-white px-1.5 font-bold transition active:scale-95">+</button>
-              </div>
-              <button type="button" onclick="nlgAdjustFleetCounter('fleetPrepped', 1)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-xs transition active:scale-95">+1 Prepped</button>
-              <button type="button" onclick="nlgSetFleetCounterAll('fleetPrepped')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition active:scale-95">All (${fleetTotal})</button>
-            </div>
-          `
+          chaseCell: chaseCtrlOrDash('chasePrepped', up.chasePrepped),
+          regCell: unitCtrl('fleetPrepped', up.fleetPrepped, fleetTotal),
+          toolCell: `<button type="button" onclick="nlgSetFleetCounterAll('fleetPrepped')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[11px] border border-slate-700 transition">All Reg (${fleetTotal})</button>`
         },
         {
           id: 'decals',
           num: 3,
           name: 'Decals',
-          sub: up.decalDesignDone
-            ? 'CMYK + Solid White Underbase (Design Ready ✓)'
-            : '2D Graphics & White Underbase (Done Once in Decal Studio)',
+          sub: '2D graphics & white underbase ready',
           isDone: Boolean(up.decalDesignDone),
           isActionable: !up.decalDesignDone,
           isUpcoming: false,
-          toolName: 'Decal Studio',
-          toolIcon: '🖨️',
-          toolAction: 'openDecalStudioForCurrentBatch()',
-          progress: up.decalDesignDone ? 100 : 0,
-          renderAction: () => `
-            <div class="flex items-center gap-2 flex-wrap">
-              <button type="button" onclick="openDecalStudioForCurrentBatch()" class="px-3 py-1.5 rounded-lg bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 font-orbitron font-bold text-xs border border-cyan-400/50 transition flex items-center gap-1.5 shadow">
-                <span>🖨️</span> Decal Studio ↗
-              </button>
-              <button type="button" onclick="nlgToggleDecalDesignDone()" class="px-2.5 py-1.5 rounded-lg ${up.decalDesignDone ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-500/40' : 'bg-slate-800 text-slate-400 border border-slate-700'} font-bold text-xs transition active:scale-95">
-                ${up.decalDesignDone ? '✓ Design Ready' : 'Mark Ready'}
-              </button>
-            </div>
-          `
+          chaseCell: `<span class="text-slate-600 font-mono text-xs">—</span>`,
+          regCell: `<button type="button" onclick="nlgToggleDecalDesignDone()" class="px-2.5 py-1 rounded-lg ${up.decalDesignDone ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/40' : 'bg-amber-950/60 text-amber-300 border border-amber-500/40'} font-mono font-bold text-[10px] transition">${up.decalDesignDone ? '✓ READY' : 'MARK READY'}</button>`,
+          toolCell: `<button type="button" onclick="openDecalStudioForCurrentBatch()" class="px-2.5 py-1 rounded-lg bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 font-orbitron font-bold text-[11px] border border-cyan-500/40 transition">🖨️ Decal Studio ↗</button>`
         },
         {
           id: 'applyDecals',
           num: 4,
           name: 'Apply Decals',
-          sub: `Waterslide Application (${up.fleetDecaled}/${fleetTotal} Fleet Decaled)`,
-          isDone: up.fleetDecaled >= fleetTotal,
-          isActionable: up.fleetDecaled < fleetTotal && Boolean(up.decalDesignDone),
+          sub: 'Waterslide application',
+          isDone: up.fleetDecaled >= fleetTotal && up.chaseDecaled >= chaseTotal,
+          isActionable: (up.fleetDecaled < fleetTotal || up.chaseDecaled < chaseTotal) && Boolean(up.decalDesignDone),
           isUpcoming: !up.decalDesignDone,
-          toolName: 'Decal Studio',
-          toolIcon: '🖨️',
-          toolAction: 'openDecalStudioForCurrentBatch()',
-          progress: Math.round((up.fleetDecaled / fleetTotal) * 100),
-          renderAction: () => `
-            <div class="flex items-center gap-2 flex-wrap">
-              <div class="flex items-center gap-1 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800 font-mono text-xs" title="Track Decaled Cars">
-                <button type="button" onclick="nlgAdjustFleetCounter('fleetDecaled', -1)" class="text-slate-400 hover:text-white px-1.5 font-bold transition active:scale-95">-</button>
-                <span class="font-bold text-cyan-300 min-w-[38px] text-center">${up.fleetDecaled} / ${fleetTotal}</span>
-                <button type="button" onclick="nlgAdjustFleetCounter('fleetDecaled', 1)" class="text-slate-400 hover:text-white px-1.5 font-bold transition active:scale-95">+</button>
-              </div>
-              <button type="button" onclick="nlgAdjustFleetCounter('fleetDecaled', 1)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-xs transition active:scale-95">+1 Decaled</button>
-              <button type="button" onclick="openDecalStudioForCurrentBatch()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition flex items-center gap-1" title="View & Print Decal Sheets">
-                <span>🖨️</span> Studio
-              </button>
-            </div>
-          `
+          chaseCell: chaseCtrlOrDash('chaseDecaled', up.chaseDecaled),
+          regCell: unitCtrl('fleetDecaled', up.fleetDecaled, fleetTotal),
+          toolCell: `<button type="button" onclick="openDecalStudioForCurrentBatch()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 font-orbitron font-bold text-[11px] border border-slate-700 transition">🖨️ Decal Studio ↗</button>`
         },
         {
           id: 'assemble',
           num: 5,
           name: 'Assemble',
-          sub: `Real Riders & M2 Screws (${up.fleetAssembled}/${fleetTotal} Fleet Assembled)`,
-          isDone: up.fleetAssembled >= fleetTotal,
-          isActionable: up.fleetAssembled < fleetTotal && up.fleetDecaled > 0,
+          sub: 'Real Riders & M2 screws',
+          isDone: up.fleetAssembled >= fleetTotal && up.chaseAssembled >= chaseTotal,
+          isActionable: (up.fleetAssembled < fleetTotal || up.chaseAssembled < chaseTotal) && up.fleetDecaled > 0,
           isUpcoming: up.fleetDecaled === 0,
-          progress: Math.round((up.fleetAssembled / fleetTotal) * 100),
-          renderAction: () => `
-            <div class="flex items-center gap-2 flex-wrap">
-              <div class="flex items-center gap-1 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800 font-mono text-xs" title="Track Assembled Cars">
-                <button type="button" onclick="nlgAdjustFleetCounter('fleetAssembled', -1)" class="text-slate-400 hover:text-white px-1.5 font-bold transition active:scale-95">-</button>
-                <span class="font-bold text-cyan-300 min-w-[38px] text-center">${up.fleetAssembled} / ${fleetTotal}</span>
-                <button type="button" onclick="nlgAdjustFleetCounter('fleetAssembled', 1)" class="text-slate-400 hover:text-white px-1.5 font-bold transition active:scale-95">+</button>
-              </div>
-              <button type="button" onclick="nlgAdjustFleetCounter('fleetAssembled', 1)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-xs transition active:scale-95">+1 Assembled</button>
-              <button type="button" onclick="nlgSetFleetCounterAll('fleetAssembled')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition active:scale-95">All (${fleetTotal})</button>
-            </div>
-          `
+          chaseCell: chaseCtrlOrDash('chaseAssembled', up.chaseAssembled),
+          regCell: unitCtrl('fleetAssembled', up.fleetAssembled, fleetTotal),
+          toolCell: `<button type="button" onclick="nlgSetFleetCounterAll('fleetAssembled')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[11px] border border-slate-700 transition">All Reg (${fleetTotal})</button>`
         },
         {
-          id: 'glory',
+          id: 'looseMedia',
           num: 6,
-          name: 'Glory Shot',
-          sub: 'Unit #1 Loose Turntable Photo in Llama Cam',
-          isDone: Boolean(up.heroPhoto),
-          isActionable: !up.heroPhoto,
+          name: 'Loose Photos/Vids',
+          sub: 'Loose car photos & raw macro video (IMG_LOOSE, IMG_TOP, IMG_DCL_CU, RAW_VID_CAR_MACRO)',
+          isDone: looseMediaCount >= looseMediaTags.length,
+          isActionable: looseMediaCount < looseMediaTags.length,
           isUpcoming: false,
-          toolName: 'Llama Cam',
-          toolIcon: '📸',
-          toolAction: 'openLlamaCamModal()',
-          progress: up.heroPhoto ? 100 : 0,
-          renderAction: () => `
-            <div class="flex items-center gap-2">
-              <input type="file" id="nlgMasterHeroPhotoInput" accept="image/*" class="hidden" onchange="nlgHandleQuickLooseHero(this)" />
-              <button type="button" onclick="document.getElementById('nlgMasterHeroPhotoInput').click()" class="text-cyan-400 hover:text-white underline text-xs font-mono">Upload</button>
-              <button type="button" onclick="openLlamaCamModal()" class="px-3.5 py-1.5 rounded-lg bg-yellow-500 hover:bg-yellow-400 text-black font-orbitron font-black text-xs transition active:scale-95 shadow flex items-center gap-1.5">
-                <span>📸</span> Shoot in Llama Cam ↗
-              </button>
-            </div>
-          `
+          chaseCell: `<span class="text-slate-600 font-mono text-xs">—</span>`,
+          regCell: `<span class="px-2 py-0.5 rounded font-mono text-xs font-bold ${looseMediaCount >= looseMediaTags.length ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-500/40' : 'bg-slate-900 text-cyan-300 border border-slate-700'}">${looseMediaCount}/${looseMediaTags.length}</span>`,
+          toolCell: `<button type="button" onclick="openLlamaCamModal()" class="px-2.5 py-1 rounded-lg bg-yellow-500 hover:bg-yellow-400 text-black font-orbitron font-black text-[11px] transition">📸 Llama Cam ↗</button>`
+        },
+        {
+          id: 'packageDesign',
+          num: 7,
+          name: 'Package Design',
+          sub: 'Card front/rear masters (PKG_MASTER_F, PKG_MASTER_R, PKG_CHASE_F)',
+          isDone: pkgDesignCount >= 2,
+          isActionable: pkgDesignCount < 2,
+          isUpcoming: false,
+          chaseCell: chaseTotal > 0 ? `<span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold ${slotHas('PKG_CHASE_F') ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-500/40' : 'bg-slate-900 text-amber-300 border border-slate-700'}">${slotHas('PKG_CHASE_F') ? '✓ CHASE' : '0/1'}</span>` : `<span class="text-slate-600 font-mono text-xs">—</span>`,
+          regCell: `<span class="px-2 py-0.5 rounded font-mono text-xs font-bold ${pkgDesignCount >= 2 ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-500/40' : 'bg-slate-900 text-cyan-300 border border-slate-700'}">${Math.min(pkgDesignCount, 2)}/2</span>`,
+          toolCell: `<button type="button" onclick="openPackageToolForCurrentBatch()" class="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-orbitron font-bold text-[11px] transition">📦 Card Builder ↗</button>`
         },
         {
           id: 'packaging',
-          num: 7,
-          name: 'Packaging',
-          sub: `Blister Seal & Pack (${up.fleetPackaged}/${fleetTotal} Fleet Boxed)`,
-          isDone: up.fleetPackaged >= fleetTotal,
-          isActionable: up.fleetPackaged < fleetTotal && (up.fleetAssembled > 0 || Boolean(up.heroPhoto)),
-          isUpcoming: up.fleetAssembled === 0 && !up.heroPhoto,
-          toolName: 'Card Builder',
-          toolIcon: '📦',
-          toolAction: 'openPackageToolForCurrentBatch()',
-          progress: Math.round((up.fleetPackaged / fleetTotal) * 100),
-          renderAction: () => `
-            <div class="flex items-center gap-2 flex-wrap">
-              <div class="flex items-center gap-1 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800 font-mono text-xs" title="Track Boxed / Packaged Cars">
-                <button type="button" onclick="nlgAdjustFleetCounter('fleetPackaged', -1)" class="text-slate-400 hover:text-white px-1.5 font-bold transition active:scale-95">-</button>
-                <span class="font-bold text-cyan-300 min-w-[38px] text-center">${up.fleetPackaged} / ${fleetTotal}</span>
-                <button type="button" onclick="nlgAdjustFleetCounter('fleetPackaged', 1)" class="text-slate-400 hover:text-white px-1.5 font-bold transition active:scale-95">+</button>
-              </div>
-              <button type="button" onclick="openPackageToolForCurrentBatch()" class="px-3 py-1.5 rounded-lg bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 font-orbitron font-bold text-xs border border-cyan-400/50 transition flex items-center gap-1.5 shadow">
-                <span>📦</span> Card Builder ↗
-              </button>
-              <button type="button" onclick="nlgSetFleetCounterAll('fleetPackaged')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition active:scale-95">All (${fleetTotal})</button>
-            </div>
-          `
+          num: 8,
+          name: 'Package',
+          sub: 'Blister seal & pack',
+          isDone: up.fleetPackaged >= fleetTotal && up.chasePackaged >= chaseTotal,
+          isActionable: (up.fleetPackaged < fleetTotal || up.chasePackaged < chaseTotal) && up.fleetAssembled > 0,
+          isUpcoming: up.fleetAssembled === 0,
+          chaseCell: chaseCtrlOrDash('chasePackaged', up.chasePackaged),
+          regCell: unitCtrl('fleetPackaged', up.fleetPackaged, fleetTotal),
+          toolCell: `<button type="button" onclick="nlgSetFleetCounterAll('fleetPackaged')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[11px] border border-slate-700 transition">All Reg (${fleetTotal})</button>`
         },
         {
-          id: 'storefront',
-          num: 8,
-          name: 'Storefront',
-          sub: 'Live on Neon Llama Shop',
-          isDone: b.section === 'active',
-          isActionable: up.fleetPackaged >= fleetTotal && Boolean(up.heroPhoto) && b.section !== 'active',
-          isUpcoming: up.fleetPackaged < fleetTotal || !up.heroPhoto,
-          toolName: 'Deploy',
-          toolIcon: '🚀',
-          toolAction: `nlgDeployBatchToLiveStore('${b.id}')`,
-          renderAction: () => `
-            <div class="flex items-center gap-2">
-              <button type="button" onclick="nlgDeployBatchToLiveStore('${b.id}')" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-orbitron font-black text-xs transition active:scale-95 shadow flex items-center gap-1.5">
-                <span>🚀</span> Deploy Drop to Shop
-              </button>
-            </div>
-          `
+          id: 'packagedMedia',
+          num: 9,
+          name: 'Packaged Photos/Vids',
+          sub: 'Packaged photos & raw B-roll (IMG_PKG_F, IMG_PKG_R, IMG_PKG_WHT, IMG_GROUP, RAW_VID_PKG_*, RAW_VID_CARD_TT)',
+          isDone: pkgMediaCount >= pkgMediaTags.length,
+          isActionable: pkgMediaCount < pkgMediaTags.length && up.fleetPackaged > 0,
+          isUpcoming: up.fleetPackaged === 0,
+          chaseCell: `<span class="text-slate-600 font-mono text-xs">—</span>`,
+          regCell: `<span class="px-2 py-0.5 rounded font-mono text-xs font-bold ${pkgMediaCount >= pkgMediaTags.length ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-500/40' : 'bg-slate-900 text-cyan-300 border border-slate-700'}">${pkgMediaCount}/${pkgMediaTags.length}</span>`,
+          toolCell: `<button type="button" onclick="openLlamaCamModal()" class="px-2.5 py-1 rounded-lg bg-yellow-500 hover:bg-yellow-400 text-black font-orbitron font-black text-[11px] transition">📸 Llama Cam ↗</button>`
+        },
+        {
+          id: 'finalizeVideos',
+          num: 10,
+          name: 'Finalize Videos',
+          sub: 'Generate/link the 4 final reels (VID_TEASER, VID_PROCESS, VID_REVEAL, VID_LAUNCH)',
+          isDone: finalVidCount >= 4,
+          isActionable: finalVidCount < 4,
+          isUpcoming: false,
+          chaseCell: `<span class="text-slate-600 font-mono text-xs">—</span>`,
+          regCell: `<span class="px-2 py-0.5 rounded font-mono text-xs font-bold ${finalVidCount >= 4 ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-500/40' : 'bg-slate-900 text-cyan-300 border border-slate-700'}">${finalVidCount}/4</span>`,
+          toolCell: `<button type="button" onclick="nlgTriggerGenerateReels('${b.id}')" class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-orbitron font-bold text-[11px] transition shadow">🎬 Generate 4 Reels</button>`,
+          extraRowHtml: () => {
+            const players = finalVidTags.map(tag => {
+              const url = getSlotUrl(tag);
+              const label = tag.replace('VID_', '');
+              return url
+                ? `<div class="bg-black/60 border border-slate-800 rounded-lg p-1.5 space-y-1">
+                    <div class="text-[9px] font-mono font-bold text-emerald-300 flex items-center justify-between"><span>${label}</span><a href="${url}" target="_blank" class="text-cyan-400 hover:underline">↗</a></div>
+                    <video src="${url}" controls preload="metadata" class="w-full max-h-28 rounded bg-black"></video>
+                   </div>`
+                : `<div class="bg-black/40 border border-slate-800/70 rounded-lg p-2 flex items-center justify-center text-[10px] font-mono text-slate-600">${label}: Pending</div>`;
+            }).join('');
+            return `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">${players}</div>`;
+          }
+        },
+        {
+          id: 'socialsList',
+          num: 11,
+          name: 'Socials / List',
+          sub: 'All-or-nothing publish (socials required) • Arm Chronos scheduler + Storefront + eBay',
+          isDone: b.section === 'active' && hasSocialsFull,
+          isActionable: b.section !== 'active',
+          isUpcoming: false,
+          chaseCell: `<span class="text-slate-600 font-mono text-xs">—</span>`,
+          regCell: `<span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold ${hasSocialsFull ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-500/40' : 'bg-rose-950/60 text-rose-300 border border-rose-500/40'}">${hasSocialsFull ? 'SOCIALS ✓' : 'REQ'}</span>`,
+          toolCell: `<button type="button" onclick="nlgDeployBatchToLiveStore('${b.id}')" class="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-orbitron font-black text-[11px] transition shadow">🚀 Deploy & Schedule ↗</button>`
         }
       ];
 
@@ -7712,126 +7591,147 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       }
 
       const isPkgMode = b.buildMode === 'package' || String(b.mode || '').toLowerCase().includes('package');
-      const availUnits = Math.max(0, Number(b.totalStock) || 0);
-      const soldUnits = Math.max(0, Number(b.soldQty) || 0);
-      const finUnits = availUnits + soldUnits;
-      const unlimPlan = b.plannedTotal === 0 || b.plannedTotal === 'Unlimited';
-      const planLabel = unlimPlan ? '∞ UNLIMITED' : `${Number(b.plannedTotal) || totalUnits} PLANNED`;
-      const leftLabel = unlimPlan ? '∞ LEFT' : `${Math.max(0, (Number(b.plannedTotal) || totalUnits) - finUnits)} LEFT`;
+      let html = '';
 
-      // BUILD HTML: Visual Run Pipeline Summary Bar + Steps
-      let html = isPkgMode ? '' : `
-        <div class="bg-black/80 border border-slate-800 rounded-xl p-3 space-y-2 mb-3 shadow-lg">
-          <div class="flex items-center justify-between flex-wrap gap-2">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-xs font-orbitron font-bold text-slate-300">🏎️ CUSTOM RUN:</span>
-              <span class="px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-500/50 text-cyan-300 font-mono font-bold text-xs">
-                ${planLabel} • ${finUnits} FINISHED (${availUnits} AVAIL / ${soldUnits} SOLD) • ${leftLabel}
-              </span>
-            </div>
-            <div class="text-[11px] font-mono text-emerald-400 font-bold">
-              ${completedCount} of ${steps.length} Steps Complete (${overallPercent}%)
-            </div>
-          </div>
-          <!-- PIPELINE STAGE PILLS -->
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 font-mono text-[10px]">
-            <div class="p-1.5 rounded bg-slate-900 border ${up.fleetPrepped >= fleetTotal ? 'border-emerald-500/50 text-emerald-400 bg-emerald-950/30' : 'border-slate-800 text-cyan-300'} text-center">
-              <span class="text-slate-500 block text-[9px]">1. PAINT</span>
-              <span class="font-bold">${up.fleetPrepped}/${fleetTotal}</span>
-            </div>
-            <div class="p-1.5 rounded bg-slate-900 border ${up.decalDesignDone ? 'border-emerald-500/50 text-emerald-400 bg-emerald-950/30' : 'border-slate-800 text-amber-300'} text-center cursor-pointer hover:border-cyan-400" onclick="openDecalStudioForCurrentBatch()" title="Click to open Decal Studio">
-              <span class="text-slate-500 block text-[9px]">2. DECALS ↗</span>
-              <span class="font-bold">${up.decalDesignDone ? '✓ READY' : 'DESIGN'}</span>
-            </div>
-            <div class="p-1.5 rounded bg-slate-900 border ${up.fleetDecaled >= fleetTotal ? 'border-emerald-500/50 text-emerald-400 bg-emerald-950/30' : 'border-slate-800 text-cyan-300'} text-center cursor-pointer hover:border-cyan-400" onclick="openDecalStudioForCurrentBatch()" title="Click to open Decal Studio">
-              <span class="text-slate-500 block text-[9px]">3. APPLY ↗</span>
-              <span class="font-bold">${up.fleetDecaled}/${fleetTotal}</span>
-            </div>
-            <div class="p-1.5 rounded bg-slate-900 border ${up.fleetAssembled >= fleetTotal ? 'border-emerald-500/50 text-emerald-400 bg-emerald-950/30' : 'border-slate-800 text-cyan-300'} text-center">
-              <span class="text-slate-500 block text-[9px]">4. ASSEMBLE</span>
-              <span class="font-bold">${up.fleetAssembled}/${fleetTotal}</span>
-            </div>
-            <div class="p-1.5 rounded bg-slate-900 border ${up.fleetPackaged >= fleetTotal ? 'border-emerald-500/50 text-emerald-400 bg-emerald-950/30' : 'border-slate-800 text-cyan-300'} text-center cursor-pointer hover:border-cyan-400" onclick="openPackageToolForCurrentBatch()" title="Click to open Card Builder">
-              <span class="text-slate-500 block text-[9px]">5. PACKAGED ↗</span>
-              <span class="font-bold">${up.fleetPackaged}/${fleetTotal}</span>
-            </div>
-          </div>
-        </div>
-      `;
-
-      steps.forEach(step => {
-        const clickHandler = step.toolAction ? `onclick="${step.toolAction}"` : '';
-        const cursorStyle = step.toolAction ? 'cursor-pointer hover:border-cyan-500/50' : '';
-
-        if (step.isDone) {
-          if (!nlgShowCompletedSteps) return; // HIDDEN BY DEFAULT!
+      if (!isPkgMode) {
+        html += `
+          <div class="overflow-x-auto rounded-xl border border-slate-800 bg-[#070b14] shadow-xl">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-800 bg-black/60 text-[10px] font-orbitron uppercase tracking-wider text-slate-400">
+                  <th class="py-2.5 px-3">Task</th>
+                  <th class="py-2.5 px-2 text-center w-28">Chase Qty Done</th>
+                  <th class="py-2.5 px-2 text-center w-28">Reg Qty Done</th>
+                  <th class="py-2.5 px-3 text-right w-40">Tool Link</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/70">
+        `;
+        steps.forEach(step => {
+          const rowBg = step.isDone
+            ? 'bg-emerald-950/15 hover:bg-emerald-950/25'
+            : (step.isActionable ? 'bg-cyan-950/20 hover:bg-cyan-950/30' : 'bg-black/20 hover:bg-slate-900/40');
           html += `
-            <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/40 border border-emerald-900/30 text-slate-500 opacity-60 transition ${cursorStyle}" ${clickHandler} title="${step.toolName ? 'Click to open ' + step.toolName : ''}">
-              <div class="flex items-center gap-3">
-                <div class="w-6 h-6 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-500/40 flex items-center justify-center font-mono font-bold text-xs shrink-0">✓</div>
-                <div>
-                  <div class="font-orbitron font-bold text-xs text-slate-300 line-through flex items-center gap-1.5">
-                    <span>${step.name}</span>
-                    ${step.toolName ? `<span class="text-[9px] font-mono text-cyan-400/80 no-underline">(${step.toolName} ↗)</span>` : ''}
+            <tr class="${rowBg} transition">
+              <td class="py-2.5 px-3 align-top">
+                <div class="flex items-start gap-2.5">
+                  <span class="w-6 h-6 rounded-md ${step.isDone ? 'bg-emerald-950 text-emerald-400 border border-emerald-500/40' : 'bg-slate-900 text-cyan-300 border border-slate-700'} flex items-center justify-center font-mono font-bold text-xs shrink-0 mt-0.5">${step.isDone ? '✓' : step.num}</span>
+                  <div class="min-w-0">
+                    <div class="font-orbitron font-bold text-xs ${step.isDone ? 'text-emerald-300' : 'text-white'}">${step.name}</div>
+                    <div class="text-[10px] font-mono text-slate-400 leading-snug">${step.sub}</div>
+                    ${step.extraRowHtml ? step.extraRowHtml() : ''}
                   </div>
-                  <div class="text-[10px] font-mono text-slate-500">${step.sub}</div>
                 </div>
-              </div>
-              <span class="text-[10px] font-mono text-emerald-500/80 font-bold">DONE</span>
-            </div>
+              </td>
+              <td class="py-2.5 px-2 text-center align-middle">${step.chaseCell || '<span class="text-slate-600 font-mono text-xs">—</span>'}</td>
+              <td class="py-2.5 px-2 text-center align-middle">${step.regCell || '<span class="text-slate-600 font-mono text-xs">—</span>'}</td>
+              <td class="py-2.5 px-3 text-right align-middle">${step.toolCell || ''}</td>
+            </tr>
           `;
-        } else if (step.isActionable) {
-          // HIGHLIGHTED TASK (CAN WORK ON NOW)
-          html += `
-            <div class="p-3.5 rounded-xl bg-gradient-to-r from-slate-900 via-[#0a1122] to-slate-900 border-2 border-cyan-400/80 shadow-lg shadow-cyan-950/40 space-y-2 transition-all">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2.5 ${step.toolAction ? 'cursor-pointer group/title' : ''}" ${clickHandler} title="${step.toolName ? 'Click to open ' + step.toolName : ''}">
-                  <div class="w-7 h-7 rounded-lg bg-cyan-950 text-cyan-300 border border-cyan-400/50 flex items-center justify-center font-orbitron font-black text-xs shrink-0 shadow">
+        });
+        html += `
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else {
+        steps.forEach(step => {
+          const clickHandler = step.toolAction ? `onclick="${step.toolAction}"` : '';
+          const cursorStyle = step.toolAction ? 'cursor-pointer hover:border-cyan-500/50' : '';
+
+          if (step.isDone) {
+            html += `
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/40 border border-emerald-900/30 text-slate-500 opacity-75 transition ${cursorStyle}" ${clickHandler} title="${step.toolName ? 'Click to open ' + step.toolName : ''}">
+                <div class="flex items-center gap-3">
+                  <div class="w-6 h-6 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-500/40 flex items-center justify-center font-mono font-bold text-xs shrink-0">✓</div>
+                  <div>
+                    <div class="font-orbitron font-bold text-xs text-slate-300 line-through flex items-center gap-1.5">
+                      <span>${step.name}</span>
+                      ${step.toolName ? `<span class="text-[9px] font-mono text-cyan-400/80 no-underline">(${step.toolName} ↗)</span>` : ''}
+                    </div>
+                    <div class="text-[10px] font-mono text-slate-500">${step.sub}</div>
+                  </div>
+                </div>
+                <span class="text-[10px] font-mono text-emerald-500/80 font-bold">DONE</span>
+              </div>
+            `;
+          } else if (step.isActionable) {
+            html += `
+              <div class="p-3.5 rounded-xl bg-gradient-to-r from-slate-900 via-[#0a1122] to-slate-900 border-2 border-cyan-400/80 shadow-lg shadow-cyan-950/40 space-y-2 transition-all">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2.5 ${step.toolAction ? 'cursor-pointer group/title' : ''}" ${clickHandler} title="${step.toolName ? 'Click to open ' + step.toolName : ''}">
+                    <div class="w-7 h-7 rounded-lg bg-cyan-950 text-cyan-300 border border-cyan-400/50 flex items-center justify-center font-orbitron font-black text-xs shrink-0 shadow">
+                      ${step.num}
+                    </div>
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="font-orbitron font-black text-sm text-white ${step.toolAction ? 'group-hover/title:text-cyan-300 group-hover/title:underline transition' : ''}">${step.name}</span>
+                        <span class="px-2 py-0.5 rounded text-[9px] font-mono font-bold bg-cyan-500 text-black uppercase tracking-wider">CAN WORK ON NOW</span>
+                        ${step.toolName ? `<span class="text-[10px] font-mono text-cyan-400 opacity-90 underline flex items-center gap-0.5"><span>${step.toolIcon || ''}</span> ${step.toolName} ↗</span>` : ''}
+                      </div>
+                      <div class="text-xs font-mono text-cyan-300">${step.sub}</div>
+                    </div>
+                  </div>
+                  ${step.renderAction ? step.renderAction() : ''}
+                </div>
+                ${typeof step.progress === 'number' && step.progress > 0 && step.progress < 100 ? `
+                  <div class="w-full bg-slate-950 rounded-full h-1.5 overflow-hidden border border-slate-800">
+                    <div class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-300" style="width: ${step.progress}%;"></div>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          } else {
+            html += `
+              <div class="flex items-center justify-between p-3 rounded-xl bg-black/40 border border-slate-800/40 opacity-40 transition">
+                <div class="flex items-center gap-2.5 ${step.toolAction ? 'cursor-pointer' : ''}" ${clickHandler} title="${step.toolName ? 'Click to open ' + step.toolName : ''}">
+                  <div class="w-6 h-6 rounded-lg bg-slate-900 text-slate-600 border border-slate-800 flex items-center justify-center font-mono font-bold text-xs shrink-0">
                     ${step.num}
                   </div>
                   <div>
-                    <div class="flex items-center gap-2">
-                      <span class="font-orbitron font-black text-sm text-white ${step.toolAction ? 'group-hover/title:text-cyan-300 group-hover/title:underline transition' : ''}">${step.name}</span>
-                      <span class="px-2 py-0.5 rounded text-[9px] font-mono font-bold bg-cyan-500 text-black uppercase tracking-wider">CAN WORK ON NOW</span>
-                      ${step.toolName ? `<span class="text-[10px] font-mono text-cyan-400 opacity-90 underline flex items-center gap-0.5"><span>${step.toolIcon || ''}</span> ${step.toolName} ↗</span>` : ''}
+                    <div class="font-orbitron font-bold text-xs text-slate-500 flex items-center gap-1.5">
+                      <span>${step.name}</span>
+                      ${step.toolName ? `<span class="text-[9px] font-mono text-slate-400">(${step.toolName} ↗)</span>` : ''}
                     </div>
-                    <div class="text-xs font-mono text-cyan-300">${step.sub}</div>
+                    <div class="text-[10px] font-mono text-slate-600">${step.sub}</div>
                   </div>
                 </div>
-                ${step.renderAction ? step.renderAction() : ''}
-              </div>
-              ${typeof step.progress === 'number' && step.progress > 0 && step.progress < 100 ? `
-                <div class="w-full bg-slate-950 rounded-full h-1.5 overflow-hidden border border-slate-800">
-                  <div class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-300" style="width: ${step.progress}%;"></div>
-                </div>
-              ` : ''}
-            </div>
-          `;
-        } else {
-          // UPCOMING TASK (GRAYED OUT)
-          html += `
-            <div class="flex items-center justify-between p-3 rounded-xl bg-black/40 border border-slate-800/40 opacity-40 transition">
-              <div class="flex items-center gap-2.5 ${step.toolAction ? 'cursor-pointer' : ''}" ${clickHandler} title="${step.toolName ? 'Click to open ' + step.toolName : ''}">
-                <div class="w-6 h-6 rounded-lg bg-slate-900 text-slate-600 border border-slate-800 flex items-center justify-center font-mono font-bold text-xs shrink-0">
-                  ${step.num}
-                </div>
-                <div>
-                  <div class="font-orbitron font-bold text-xs text-slate-500 flex items-center gap-1.5">
-                    <span>${step.name}</span>
-                    ${step.toolName ? `<span class="text-[9px] font-mono text-slate-400">(${step.toolName} ↗)</span>` : ''}
-                  </div>
-                  <div class="text-[10px] font-mono text-slate-600">${step.sub}</div>
+                <div class="flex items-center gap-2">
+                  ${step.renderAction ? step.renderAction() : ''}
                 </div>
               </div>
-              <div class="flex items-center gap-2">
-                ${step.renderAction ? step.renderAction() : ''}
-              </div>
-            </div>
-          `;
-        }
-      });
+            `;
+          }
+        });
+      }
 
       container.innerHTML = html;
+    }
+
+    async function nlgTriggerGenerateReels(batchId) {
+      const b = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === batchId) : null;
+      if (!b) return;
+      if (typeof showToast === 'function') showToast('Dispatching 4-reel FFmpeg pipeline...', '🎬');
+      try {
+        const resp = await fetch('/api/generate-reels', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            batchId: b.id,
+            driveFolderId: b.driveFolderId || '',
+            model: b.model || '',
+            theme: b.theme || ''
+          })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || data.error) {
+          throw new Error(data.error || `HTTP ${resp.status}`);
+        }
+        if (typeof showToast === 'function') showToast('Reel generation workflow dispatched! Check back in ~2 min.', '✅');
+      } catch (err) {
+        console.error('nlgTriggerGenerateReels failed:', err);
+        if (typeof showToast === 'function') showToast('Failed to dispatch reel pipeline: ' + err.message, '❌');
+      }
     }
 
     function openIdeaToolForCurrentBatch() {
