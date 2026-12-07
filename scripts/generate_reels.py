@@ -169,33 +169,47 @@ def download_file(drive, file_id: str, dest_path: Path):
             _, done = downloader.next_chunk()
 
 
-def upload_or_update_drive(drive, folder_id: str, local_path: Path) -> str:
+def upload_or_update_drive(drive, folder_id: str, local_path: Path) -> str | None:
     """Upload MP4 to Drive folder, updating in place if a file with the same name exists."""
-    existing = (
-        drive.files()
-        .list(
-            q=f"'{folder_id}' in parents and name = '{local_path.name}' and trashed = false",
-            fields="files(id, name)",
-            pageSize=5,
+    try:
+        existing = (
+            drive.files()
+            .list(
+                q=f"'{folder_id}' in parents and name = '{local_path.name}' and trashed = false",
+                fields="files(id, name)",
+                pageSize=5,
+                supportsAllDrives=True,
+                includeItemsFromAllDrives=True,
+            )
+            .execute()
+            .get("files", [])
         )
-        .execute()
-        .get("files", [])
-    )
-    media = MediaFileUpload(str(local_path), mimetype="video/mp4", resumable=True)
-    if existing:
-        file_id = existing[0]["id"]
-        drive.files().update(fileId=file_id, media_body=media, fields="id").execute()
-        return file_id
-    created = (
-        drive.files()
-        .create(
-            body={"name": local_path.name, "parents": [folder_id]},
-            media_body=media,
-            fields="id",
+        media = MediaFileUpload(str(local_path), mimetype="video/mp4", resumable=True)
+        if existing:
+            file_id = existing[0]["id"]
+            drive.files().update(
+                fileId=file_id,
+                media_body=media,
+                fields="id",
+                supportsAllDrives=True,
+            ).execute()
+            print(f"[info] Updated existing Drive file {local_path.name} ({file_id})")
+            return file_id
+        created = (
+            drive.files()
+            .create(
+                body={"name": local_path.name, "parents": [folder_id]},
+                media_body=media,
+                fields="id",
+                supportsAllDrives=True,
+            )
+            .execute()
         )
-        .execute()
-    )
-    return created["id"]
+        print(f"[info] Created Drive file {local_path.name} ({created['id']})")
+        return created["id"]
+    except Exception as exc:
+        print(f"[warn] Drive upload skipped for {local_path.name} (R2 upload will proceed): {exc}")
+        return None
 
 
 def fetch_batch_metadata(worker_url: str, batch_id: str) -> dict:
