@@ -7027,7 +7027,8 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     async function nlgFetchLiveDriveAssetsForBatch(b) {
       if (!b || !b.id) return false;
       const cacheKey = `${b.id}`;
-      if (window.nlgDriveAssetCache && (window.nlgDriveAssetCache[cacheKey] === 'fetching' || window.nlgDriveAssetCache[cacheKey] === 'synced')) return false;
+      if (window.nlgDriveAssetCache && window.nlgDriveAssetCache[cacheKey] === 'fetching') return false;
+      if (window.nlgDriveAssetCache && window.nlgDriveAssetCache[cacheKey] === 'synced' && Array.isArray(b.driveFiles) && b.driveFiles.length > 0) return false;
       window.nlgDriveAssetCache = window.nlgDriveAssetCache || {};
       window.nlgDriveAssetCache[cacheKey] = 'fetching';
 
