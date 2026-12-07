@@ -6871,7 +6871,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       }
 
       // Sync the always-visible Hero Filmstrip on the left column
-      nlgRenderHeroFilmstrip(b, st, allVaultAssets);
+      nlgRenderHeroFilmstrip(b, st, allVaultAssets.length > 1 ? allVaultAssets : undefined);
 
       // Background live sync from Google Drive batch folder (?feed=assets)
       if (typeof nlgFetchLiveDriveAssetsForBatch === 'function') {
@@ -7030,6 +7030,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           return false;
         }
         if (!b.pipelineAssets) b.pipelineAssets = {};
+        if (!Array.isArray(b.driveFiles)) b.driveFiles = [];
         const deletedSet = new Set([
           ...(Array.isArray(b.unitProgress?.deletedMediaIds) ? b.unitProgress.deletedMediaIds : []),
           ...(window._nlgDeletedMediaByBatch?.[b.id] ? Array.from(window._nlgDeletedMediaByBatch[b.id]) : [])
@@ -7042,15 +7043,24 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           if (!a || !a.url) return;
           if (deletedSet.has(a.url) || deletedSet.has(String(a.url).split('?')[0])) return;
           const tag = String(a.tag || 'IMG_OTHER').toUpperCase();
-          if (b.pipelineAssets[tag] || reassignedUrls.has(a.url)) return;
-          b.pipelineAssets[tag] = a.url;
-          if ((tag === 'HERO_SHOT' || tag === 'IMG_LOOSE') && !b.hero) {
-            b.hero = a.url;
+          if (a.name && !b.driveFiles.some(df => df && (df.url === a.url || (a.id && df.id === a.id)))) {
+            b.driveFiles.push({ id: a.id || '', name: a.name, url: a.url, thumb: a.thumb || a.url });
           }
-          added++;
+          if (!b.pipelineAssets[tag] && !reassignedUrls.has(a.url)) {
+            b.pipelineAssets[tag] = a.url;
+            if ((tag === 'HERO_SHOT' || tag === 'IMG_LOOSE') && !b.hero) {
+              b.hero = a.url;
+            }
+            added++;
+          }
         });
         window.nlgDriveAssetCache[cacheKey] = 'synced';
-        if (added > 0) return true;
+        if (added > 0) {
+          if (b.id === currentActiveBatchId && typeof renderMasterChecklist === 'function') {
+            renderMasterChecklist(b);
+          }
+          return true;
+        }
       } catch (e) {
         window.nlgDriveAssetCache[cacheKey] = 'offline';
       }
