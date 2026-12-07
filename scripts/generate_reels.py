@@ -842,21 +842,57 @@ def render_reel(
     return out_mp4
 
 
-def upload_to_r2(local_path: Path, key: str) -> str:
+def upload_to_r2(local_path: Path, key: str, worker_url: str = "") -> str:
+    from botocore.config import Config
+
+    bucket = os.environ["R2_BUCKET"].strip()
+    endpoint = os.environ["R2_ENDPOINT"].strip()
     s3 = boto3.client(
         "s3",
-        endpoint_url=os.environ["R2_ENDPOINT"],
-        aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"],
-        aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"],
+        endpoint_url=endpoint,
+        aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"].strip(),
+        aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"].strip(),
+        region_name="auto",
+        config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
     )
     s3.upload_file(
         str(local_path),
-        os.environ["R2_BUCKET"],
+        bucket,
         key,
         ExtraArgs={"ContentType": "video/mp4"},
     )
     base = os.environ.get("R2_PUBLIC_BASE", "").rstrip("/")
-    return f"{base}/{key}" if base else key
+    pub_url = f"{base}/{key}" if base else key
+
+    # Verify the public URL is actually reachable (200 OK); if R2_BUCKET differs from
+    # the public domain's bucket, fall back to Worker /api/upload-r2 (bound to MEDIA_BUCKET).
+    if pub_url.startswith("http"):
+        try:
+            chk = requests.head(pub_url, timeout=15, allow_redirects=True)
+            if chk.status_code == 200:
+                print(f"[info] Verified R2 public URL (200 OK): {pub_url}")
+                return pub_url
+            print(f"[warn] R2 public URL returned HTTP {chk.status_code}: {pub_url}")
+        except Exception as exc:
+            print(f"[warn] R2 HEAD check failed ({exc}): {pub_url}")
+
+        if worker_url:
+            safe_key = re.sub(r"[^a-zA-Z0-9._-]", "_", key)
+            upload_ep = f"{worker_url.rstrip('/')}/api/upload-r2?key={safe_key}"
+            with open(local_path, "rb") as fh:
+                up_resp = requests.put(
+                    upload_ep,
+                    data=fh,
+                    headers={"Content-Type": "video/mp4"},
+                    timeout=180,
+                )
+            up_resp.raise_for_status()
+            up_data = up_resp.json()
+            if up_data.get("url"):
+                print(f"[info] Uploaded via Worker R2 bridge: {up_data['url']}")
+                return up_data["url"]
+
+    return pub_url
 
 
 def main():
@@ -957,8 +993,8 @@ def main():
                 qty=qty,
             )
             drive_ids[phase] = upload_or_update_drive(drive, folder_id, out_mp4)
-            r2_key = f"reels/{batch_id}/{out_mp4.name}"
-            results[phase] = upload_to_r2(out_mp4, r2_key)
+            r2_key = f"reels/{batch_id}/{phase}_{batch_id}.mp4"
+            results[phase] = upload_to_r2(out_mp4, r2_key, worker_url=worker_url)
 
         # 5. Sync finished reel URLs back to Worker SSoT for Studio
         sync_reels_to_worker(worker_url, batch_id, results, folder_id)
