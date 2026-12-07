@@ -1233,16 +1233,25 @@ def upload_to_r2(local_path: Path, key: str, worker_url: str = "") -> str:
         except Exception as exc:
             print(f"[warn] Direct R2 S3 upload failed ({exc}); trying Worker R2 bridge.")
 
+    cache_bust = int(time.time())
+
+    def with_cache_bust(u: str) -> str:
+        if not u or not u.startswith("http"):
+            return u
+        sep = "&" if "?" in u else "?"
+        return f"{u}{sep}v={cache_bust}"
+
     # Verify the public URL is reachable (200 OK); if not, fall back to Worker /api/upload-r2
     if pub_url.startswith("http"):
+        busted_pub = with_cache_bust(pub_url)
         try:
-            chk = requests.head(pub_url, timeout=15, allow_redirects=True)
+            chk = requests.head(busted_pub, timeout=15, allow_redirects=True)
             if chk.status_code == 200:
-                print(f"[info] Verified R2 public URL (200 OK): {pub_url}")
-                return pub_url
-            print(f"[warn] R2 public URL returned HTTP {chk.status_code}: {pub_url}")
+                print(f"[info] Verified R2 public URL (200 OK): {busted_pub}")
+                return busted_pub
+            print(f"[warn] R2 public URL returned HTTP {chk.status_code}: {busted_pub}")
         except Exception as exc:
-            print(f"[warn] R2 HEAD check failed ({exc}): {pub_url}")
+            print(f"[warn] R2 HEAD check failed ({exc}): {busted_pub}")
 
     if worker_url:
         safe_key = re.sub(r"[^a-zA-Z0-9._-]", "_", key)
@@ -1258,16 +1267,17 @@ def upload_to_r2(local_path: Path, key: str, worker_url: str = "") -> str:
         up_data = up_resp.json()
         final_url = up_data.get("url", "")
         if final_url:
+            busted_final = with_cache_bust(final_url)
             try:
-                chk2 = requests.head(final_url, timeout=15, allow_redirects=True)
-                print(f"[info] Uploaded via Worker R2 bridge (HTTP {chk2.status_code}): {final_url}")
+                chk2 = requests.head(busted_final, timeout=15, allow_redirects=True)
+                print(f"[info] Uploaded via Worker R2 bridge (HTTP {chk2.status_code}): {busted_final}")
             except Exception:
-                print(f"[info] Uploaded via Worker R2 bridge: {final_url}")
-            return final_url
+                print(f"[info] Uploaded via Worker R2 bridge: {busted_final}")
+            return busted_final
 
     if not pub_url:
         raise RuntimeError(f"Failed to upload {local_path.name} to R2 (direct and Worker bridge failed)")
-    return pub_url
+    return with_cache_bust(pub_url)
 
 
 def main():
