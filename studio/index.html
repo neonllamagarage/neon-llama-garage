@@ -6263,10 +6263,19 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         const dFiles = Array.isArray(b.driveFiles) ? b.driveFiles : [];
         for (const df of dFiles) {
           if (!df) continue;
+          if (typeof df === 'string') {
+            const strUpper = df.toUpperCase();
+            if (tokens.some(t => { const tu = t.toUpperCase(); return strUpper.includes(`[${tu}]`) || strUpper.includes(`_${tu}_`) || strUpper.startsWith(`${tu}_`); })) {
+              addUnique(df);
+            }
+            continue;
+          }
           const nameUpper = String(df.name || df.filename || '').toUpperCase();
+          const dfTagUpper = String(df.tag || '').toUpperCase();
           for (const t of tokens) {
             const tu = t.toUpperCase();
             if (
+              dfTagUpper === tu ||
               nameUpper.startsWith(`[${tu}]_`) ||
               nameUpper.startsWith(`${tu}_`) ||
               nameUpper.includes(`[${tu}]`)
@@ -7025,11 +7034,11 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       try {
         const resp = await fetch(`/api/ssot/proxy?action=assets&id=${encodeURIComponent(b.id)}`);
         const data = await resp.json();
-        if (!data || !data.success || !Array.isArray(data.assets)) {
+        if (!data || !data.success || !Array.isArray(data.assets) || data.assets.length === 0) {
           window.nlgDriveAssetCache[cacheKey] = 'empty';
           return false;
         }
-        if (!b.pipelineAssets) b.pipelineAssets = {};
+        if (!b.pipelineAssets || typeof b.pipelineAssets !== 'object') b.pipelineAssets = {};
         if (!Array.isArray(b.driveFiles)) b.driveFiles = [];
         const deletedSet = new Set([
           ...(Array.isArray(b.unitProgress?.deletedMediaIds) ? b.unitProgress.deletedMediaIds : []),
@@ -7044,7 +7053,8 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           if (deletedSet.has(a.url) || deletedSet.has(String(a.url).split('?')[0])) return;
           const tag = String(a.tag || 'IMG_OTHER').toUpperCase();
           if (a.name && !b.driveFiles.some(df => df && (df.url === a.url || (a.id && df.id === a.id)))) {
-            b.driveFiles.push({ id: a.id || '', name: a.name, url: a.url, thumb: a.thumb || a.url });
+            b.driveFiles.push({ id: a.id || '', name: a.name, tag, url: a.url, thumb: a.thumb || a.url });
+            added++;
           }
           if (!b.pipelineAssets[tag] && !reassignedUrls.has(a.url)) {
             b.pipelineAssets[tag] = a.url;
@@ -7055,10 +7065,10 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           }
         });
         window.nlgDriveAssetCache[cacheKey] = 'synced';
+        if (b.id === currentActiveBatchId && typeof renderMasterChecklist === 'function') {
+          renderMasterChecklist(b);
+        }
         if (added > 0) {
-          if (b.id === currentActiveBatchId && typeof renderMasterChecklist === 'function') {
-            renderMasterChecklist(b);
-          }
           return true;
         }
       } catch (e) {
