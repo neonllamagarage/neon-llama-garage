@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.25.0</title>
+  <title>Neon Llama Garage — Master Workshop v3.25.1</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -136,7 +136,7 @@
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.25.0 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.25.1 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -5197,10 +5197,10 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const pa = b.pipelineAssets || {};
       const photoReady = ['IMG_LOOSE', 'IMG_PKG_F', 'IMG_PKG_R', 'IMG_PKG_WHT'].filter(k => (pa[k] && pa[k].length) || (b.images && b.images.some(u => u.includes(k)))).length;
       const r2Count = Array.isArray(b.images) ? b.images.filter(u => u.includes('media.neonllamagarage.com')).length : 0;
-      const vidReady = ['VID_TEASER', 'VID_PROCESS', 'VID_REVEAL', 'VID_LAUNCH'].filter(k => (pa[k] && pa[k].length) || b[k.replace('VID_', '').toLowerCase() + 'VideoUrl']).length;
+      const vidReady = ['VID_TEASER', 'VID_REVEAL', 'VID_LAUNCH'].filter(k => (pa[k] && pa[k].length) || b[k.replace('VID_', '').toLowerCase() + 'VideoUrl']).length;
       const readyEl = document.getElementById('deployMediaReadiness');
       if (readyEl) {
-        readyEl.innerText = `✅ ${photoReady}/4 Core Photos (${r2Count} on R2) • 🎬 ${vidReady}/4 Edited Reels Linked`;
+        readyEl.innerText = `✅ ${photoReady}/4 Core Photos (${r2Count} on R2) • 🎬 ${vidReady}/3 Edited Reels Linked`;
       }
 
       document.getElementById('deployPhysicalStock').value = sellable;
@@ -5474,7 +5474,6 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             stageOnly: Boolean(stageOnly),
             heroImg: b.heroPhoto || b.hero,
             teaserVideoUrl: b.teaserVideoUrl || '',
-            processVideoUrl: b.processVideoUrl || '',
             revealVideoUrl: b.revealVideoUrl || '',
             launchVideoUrl: b.launchVideoUrl || ''
           })
@@ -7195,7 +7194,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       );
       const getSlotUrl = (tag) => {
         if (Array.isArray(pa[tag]) && pa[tag].length > 0) return pa[tag][0];
-        const keyMap = { VID_TEASER: 'teaserVideoUrl', VID_PROCESS: 'processVideoUrl', VID_REVEAL: 'revealVideoUrl', VID_LAUNCH: 'launchVideoUrl' };
+        const keyMap = { VID_TEASER: 'teaserVideoUrl', VID_REVEAL: 'revealVideoUrl', VID_LAUNCH: 'launchVideoUrl' };
         return (keyMap[tag] && b[keyMap[tag]]) ? b[keyMap[tag]] : '';
       };
 
@@ -7339,13 +7338,13 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           id: 'finalizeVideos',
           num: 10,
           name: 'Finalize Videos',
-          sub: 'Generate/link the 4 final reels (VID_TEASER, VID_PROCESS, VID_REVEAL, VID_LAUNCH)',
-          isDone: finalVidCount >= 4,
-          isActionable: finalVidCount < 4,
+          sub: 'Generate/link the 3 final reels (VID_TEASER, VID_REVEAL, VID_LAUNCH)',
+          isDone: finalVidCount >= 3,
+          isActionable: finalVidCount < 3,
           isUpcoming: false,
           chaseCell: `<span class="text-slate-600 font-mono text-xs">—</span>`,
-          regCell: `<span class="px-2 py-0.5 rounded font-mono text-xs font-bold ${finalVidCount >= 4 ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-500/40' : 'bg-slate-900 text-cyan-300 border border-slate-700'}">${finalVidCount}/4</span>`,
-          toolCell: `<button type="button" onclick="nlgTriggerGenerateReels('${b.id}')" class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-orbitron font-bold text-[11px] transition shadow">🎬 Generate 4 Reels</button>`,
+          regCell: `<span class="px-2 py-0.5 rounded font-mono text-xs font-bold ${finalVidCount >= 3 ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-500/40' : 'bg-slate-900 text-cyan-300 border border-slate-700'}">${finalVidCount}/3</span>`,
+          toolCell: `<button type="button" onclick="nlgTriggerGenerateReels('${b.id}')" class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-orbitron font-bold text-[11px] transition shadow">🎬 Generate 3 Reels</button>`,
           extraRowHtml: () => {
             const players = finalVidTags.map(tag => {
               const url = getSlotUrl(tag);

@@ -7,7 +7,7 @@ Automated 4-Reel Production Video Pipeline for Neon Llama Garage.
 2. Downloads raw video clips & hero photos from the car's Google Drive folder,
    plus intro.mp4, outro.mp4, and phase-specific MP3 tracks from NLG_Reel_Assets.
 3. Calls Gemini (with 429/5xx retry + deterministic fallback) to plan punchy cut lists for:
-   VID_TEASER (~10s), VID_PROCESS (~12s), VID_REVEAL (~12s), VID_LAUNCH (~16s).
+   VID_TEASER (~10s), VID_REVEAL (~12s), VID_LAUNCH (~16s).
 4. Renders crisp 1080x1920 30fps H.264 + 44100Hz stereo AAC reels with:
    - Shifted intro/outro loop seam so every reel opens on the full centered Neon Llama
      Garage sign + wink before punching into the hyperspace tunnel, and loops seamlessly
@@ -410,12 +410,6 @@ def build_fallback_cut_list(media_info: list[dict], chase_qty: int) -> dict:
         "clips": [pick_clip_spec(m, 1.88, 2.25, 0.15 + 0.15 * (i % 3)) for i, m in enumerate(t_clips)]
     }
 
-    # VID_PROCESS: 4 build/detail clips (~2.35s each @ 2.0x)
-    p_clips = choose(b["detail"] + b["car_motion"] + b["all_videos"], 4)
-    plan["VID_PROCESS"] = {
-        "clips": [pick_clip_spec(m, 2.35, 2.0, 0.1 + 0.2 * (i % 3)) for i, m in enumerate(p_clips)]
-    }
-
     # VID_REVEAL: 3 clean turntable/hero clips (~3.08s each @ 1.85x)
     r_clips = choose(b["turntable"] + b["pkg_video"] + b["car_motion"], 3)
     plan["VID_REVEAL"] = {
@@ -491,14 +485,13 @@ Car: {theme} {model} (Batch {batch_id}, Chase_Qty={chase_qty}).
 Available media files with exact durations:
 {json.dumps(media_summary, indent=2)}
 
-Return ONLY valid JSON with keys: VID_TEASER, VID_PROCESS, VID_REVEAL, VID_LAUNCH.
+Return ONLY valid JSON with keys: VID_TEASER, VID_REVEAL, VID_LAUNCH.
 Each key maps to {{"clips": [{{"file": "<exact filename>", "start": <float seconds>, "out_duration": <float final seconds after speedup>, "speed": <float 1.8 to 2.3>}}]}}.
 
 Editorial rules:
 - Prefer video clips over still images whenever available.
 - Never exceed a video's duration: start + (out_duration * speed) MUST be <= duration_sec.
 - VID_TEASER: 4 fast high-energy car clips, out_duration ~1.8-2.0s each, speed 2.1-2.3.
-- VID_PROCESS: 4 build/macro/detail clips, out_duration ~2.2-2.5s each, speed 1.9-2.1.
 - VID_REVEAL: 3 clean turntable/hero motion clips, out_duration ~2.9-3.2s each, speed 1.8-2.0.
 - VID_LAUNCH: 5 clips sequenced as: (1-2) loose car motion, (3) Chase highlight clip if Chase_Qty > 0 else detail clip, (4-5) packaged cardback turntable/hero shots; out_duration ~2.5-2.8s each, speed 1.9-2.2.
 Return ONLY raw JSON (no markdown fences).
@@ -868,21 +861,6 @@ def build_overlay_specs(
     if phase == "VID_TEASER":
         # Fast car cuts first half -> HUD lower-third [MODEL] + // [THEME]
         add_hud_card(body_start + b_dur * 0.45, body_end, m_txt, t_txt)
-
-    elif phase == "VID_PROCESS":
-        # Build/detail clips -> CUSTOM BUILD -> [MODEL] + // [THEME]
-        mid = body_start + b_dur * 0.44
-        add_hud_card(
-            body_start + 0.20,
-            mid - 0.12,
-            "CUSTOM BUILD",
-            "// HAND-CRAFTED 1:64",
-            accent1=NEON_PINK,
-            accent2=NEON_CYAN,
-            color1="white",
-            color2=NEON_CYAN,
-        )
-        add_hud_card(mid, body_end, m_txt, t_txt)
 
     elif phase == "VID_REVEAL":
         # Clean turntable/hero motion -> sustained [MODEL] + // [THEME] reveal
