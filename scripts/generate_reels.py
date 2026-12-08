@@ -59,11 +59,11 @@ TRACK_DROP_SECONDS = {
 # Target body durations (excluding ~3.53s combined shifted intro + outro)
 PHASE_CONFIG = {
     "VID_TEASER": {
-        "target_body_dur": 7.0,   # ~10s total
-        "clip_count": 3,
+        "target_body_dur": 6.0,   # ~9.5s total
+        "clip_count": 2,
         "speed": 2.25,
-        "transitions": ["fadeblack", "wipeleft", "smoothleft"],
-        "trans_dur": 0.18,
+        "transitions": ["fade"],
+        "trans_dur": 0.25,
     },
     "VID_REVEAL": {
         "target_body_dur": 8.8,   # ~12s total
@@ -107,6 +107,7 @@ def find_brand_fonts() -> tuple[str, str]:
     """Return (primary_font, secondary_font) preferring bundled Orbitron + Rajdhani .ttf files."""
     repo_root = Path(__file__).resolve().parent.parent
     primary_candidates = [
+        repo_root / "assets" / "fonts" / "Orbitron-Bold.ttf",
         repo_root / "assets" / "fonts" / "Orbitron-Black.ttf",
         repo_root / "assets" / "fonts" / "Orbitron-ExtraBold.ttf",
         repo_root / "scripts" / "fonts" / "Montserrat-ExtraBold.ttf",
@@ -115,6 +116,7 @@ def find_brand_fonts() -> tuple[str, str]:
         Path("/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"),
     ]
     secondary_candidates = [
+        repo_root / "assets" / "fonts" / "Orbitron-Bold.ttf",
         repo_root / "assets" / "fonts" / "Rajdhani-Bold.ttf",
         repo_root / "assets" / "fonts" / "Orbitron-ExtraBold.ttf",
         repo_root / "scripts" / "fonts" / "Montserrat-ExtraBold.ttf",
@@ -379,6 +381,27 @@ def pick_clip_spec(item: dict, out_dur: float, speed: float, offset_frac: float 
     return {"file": item["name"], "start": round(start, 2), "out_duration": round(out_dur, 2), "speed": round(speed, 2)}
 
 
+def clamp_raw_vid_starts(plan: dict, media_info: list[dict]) -> dict:
+    """Enforce hard >=4.5s start floor on all RAW_VID_* clips so dead/glare lead-in is never used."""
+    by_name = {m["name"]: m for m in media_info}
+    for phase_spec in plan.values():
+        for clip in phase_spec.get("clips", []):
+            fname = str(clip.get("file", ""))
+            if not fname.upper().startswith("RAW_VID_"):
+                continue
+            item = by_name.get(fname)
+            if not item or item.get("type") != "video":
+                continue
+            src_duration = max(float(item.get("duration", 1.0)), 1.0)
+            clip_duration = float(clip.get("out_duration", 2.2)) * float(clip.get("speed", 1.0))
+            floor = min(4.5, max(0.0, src_duration - clip_duration - 0.5))
+            clamped = max(float(clip.get("start", 0.0)), floor)
+            if clamped + clip_duration > src_duration - 0.05:
+                clamped = max(0.0, src_duration - clip_duration - 0.05)
+            clip["start"] = round(clamped, 2)
+    return plan
+
+
 def build_fallback_cut_list(media_info: list[dict], chase_qty: int) -> dict:
     """Deterministic, high-energy fallback cut list when Gemini is unavailable or incomplete."""
     b = classify_media(media_info)
@@ -404,10 +427,18 @@ def build_fallback_cut_list(media_info: list[dict], chase_qty: int) -> dict:
 
     plan = {}
 
-    # VID_TEASER: 4 fast cuts (~1.85s each @ 2.25x)
-    t_clips = choose(b["car_motion"] + b["turntable"] + b["pkg_video"], 4)
+    # VID_TEASER: 2 strong clips totaling ~6.0s:
+    # Clip 1 (3.0s): RAW_VID_CAR_CU / RAW_VID_CAR_MACRO starting >= 4.5s
+    # Clip 2 (3.0s): IMG_DCL_CU (decal macro still) with Ken Burns push-in
+    cu_pref = [m for m in b["car_motion"] if any(k in m["name"].upper() for k in ("RAW_VID_CAR_CU", "RAW_VID_CAR_MACRO"))]
+    clip1_src = choose(cu_pref + b["car_motion"] + b["turntable"] + b["pkg_video"], 1)[0]
+    dcl_pref = [m for m in b["all_images"] if "IMG_DCL_CU" in m["name"].upper()]
+    clip2_src = choose(dcl_pref + b["detail"] + b["all_images"], 1, {clip1_src["name"]})[0]
     plan["VID_TEASER"] = {
-        "clips": [pick_clip_spec(m, 1.88, 2.25, 0.15 + 0.15 * (i % 3)) for i, m in enumerate(t_clips)]
+        "clips": [
+            pick_clip_spec(clip1_src, 3.0, 2.25, 0.45),
+            pick_clip_spec(clip2_src, 3.0, 1.0, 0.0),
+        ]
     }
 
     # VID_REVEAL: 3 clean turntable/hero clips (~3.08s each @ 1.85x)
@@ -438,7 +469,7 @@ def build_fallback_cut_list(media_info: list[dict], chase_qty: int) -> dict:
         "clips": [pick_clip_spec(m, 2.72, 2.05, 0.12 + 0.12 * (i % 3)) for i, m in enumerate(launch_items[:5])]
     }
 
-    return plan
+    return clamp_raw_vid_starts(plan, media_info)
 
 
 def _extract_json_object(raw_text: str) -> dict:
@@ -491,7 +522,7 @@ Each key maps to {{"clips": [{{"file": "<exact filename>", "start": <float secon
 Editorial rules:
 - Prefer video clips over still images whenever available.
 - Never exceed a video's duration: start + (out_duration * speed) MUST be <= duration_sec.
-- VID_TEASER: 4 fast high-energy car clips, out_duration ~1.8-2.0s each, speed 2.1-2.3.
+- VID_TEASER: 2 clips totaling ~6.0s: (1) RAW_VID_CAR_CU or RAW_VID_CAR_MACRO starting >= 4.5s, out_duration 3.0s, speed 2.1-2.3; (2) IMG_DCL_CU (or detail still) out_duration 3.0s, speed 1.0.
 - VID_REVEAL: 3 clean turntable/hero motion clips, out_duration ~2.9-3.2s each, speed 1.8-2.0.
 - VID_LAUNCH: 5 clips sequenced as: (1-2) loose car motion, (3) Chase highlight clip if Chase_Qty > 0 else detail clip, (4-5) packaged cardback turntable/hero shots; out_duration ~2.5-2.8s each, speed 1.9-2.2.
 Return ONLY raw JSON (no markdown fences).
@@ -570,7 +601,7 @@ Return ONLY raw JSON (no markdown fences).
             validated[phase] = fallback[phase]
         else:
             validated[phase] = {"clips": good_clips[: cfg["clip_count"]]}
-    return validated
+    return clamp_raw_vid_starts(validated, media_info)
 
 
 def resolve_phase_audio(phase: str, audio_files: dict[str, Path]) -> Path | None:
@@ -915,6 +946,119 @@ def _estimate_hud_pill_width(text: str, fontsize: int, boxborderw: int, font_rol
     return max(340, min(940, est))
 
 
+def _hex_to_rgba(hex_str: str, alpha: int = 255) -> tuple[int, int, int, int]:
+    h = hex_str.strip().lower()
+    if h.startswith("0x"):
+        h = h[2:]
+    elif h.startswith("#"):
+        h = h[1:]
+    if h == "white":
+        return (255, 255, 255, alpha)
+    if len(h) >= 6:
+        return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), alpha)
+    return (255, 255, 255, alpha)
+
+
+def render_hud_card_png(
+    dest: Path,
+    primary_text: str,
+    secondary_text: str,
+    primary_font_path: str,
+    secondary_font_path: str,
+    accent1: str = NEON_PINK,
+    accent2: str = NEON_CYAN,
+    color1: str = "white",
+    color2: str = NEON_CYAN,
+) -> Path:
+    """Render primary (y=1320, 84px) and secondary (y=1445, 52px) HUD pills onto a 1080x1920 RGBA PNG."""
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+    canvas = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+
+    def draw_pill(
+        text: str,
+        font_path: str,
+        fontsize: int,
+        y_pos: int,
+        pad_x: int,
+        pad_y: int,
+        bar_w: int,
+        accent_hex: str,
+        text_hex: str,
+        glow: bool = False,
+    ) -> None:
+        nonlocal canvas
+        if not text:
+            return
+        font = ImageFont.truetype(font_path, fontsize)
+        tmp_draw = ImageDraw.Draw(canvas)
+        bbox = tmp_draw.textbbox((0, 0), text, font=font)
+        text_w = bbox[2] - bbox[0]
+        text_h = bbox[3] - bbox[1]
+
+        pill_w = min(1020, text_w + pad_x * 2)
+        pill_h = text_h + pad_y * 2
+        pill_x = max(30, (1080 - pill_w) // 2)
+        pill_y = y_pos
+
+        if glow:
+            glow_layer = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+            glow_draw = ImageDraw.Draw(glow_layer)
+            glow_draw.rounded_rectangle(
+                [pill_x - 4, pill_y - 4, pill_x + pill_w + 4, pill_y + pill_h + 4],
+                radius=12,
+                fill=_hex_to_rgba(accent_hex, 110),
+            )
+            glow_layer = glow_layer.filter(ImageFilter.GaussianBlur(radius=12))
+            canvas = Image.alpha_composite(canvas, glow_layer)
+
+        draw = ImageDraw.Draw(canvas)
+        # #07090e at 90% opacity (alpha=230)
+        draw.rounded_rectangle(
+            [pill_x, pill_y, pill_x + pill_w, pill_y + pill_h],
+            radius=10,
+            fill=(7, 9, 14, 230),
+        )
+        accent_rgba = _hex_to_rgba(accent_hex, 255)
+        # Left accent bar
+        draw.rectangle([pill_x, pill_y, pill_x + bar_w, pill_y + pill_h], fill=accent_rgba)
+        # Bottom accent bar
+        draw.rectangle([pill_x, pill_y + pill_h - bar_w, pill_x + pill_w, pill_y + pill_h], fill=accent_rgba)
+
+        tx = pill_x + (pill_w - text_w) // 2 - bbox[0]
+        ty = pill_y + (pill_h - text_h) // 2 - bbox[1]
+        draw.text((tx, ty), text, font=font, fill=_hex_to_rgba(text_hex, 255))
+
+    draw_pill(
+        text=primary_text,
+        font_path=primary_font_path,
+        fontsize=84,
+        y_pos=1320,
+        pad_x=28,
+        pad_y=18,
+        bar_w=8,
+        accent_hex=accent1,
+        text_hex=color1,
+        glow=True,
+    )
+    if secondary_text:
+        draw_pill(
+            text=secondary_text,
+            font_path=secondary_font_path,
+            fontsize=52,
+            y_pos=1445,
+            pad_x=24,
+            pad_y=14,
+            bar_w=6,
+            accent_hex=accent2,
+            text_hex=color2,
+            glow=False,
+        )
+
+    canvas.save(dest, "PNG")
+    return dest
+
+
 def render_reel(
     work_dir: Path,
     batch_id: str,
@@ -1024,6 +1168,10 @@ def render_reel(
             offset = max(0.05, cur_dur - td)
             first_cut_offset = offset
             trans_name = "fadeblack"
+        elif i == len(segments) - 1 and outro_dur > 0:
+            td = min(0.25, cur_dur * 0.35, d_next * 0.35)
+            offset = max(0.05, cur_dur - td)
+            trans_name = "fade"
         else:
             trans_name = transitions[(i - 1) % len(transitions)]
         out_label = f"xf{i}"
@@ -1037,89 +1185,54 @@ def render_reel(
     body_start = max(0.2, first_cut_offset) if intro_dur > 0 else 0.2
     body_end = max(body_start + 1.0, total_dur - outro_dur + trans_dur * 0.35) if outro_dur > 0 else total_dur - 0.2
 
-    # Cyberpunk HUD lower-third overlays:
-    # Unified dark-navy translucent backing pill (0x07090e@0.82) + flush crisp neon left &
-    # bottom accent bars + centered Orbitron/Rajdhani all-caps text + smooth 0.20s alpha fade.
+    # Cyberpunk HUD lower-third overlays via Pillow 1080x1920 RGBA PNGs:
+    # Pair primary + secondary overlays per card (same start/end window) into one PNG each.
     overlays = build_overlay_specs(phase, body_start, body_end, model, theme, price, qty)
-    for o_idx, ov in enumerate(overlays):
-        tf = work_dir / f"{phase}_txt_{o_idx}.txt"
-        tf.write_text(ov["text"], encoding="utf-8")
-        t0 = ov["start"]
-        t1 = ov["end"]
+    hud_cards: list[dict] = []
+    for ov in overlays:
+        if ov["font_role"] == "primary":
+            hud_cards.append({"primary": ov, "secondary": None})
+        elif hud_cards and abs(hud_cards[-1]["primary"]["start"] - ov["start"]) < 0.05:
+            hud_cards[-1]["secondary"] = ov
+
+    next_input_idx = audio_idx + 1 if has_audio else len(segments)
+    for c_idx, card in enumerate(hud_cards):
+        p_ov = card["primary"]
+        s_ov = card["secondary"]
+        t0 = p_ov["start"]
+        t1 = p_ov["end"]
         fd = min(HUD_FADE_SEC, (t1 - t0) * 0.35)
         fade_out_st = max(t0, t1 - fd)
-        font_choice = primary_font if ov["font_role"] == "primary" else secondary_font
-        font_esc = font_choice.replace(":", "\\:")
-        tf_esc = str(tf).replace(":", "\\:")
 
-        pill_w = _estimate_hud_pill_width(ov["text"], ov["fontsize"], ov["boxborderw"], ov["font_role"])
-        pill_h = ov["fontsize"] + ov["boxborderw"] * 2
-        pill_x = max(40, (1080 - pill_w) // 2)
-        pill_y = max(0, ov["y"] - ov["boxborderw"])
-        accent_hex = ov["accent_color"]
+        png_path = work_dir / f"{phase}_hud_{c_idx}.png"
+        render_hud_card_png(
+            dest=png_path,
+            primary_text=p_ov["text"],
+            secondary_text=s_ov["text"] if s_ov else "",
+            primary_font_path=primary_font,
+            secondary_font_path=secondary_font,
+            accent1=p_ov["accent_color"],
+            accent2=s_ov["accent_color"] if s_ov else NEON_CYAN,
+            color1=p_ov["color"],
+            color2=s_ov["color"] if s_ov else NEON_CYAN,
+        )
 
-        # 1. Dark-navy translucent backing plate with 0.20s alpha fade in/out
-        bg_src = f"hudbg{o_idx}"
-        bg_out = f"ovbg{o_idx}"
+        in_idx = next_input_idx
+        next_input_idx += 1
+        cmd += ["-loop", "1", "-t", f"{total_dur:.3f}", "-i", str(png_path)]
+
+        hud_label = f"hud{c_idx}"
+        out_label = f"ov{c_idx}"
         filter_parts.append(
-            f"color=c={ov['boxcolor']}:s={pill_w}x{pill_h}:r=30:d={total_dur:.3f},format=rgba,"
+            f"[{in_idx}:v]format=rgba,"
             f"fade=t=in:st={t0:.3f}:d={fd:.3f}:alpha=1,"
-            f"fade=t=out:st={fade_out_st:.3f}:d={fd:.3f}:alpha=1[{bg_src}]"
+            f"fade=t=out:st={fade_out_st:.3f}:d={fd:.3f}:alpha=1[{hud_label}]"
         )
         filter_parts.append(
-            f"[{cur_label}][{bg_src}]overlay=x={pill_x}:y={pill_y}:shortest=1:"
-            f"enable='between(t,{t0:.3f},{t1:.3f})'[{bg_out}]"
+            f"[{cur_label}][{hud_label}]overlay=0:0:shortest=1:"
+            f"enable='between(t,{t0:.3f},{t1:.3f})'[{out_label}]"
         )
-        cur_label = bg_out
-
-        # 2. Flush neon bottom accent bar (5px) with matching 0.20s alpha fade in/out
-        bbar_src = f"bbar{o_idx}"
-        bbar_out = f"ovb{o_idx}"
-        filter_parts.append(
-            f"color=c={accent_hex}:s={pill_w}x5:r=30:d={total_dur:.3f},format=rgba,"
-            f"fade=t=in:st={t0:.3f}:d={fd:.3f}:alpha=1,"
-            f"fade=t=out:st={fade_out_st:.3f}:d={fd:.3f}:alpha=1[{bbar_src}]"
-        )
-        filter_parts.append(
-            f"[{cur_label}][{bbar_src}]overlay=x={pill_x}:y={pill_y + pill_h - 5}:shortest=1:"
-            f"enable='between(t,{t0:.3f},{t1:.3f})'[{bbar_out}]"
-        )
-        cur_label = bbar_out
-
-        # 3. Flush neon left accent bar (7px) with matching 0.20s alpha fade in/out
-        lbar_src = f"lbar{o_idx}"
-        lbar_out = f"ovl{o_idx}"
-        filter_parts.append(
-            f"color=c={accent_hex}:s=7x{pill_h}:r=30:d={total_dur:.3f},format=rgba,"
-            f"fade=t=in:st={t0:.3f}:d={fd:.3f}:alpha=1,"
-            f"fade=t=out:st={fade_out_st:.3f}:d={fd:.3f}:alpha=1[{lbar_src}]"
-        )
-        filter_parts.append(
-            f"[{cur_label}][{lbar_src}]overlay=x={pill_x}:y={pill_y}:shortest=1:"
-            f"enable='between(t,{t0:.3f},{t1:.3f})'[{lbar_out}]"
-        )
-        cur_label = lbar_out
-
-        # 4. Crisp all-caps centered Orbitron/Rajdhani text with 0.20s alpha fade in/out
-        alpha_expr = (
-            f"if(lt(t,{t0 + fd:.3f}),(t-{t0:.3f})/{fd:.3f},"
-            f"if(gt(t,{fade_out_st:.3f}),({t1:.3f}-t)/{fd:.3f},1))"
-        )
-        txt_label = f"txt{o_idx}"
-        filter_parts.append(
-            f"[{cur_label}]drawtext="
-            f"fontfile='{font_esc}':"
-            f"textfile='{tf_esc}':"
-            f"fontsize={ov['fontsize']}:"
-            f"fontcolor={ov['color']}:"
-            f"x=(w-text_w)/2:"
-            f"y={pill_y}+({pill_h}-text_h)/2:"
-            f"shadowcolor=black@0.75:shadowx=2:shadowy=2:"
-            f"alpha='{alpha_expr}':"
-            f"enable='between(t,{t0:.3f},{t1:.3f})'"
-            f"[{txt_label}]"
-        )
-        cur_label = txt_label
+        cur_label = out_label
 
     # Final video format guarantee
     filter_parts.append(f"[{cur_label}]format=yuv420p[vout]")
