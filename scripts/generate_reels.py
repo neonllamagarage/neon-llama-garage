@@ -62,21 +62,21 @@ PHASE_CONFIG = {
         "target_body_dur": 7.0,   # ~10s total
         "clip_count": 3,
         "speed": 2.25,
-        "transitions": ["fadewhite", "wipeleft", "smoothleft"],
+        "transitions": ["fadeblack", "wipeleft", "smoothleft"],
         "trans_dur": 0.18,
     },
     "VID_REVEAL": {
         "target_body_dur": 8.8,   # ~12s total
         "clip_count": 4,
         "speed": 1.85,
-        "transitions": ["dissolve", "fadewhite", "smoothleft", "fadeblack"],
+        "transitions": ["dissolve", "fadeblack", "smoothleft", "fadeblack"],
         "trans_dur": 0.22,
     },
     "VID_LAUNCH": {
         "target_body_dur": 12.8,  # ~16s total
         "clip_count": 5,
         "speed": 2.05,
-        "transitions": ["fadewhite", "wipeleft", "smoothleft", "zoomin", "fadeblack"],
+        "transitions": ["fadeblack", "wipeleft", "smoothleft", "zoomin", "fadeblack"],
         "trans_dur": 0.20,
     },
 }
@@ -806,9 +806,9 @@ def build_overlay_specs(
 
     overlays = []
     # Social-safe lower-third anchors (1080x1920):
-    # h * 0.722 = 1386, h * 0.778 = 1494
-    PRIMARY_Y = 1384
-    SECONDARY_Y = 1486
+    # h * 0.70 = 1344, h * 0.785 = 1507
+    PRIMARY_Y = 1344
+    SECONDARY_Y = 1507
 
     def add_hud_card(
         t0: float,
@@ -825,24 +825,24 @@ def build_overlay_specs(
         if t1 <= t0 + 0.25:
             return
         txt1 = line1.strip().upper()
-        fs1 = 56 if len(txt1) <= 14 else (48 if len(txt1) <= 20 else 40)
+        fs1 = 88 if len(txt1) <= 14 else (72 if len(txt1) <= 20 else 58)
         overlays.append(
             {
                 "text": txt1,
                 "start": t0,
                 "end": t1,
-                "y": PRIMARY_Y if line2 else 1420,
+                "y": PRIMARY_Y if line2 else 1400,
                 "fontsize": fs1,
                 "color": color1,
                 "boxcolor": HUD_BG_COLOR,
-                "boxborderw": 22,
+                "boxborderw": 28,
                 "accent_color": accent1,
                 "font_role": "primary",
             }
         )
         if line2:
             txt2 = line2.strip().upper()
-            fs2 = 44 if len(txt2) <= 18 else (38 if len(txt2) <= 26 else 32)
+            fs2 = 56 if len(txt2) <= 18 else (48 if len(txt2) <= 26 else 40)
             overlays.append(
                 {
                     "text": txt2,
@@ -852,7 +852,7 @@ def build_overlay_specs(
                     "fontsize": fs2,
                     "color": color2,
                     "boxcolor": HUD_BG_COLOR,
-                    "boxborderw": 18,
+                    "boxborderw": 22,
                     "accent_color": accent2,
                     "font_role": "secondary",
                 }
@@ -964,10 +964,15 @@ def render_reel(
             continue
         seg = work_dir / f"{phase}_seg_{idx}.mp4"
         try:
+            start_sec = float(clip.get("start", 0.0))
+            if phase == "VID_TEASER" and any(k in src.name.upper() for k in ("RAW_VID_CAR_CU", "RAW_VID_CAR_MACRO")):
+                src_dur = ffprobe_duration(src)
+                target_start = 4.5 if src_dur >= 7.0 else max(0.0, src_dur - 3.0)
+                start_sec = max(start_sec, target_start)
             render_segment(
                 src=src,
                 dest=seg,
-                start=float(clip.get("start", 0.0)),
+                start=start_sec,
                 out_dur=float(clip.get("out_duration", 2.2)),
                 speed=float(clip.get("speed", cfg["speed"])),
             )
@@ -1015,8 +1020,12 @@ def render_reel(
         td = min(trans_dur, cur_dur * 0.35, d_next * 0.35)
         offset = max(0.05, cur_dur - td)
         if i == 1 and intro_dur > 0:
+            td = min(0.18, cur_dur * 0.35, d_next * 0.35)
+            offset = max(0.05, cur_dur - td)
             first_cut_offset = offset
-        trans_name = transitions[(i - 1) % len(transitions)]
+            trans_name = "fadeblack"
+        else:
+            trans_name = transitions[(i - 1) % len(transitions)]
         out_label = f"xf{i}"
         filter_parts.append(
             f"[{cur_label}][v{i}]xfade=transition={trans_name}:duration={td:.3f}:offset={offset:.3f}[{out_label}]"
