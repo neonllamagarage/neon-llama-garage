@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.24.4</title>
+  <title>Neon Llama Garage — Master Workshop v3.25.0</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -136,7 +136,7 @@
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.24.4 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.25.0 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -1225,14 +1225,7 @@
         </div>
         <div class="p-2 rounded-lg bg-black/70 border border-slate-800 flex items-center justify-between gap-2">
           <div class="truncate">
-            <span class="text-amber-400 font-bold block">2. PROCESS (T-48h)</span>
-            <span id="reelStatus_process" class="text-slate-500 truncate block">Optional (uses Hero JPG)</span>
-          </div>
-          <button type="button" onclick="nlgTriggerDeployReelUpload('process')" class="px-2 py-1 rounded bg-amber-950 text-amber-300 border border-amber-500/40 font-bold shrink-0 hover:bg-amber-900">📤 .MP4</button>
-        </div>
-        <div class="p-2 rounded-lg bg-black/70 border border-slate-800 flex items-center justify-between gap-2">
-          <div class="truncate">
-            <span class="text-cyan-400 font-bold block">3. REVEAL (T-24h)</span>
+            <span class="text-cyan-400 font-bold block">2. REVEAL (T-24h)</span>
             <span id="reelStatus_reveal" class="text-slate-500 truncate block">Optional (uses Hero JPG)</span>
           </div>
           <button type="button" onclick="nlgTriggerDeployReelUpload('reveal')" class="px-2 py-1 rounded bg-cyan-950 text-cyan-300 border border-cyan-500/40 font-bold shrink-0 hover:bg-cyan-900">📤 .MP4</button>
@@ -6115,55 +6108,45 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         ]
       },
       {
-        id: 'sec_pkg',
-        title: '📦 Packaging WIP & Masters',
-        sub: 'Google Drive Batch Folder',
-        extraTags: ['PKG_EXTRA'],
-        slots: [
-          { tag: 'PKG_MASTER_F', label: 'Front Card Master', tool: 'card' },
-          { tag: 'PKG_MASTER_R', label: 'Rear Card Master', tool: 'card' },
-          { tag: 'PKG_PRINT_F', label: 'Printed Card Front', tool: 'upload' },
-          { tag: 'PKG_PRINT_R', label: 'Printed Card Back', tool: 'upload' }
-        ]
-      },
-      {
         id: 'sec_promo',
         title: '📸 Core Promotional & Studio Images',
         sub: 'Google Drive & Storefront R2',
         includeExtraImages: true,
         extraTags: ['IMG_OTHER'],
         slots: [
-          { tag: 'IMG_GLORY', label: 'Glory Shot (Loose Car)', tool: 'cam' },
+          { tag: 'IMG_LOOSE', label: 'Loose Hero', tool: 'cam' },
+          { tag: 'IMG_DCL_CU', label: 'Decal Macro CU', tool: 'cam' },
+          { tag: 'IMG_TOP', label: 'Top-Down View', tool: 'cam' },
+          { tag: 'IMG_PKG_F', label: 'Package Front (Sealed)', tool: 'cam' },
+          { tag: 'IMG_PKG_R', label: 'Package Rear', tool: 'cam' },
+          { tag: 'IMG_PKG_WHT', label: 'Pkg White BG', tool: 'cam' },
+          { tag: 'IMG_GROUP', label: 'Group Shot', tool: 'cam' },
+          { tag: 'IMG_CHASE_L', label: 'Chase Loose', tool: 'cam' },
+          { tag: 'IMG_CHASE_P', label: 'Chase Packaged', tool: 'cam' },
+          { tag: 'IMG_SET_P', label: 'Set Packaged', tool: 'cam' },
           { tag: 'IMG_CARD_F', label: 'Card Front (Unsealed)', tool: 'cam' },
           { tag: 'IMG_CARD_R', label: 'Card Rear (Unsealed)', tool: 'cam' },
-          { tag: 'IMG_PKG_F', label: 'Package Front (Sealed)', tool: 'cam' },
-          { tag: 'IMG_PKG_ANG2', label: 'Packaged Angle 2', tool: 'cam' },
-          { tag: 'IMG_PKG_ANG3', label: 'Packaged Angle 3', tool: 'cam' },
           { tag: 'IMG_CTX_1', label: 'Context Shot 1', tool: 'cam' },
           { tag: 'IMG_CTX_2', label: 'Context Shot 2', tool: 'cam' },
-          { tag: 'IMG_LOOSE', label: 'Loose Hero (Legacy)', tool: 'cam' },
-          { tag: 'IMG_PKG_R', label: 'Pkg Rear', tool: 'cam' },
-          { tag: 'IMG_PKG_WHT', label: 'Pkg White BG', tool: 'cam' },
-          { tag: 'IMG_TOP', label: 'Top-Down View', tool: 'cam' },
-          { tag: 'IMG_DCL_CU', label: 'Decal Macro CU', tool: 'cam' },
-          { tag: 'IMG_PKG_CU', label: 'Pkg Macro CU', tool: 'cam' }
+          { tag: 'IMG_PKG_ANG2', label: 'Packaged Angle 2', tool: 'cam' },
+          { tag: 'IMG_PKG_ANG3', label: 'Packaged Angle 3', tool: 'cam' }
         ]
       },
       {
         id: 'sec_video',
         title: '🎬 Video Pipeline & Raw B-Roll',
-        sub: 'Google Drive Socials & CapCut',
-        extraTags: ['VID_EXTRA', 'RAW_VID_CHASE_MACRO', 'RAW_VID_CHASE_TT', 'RAW_VID_LOOSE_PAN', 'RAW_VID_PKG_PAN'],
+        sub: 'Google Drive Socials & FFmpeg',
+        extraTags: ['VID_EXTRA'],
         slots: [
           { tag: 'VID_TEASER', label: '1) Teaser Reel', tool: 'cam' },
           { tag: 'VID_REVEAL', label: '2) Reveal Reel', tool: 'cam' },
           { tag: 'VID_LAUNCH', label: '3) Launch Reel', tool: 'cam' },
-          { tag: 'RAW_VID_CARD_FULL', label: 'Video: Full Card (Packaged)', tool: 'cam' },
-          { tag: 'RAW_VID_CARD_CU', label: 'Video: Close-Up Card (Packaged)', tool: 'cam' },
-          { tag: 'RAW_VID_CAR_MACRO', label: '📹 Macro: Car', tool: 'cam' },
-          { tag: 'RAW_VID_PKG_MACRO', label: '📹 Macro: Pkg', tool: 'cam' },
-          { tag: 'RAW_VID_PKG_TT', label: '📹 Pkg Close TT', tool: 'cam' },
-          { tag: 'RAW_VID_CARD_TT', label: '📹 Full Card TT', tool: 'cam' }
+          { tag: 'RAW_VID_CAR_CU', label: '📹 Car Close-Up', tool: 'cam' },
+          { tag: 'RAW_VID_CAR_FULL', label: '📹 Car 360° Full', tool: 'cam' },
+          { tag: 'RAW_VID_CARD_CU', label: '📹 Card Close-Up', tool: 'cam' },
+          { tag: 'RAW_VID_CARD_FULL', label: '📹 Card 360° Full', tool: 'cam' },
+          { tag: 'RAW_VID_CHASE_CAR_CU', label: '📹 Chase Car CU', tool: 'cam' },
+          { tag: 'RAW_VID_CHASE_CARD_FULL', label: '📹 Chase Card Full', tool: 'cam' }
         ]
       }
     ];
@@ -7234,7 +7217,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const pkgDesignCount = pkgDesignTags.filter(slotHas).length;
       const pkgMediaTags = ['IMG_PKG_F', 'IMG_PKG_R', 'IMG_PKG_WHT', 'IMG_GROUP', 'RAW_VID_PKG_HAND', 'RAW_VID_CARD_TT'];
       const pkgMediaCount = pkgMediaTags.filter(slotHas).length;
-      const finalVidTags = ['VID_TEASER', 'VID_PROCESS', 'VID_REVEAL', 'VID_LAUNCH'];
+      const finalVidTags = ['VID_TEASER', 'VID_REVEAL', 'VID_LAUNCH'];
       const finalVidCount = finalVidTags.filter(t => Boolean(getSlotUrl(t))).length;
 
       const hasSocialsFull = Boolean(

@@ -36,7 +36,7 @@ from google.oauth2 import service_account
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload, MediaIoBaseDownload
 
-PHASES = ["VID_TEASER", "VID_PROCESS", "VID_REVEAL", "VID_LAUNCH"]
+PHASES = ["VID_TEASER", "VID_REVEAL", "VID_LAUNCH"]
 
 VIDEO_EXTS = {".mp4", ".mov", ".m4v", ".webm", ".mkv"}
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
@@ -44,7 +44,6 @@ IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
 # Exact audio track per reel phase
 PHASE_AUDIO_PREFS = {
     "VID_TEASER": ["under_full_torque"],
-    "VID_PROCESS": ["gravity_override"],
     "VID_REVEAL": ["gravity_override"],
     "VID_LAUNCH": ["launch soundtrack", "launch_soundtrack", "launch"],
 }
@@ -61,23 +60,16 @@ TRACK_DROP_SECONDS = {
 PHASE_CONFIG = {
     "VID_TEASER": {
         "target_body_dur": 7.0,   # ~10s total
-        "clip_count": 4,
+        "clip_count": 3,
         "speed": 2.25,
-        "transitions": ["fadewhite", "wipeleft", "smoothleft", "fadeblack"],
+        "transitions": ["fadewhite", "wipeleft", "smoothleft"],
         "trans_dur": 0.18,
-    },
-    "VID_PROCESS": {
-        "target_body_dur": 8.8,   # ~12s total
-        "clip_count": 4,
-        "speed": 2.0,
-        "transitions": ["smoothleft", "wipeup", "fadewhite", "smoothright"],
-        "trans_dur": 0.20,
     },
     "VID_REVEAL": {
         "target_body_dur": 8.8,   # ~12s total
-        "clip_count": 3,
+        "clip_count": 4,
         "speed": 1.85,
-        "transitions": ["dissolve", "fadewhite", "smoothleft"],
+        "transitions": ["dissolve", "fadewhite", "smoothleft", "fadeblack"],
         "trans_dur": 0.22,
     },
     "VID_LAUNCH": {
@@ -91,7 +83,6 @@ PHASE_CONFIG = {
 
 PHASE_TO_WORKER_KEY = {
     "VID_TEASER": "teaserVideoUrl",
-    "VID_PROCESS": "processVideoUrl",
     "VID_REVEAL": "revealVideoUrl",
     "VID_LAUNCH": "launchVideoUrl",
 }
@@ -747,9 +738,15 @@ def render_segment(src: Path, dest: Path, start: float, out_dur: float, speed: f
         cmd = ["ffmpeg", "-y", "-v", "error", "-loop", "1", "-t", f"{out_dur:.3f}", "-i", str(src), "-vf", vf]
     else:
         raw_dur = out_dur * speed
+        is_raw_phone = src.name.upper().startswith("RAW_VID_")
+        scale_filter = (
+            "scale=1166:2074:force_original_aspect_ratio=increase,"
+            if is_raw_phone
+            else "scale=1080:1920:force_original_aspect_ratio=increase,"
+        )
         vf = (
             f"setpts=(PTS-STARTPTS)/{speed:.4f},"
-            "scale=1080:1920:force_original_aspect_ratio=increase,"
+            f"{scale_filter}"
             "crop=1080:1920,"
             "fps=30,setsar=1,format=yuv420p"
         )
@@ -1301,13 +1298,24 @@ def main():
         or (batch_meta.get("chaseQty") if batch_meta.get("chaseQty") is not None else batch_meta.get("plannedChase"))
         or 0
     )
+    fleet_packaged = int(batch_meta.get("fleetPackaged") or 0)
+    is_package_only = (
+        batch_meta.get("fullCustom") is False
+        or str(batch_meta.get("cardMode") or "").strip().lower() == "card_only"
+        or str(batch_meta.get("mode") or "").strip().lower() == "package only"
+    )
     assets_folder_id = os.environ.get("NLG_REEL_ASSETS_FOLDER_ID", "").strip()
 
     if not folder_id:
         raise RuntimeError(f"DRIVE_FOLDER_ID is required (not provided in env or Worker batch {batch_id})")
 
+    if is_package_only and fleet_packaged <= 0:
+        print(f"[info] {batch_id} is Package Only with fleetPackaged={fleet_packaged} (no sealed packaged example yet). Skipping reel generation cleanly.")
+        return
+
+    active_phases = ["VID_LAUNCH"] if is_package_only else ["VID_TEASER", "VID_REVEAL", "VID_LAUNCH"]
     primary_font, secondary_font = find_brand_fonts()
-    print(f"[info] Starting 4-reel pipeline for {batch_id} ({theme} {model}) | price=${price_str} qty={qty} chase={chase_qty}")
+    print(f"[info] Starting {'Package-Only (1-reel)' if is_package_only else 'Full-Custom (3-reel)'} pipeline for {batch_id} ({theme} {model}) | price=${price_str} qty={qty} chase={chase_qty} fleetPackaged={fleet_packaged}")
     print(f"[info] Fonts: primary={primary_font} | secondary={secondary_font}")
 
     drive = get_drive_service()
@@ -1368,13 +1376,13 @@ def main():
         fallback_plan = build_fallback_cut_list(media_info, chase_qty)
         cut_list = generate_cut_list(batch_id, model, theme, chase_qty, media_info)
 
-        # 4. Render & upload all 4 reels with per-reel isolation
+        # 4. Render & upload active reels with per-reel isolation
         results = {}
         drive_ids = {}
         phase_status = {}
         failed_phases = []
 
-        for phase in PHASES:
+        for phase in active_phases:
             try:
                 music_path = resolve_phase_audio(phase, audio_files)
                 out_mp4 = render_reel(

@@ -1266,16 +1266,14 @@ export default {
           promotedHero ||
           "";
 
-        // Auto-promote edited Drive CapCut reels ([VID_TEASER], [VID_PROCESS], [VID_REVEAL], [VID_LAUNCH]) to R2 if present!
+        // Auto-promote edited Drive reels ([VID_TEASER], [VID_REVEAL], [VID_LAUNCH]) to R2 if present!
         const reelMap = {
           teaserVideoUrl: ["VID_TEASER"],
-          processVideoUrl: ["VID_PROCESS"],
           revealVideoUrl: ["VID_REVEAL"],
           launchVideoUrl: ["VID_LAUNCH"],
         };
         const resolvedReels = {
           teaserVideoUrl: mergedInput.teaserVideoUrl || "",
-          processVideoUrl: mergedInput.processVideoUrl || "",
           revealVideoUrl: mergedInput.revealVideoUrl || "",
           launchVideoUrl: mergedInput.launchVideoUrl || "",
         };
@@ -1408,17 +1406,6 @@ export default {
             status: "PENDING",
             mediaUrl: resolvedReels.teaserVideoUrl || finalHero,
             copy: sc.teaser || {},
-          },
-          {
-            id: `EVT-${batchId}-PROCESS`,
-            batchId,
-            theme: savedRecord.theme,
-            model: savedRecord.model,
-            phase: "PROCESS",
-            scheduledAt: new Date(launchMs - 48 * 3600 * 1000).toISOString(),
-            status: "PENDING",
-            mediaUrl: resolvedReels.processVideoUrl || resolvedReels.teaserVideoUrl || finalHero,
-            copy: sc.process || sc.teaser || {},
           },
           {
             id: `EVT-${batchId}-REVEAL`,
