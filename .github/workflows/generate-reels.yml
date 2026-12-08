@@ -47,7 +47,7 @@ jobs:
       - name: Install FFmpeg & Python dependencies
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
-          pip install --no-cache-dir google-api-python-client google-auth requests boto3 pillow
+          pip install --no-cache-dir google-api-python-client google-auth requests boto3
 
       - name: Run Reel Generation Pipeline
         env:
