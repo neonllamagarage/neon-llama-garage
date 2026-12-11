@@ -925,7 +925,7 @@ export default {
           for (let i = 0; i < rawUrls.length; i++) {
             const u = rawUrls[i];
             if (!u || typeof u !== "string" || !u.startsWith("https://")) continue;
-            if (u.includes("media.neonllamagarage.com/")) {
+            if (u.includes("media.neonllamagarage.com/") || isEpsUrl(u)) {
               if (!finalUrls.includes(u)) finalUrls.push(u);
               continue;
             }
@@ -970,69 +970,193 @@ export default {
           return out.slice(0, 12);
         };
 
+        const xmlUnescape = (s) => String(s || "")
+          .replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/, "$1")
+          .replace(/&lt;/g, "<")
+          .replace(/&gt;/g, ">")
+          .replace(/&quot;/g, '"')
+          .replace(/&apos;/g, "'")
+          .replace(/&amp;/g, "&");
+
         const postalCode = String(env.EBAY_POSTAL_CODE || "76052").trim();
         const locationText = String(env.EBAY_LOCATION || "Haslet, TX").trim();
         const dispatchDays = parseInt(env.EBAY_DISPATCH_DAYS || "2", 10) || 2;
         const results = { ok: true, success: true, dryRun, target, itemId: null, ebayUrl: null, fees: null, warnings: [], cardItemId: batch.cardOnlyEbayItemId || null, carItemId: batch.ebayItemId || null, cardsListed: batch.unitProgress.cardsListed || 0, packagedListed: batch.unitProgress.packagedListed || 0 };
 
-        // 1. Card-Only Listing (CategoryID 183054, Quantity 3)
+        // 1. Card-Only Listing (CategoryID 183050, Quantity 3)
         if (target === "card" || target === "both") {
-          const rawCardPhotos = await ensureR2Urls(collectR2(["IMG_CARD_F", "IMG_CARD_R", "IMG_CTX_1", "IMG_CTX_2"]));
-          if (rawCardPhotos.length === 0) return jsonResp({ ok: false, success: false, error: "Card-Only listing requires at least 1 photo (IMG_CARD_F / IMG_CARD_R)." }, 400);
-          const cardPhotos = await ensureEbayEpsUrls(env, rawCardPhotos);
-          const cardTitle = String(body.cardTitle || batch.cardTitle || `${batch.theme || "Custom"} ${batch.model || "Car"} Collector Card Only`).slice(0, 80);
-          const activeCarId = packagedQty > 0 && batch.ebayItemId ? batch.ebayItemId : null;
-          const cardDesc = buildCardDescriptionWithCarLink(baseDesc, activeCarId);
-          const isRevise = Boolean(!dryRun && batch.cardOnlyEbayItemId);
-          const callName = dryRun ? "VerifyAddFixedPriceItem" : (isRevise ? "ReviseFixedPriceItem" : "AddFixedPriceItem");
-          const itemXml = `<Item>
-            ${isRevise ? `<ItemID>${xmlEscape(batch.cardOnlyEbayItemId)}</ItemID>` : ""}
-            <Title>${xmlEscape(cardTitle)}</Title>
-            <Description><![CDATA[${cardDesc}]]></Description>
-            <PrimaryCategory><CategoryID>183054</CategoryID></PrimaryCategory>
-            <StartPrice currencyID="USD">${cardPrice}</StartPrice>
-            <Quantity>3</Quantity>
-            <Country>US</Country>
-            <Currency>USD</Currency>
-            <Location>${xmlEscape(locationText)}</Location>
-            <PostalCode>${xmlEscape(postalCode)}</PostalCode>
-            <DispatchTimeMax>${dispatchDays}</DispatchTimeMax>
-            <ListingDuration>GTC</ListingDuration>
-            <ListingType>FixedPriceItem</ListingType>
-            <ConditionID>1000</ConditionID>
-            <ItemSpecifics>
-              <NameValueList><Name>Franchise</Name><Value>Hot Wheels</Value></NameValueList>
-              <NameValueList><Name>Type</Name><Value>Non-Sport Trading Card</Value></NameValueList>
-              <NameValueList><Name>Manufacturer</Name><Value>Neon Llama Garage</Value></NameValueList>
-            </ItemSpecifics>
-            <ShippingDetails>
-              <ShippingType>Flat</ShippingType>
-              <ShippingServiceOptions>
-                <ShippingServicePriority>1</ShippingServicePriority>
-                <ShippingService>USPSFirstClass</ShippingService>
-                <ShippingServiceCost currencyID="USD">2.00</ShippingServiceCost>
-              </ShippingServiceOptions>
-            </ShippingDetails>
-            <ReturnPolicy>
-              <ReturnsAcceptedOption>ReturnsAccepted</ReturnsAcceptedOption>
-              <RefundOption>MoneyBack</RefundOption>
-              <ReturnsWithinOption>Days_30</ReturnsWithinOption>
-              <ShippingCostPaidByOption>Buyer</ShippingCostPaidByOption>
-            </ReturnPolicy>
-            <PictureDetails>${cardPhotos.map((u) => `<PictureURL>${xmlEscape(u)}</PictureURL>`).join("")}</PictureDetails>
-          </Item>`;
-          const resObj = await callEbayTradingApi(env, callName, itemXml);
-          const itemId = extractXmlTag(resObj.xml, "ItemID");
-          if (resObj.warnings?.length) results.warnings.push(...resObj.warnings);
-          if (itemId && itemId !== "0") {
-            results.itemId = itemId;
-            results.ebayUrl = `https://www.ebay.com/itm/${itemId}`;
+          const existingCardItemId = String(body.existingCardItemId || batch.cardOnlyEbayItemId || "").trim();
+          let liveItem = null;
+          if (existingCardItemId) {
+            try {
+              const gi = await callEbayTradingApi(
+                env,
+                "GetItem",
+                `<ItemID>${xmlEscape(existingCardItemId)}</ItemID><DetailLevel>ReturnAll</DetailLevel><IncludeItemSpecifics>true</IncludeItemSpecifics>`
+              );
+              const primaryCatBlock = extractXmlTag(gi.xml, "PrimaryCategory");
+              const picBlock = extractXmlTag(gi.xml, "PictureDetails");
+              const shipBlock = extractXmlTag(gi.xml, "ShippingDetails");
+              liveItem = {
+                itemId: existingCardItemId,
+                listingStatus: extractXmlTag(gi.xml, "ListingStatus"),
+                categoryId: extractXmlTag(primaryCatBlock, "CategoryID"),
+                title: xmlUnescape(extractXmlTag(gi.xml, "Title")),
+                description: xmlUnescape(extractXmlTag(gi.xml, "Description")),
+                price: extractXmlTag(gi.xml, "StartPrice"),
+                shippingService: extractXmlTag(shipBlock, "ShippingService"),
+                pictureUrls: extractAllXmlBlocks(picBlock, "PictureURL").map((u) => xmlUnescape(u).trim()).filter((u) => u.startsWith("https://")),
+              };
+            } catch (_) {}
           }
-          if (!dryRun && itemId && itemId !== "0") {
-            batch.cardOnlyEbayItemId = itemId;
-            batch.unitProgress.cardsListed = 3;
-            results.cardItemId = itemId;
-            results.cardsListed = 3;
+
+          if (
+            body.skipIfAlready183050 &&
+            liveItem &&
+            liveItem.listingStatus === "Active" &&
+            liveItem.categoryId === "183050" &&
+            liveItem.shippingService === "US_eBayStandardEnvelope"
+          ) {
+            results.skipped = true;
+            results.itemId = existingCardItemId;
+            results.cardItemId = existingCardItemId;
+            results.ebayUrl = `https://www.ebay.com/itm/${existingCardItemId}`;
+            results.categoryId = "183050";
+            results.shippingService = liveItem.shippingService;
+            results.previousCardItemId = existingCardItemId;
+            results.previousCategoryId = liveItem.categoryId;
+            results.migrated = false;
+          } else {
+            let candidateCardUrls = collectR2(["IMG_CARD_F", "IMG_CARD_R", "IMG_CTX_1", "IMG_CTX_2"]);
+            if (candidateCardUrls.length === 0 && liveItem?.pictureUrls?.length) {
+              candidateCardUrls = liveItem.pictureUrls;
+            }
+            if (candidateCardUrls.length === 0 && Array.isArray(batch.images) && batch.images.length > 0) {
+              candidateCardUrls = batch.images.filter((u) => typeof u === "string" && u.startsWith("https://"));
+            }
+            const rawCardPhotos = await ensureR2Urls(candidateCardUrls);
+            if (rawCardPhotos.length === 0) return jsonResp({ ok: false, success: false, error: "Card-Only listing requires at least 1 photo (IMG_CARD_F / IMG_CARD_R)." }, 400);
+            const cardPhotos = await ensureEbayEpsUrls(env, rawCardPhotos);
+            const effectiveCardPrice = Number(body.cardPrice || batch.cardOnlyPrice || liveItem?.price || batch.price || 14.99).toFixed(2);
+            const cardTitle = String(body.cardTitle || batch.cardTitle || liveItem?.title || `${batch.theme || "Custom"} ${batch.model || "Car"} Collector Card Only`).slice(0, 80);
+            const effectiveBaseDesc = body.descriptionHtml || batch.storyHtml || liveItem?.description || baseDesc;
+            const linkedCarId = body.carItemId || batch.ebayItemId || null;
+            const activeCarId = (body.carItemId || packagedQty > 0) && linkedCarId ? linkedCarId : null;
+            const cardDesc = buildCardDescriptionWithCarLink(effectiveBaseDesc, activeCarId);
+
+            const needsCategoryRecreate = Boolean(
+              !dryRun &&
+              existingCardItemId &&
+              liveItem &&
+              liveItem.categoryId &&
+              liveItem.categoryId !== "183050"
+            );
+            const isEndedOrMissing = Boolean(
+              existingCardItemId &&
+              liveItem &&
+              liveItem.listingStatus &&
+              liveItem.listingStatus !== "Active"
+            );
+
+            if (body.forceRecreate || body.clearCardItemId || needsCategoryRecreate || isEndedOrMissing) {
+              if (!dryRun && existingCardItemId && (!liveItem || liveItem.listingStatus === "Active")) {
+                await callEbayTradingApi(
+                  env,
+                  "EndFixedPriceItem",
+                  `<ItemID>${xmlEscape(existingCardItemId)}</ItemID><EndingReason>IncorrectCategory</EndingReason>`
+                ).catch((endErr) => {
+                  results.warnings.push(`EndFixedPriceItem(${existingCardItemId}) warning: ${endErr?.message || endErr}`);
+                });
+              }
+              batch.cardOnlyEbayItemId = "";
+            }
+
+            const buildCardItemXml = (withItemId) => `<Item>
+              ${withItemId ? `<ItemID>${xmlEscape(batch.cardOnlyEbayItemId)}</ItemID>` : ""}
+              <Title>${xmlEscape(cardTitle)}</Title>
+              <Description><![CDATA[${cardDesc}]]></Description>
+              <PrimaryCategory><CategoryID>183050</CategoryID></PrimaryCategory>
+              <StartPrice currencyID="USD">${effectiveCardPrice}</StartPrice>
+              <Quantity>3</Quantity>
+              <Country>US</Country>
+              <Currency>USD</Currency>
+              <Location>${xmlEscape(locationText)}</Location>
+              <PostalCode>${xmlEscape(postalCode)}</PostalCode>
+              <DispatchTimeMax>${dispatchDays}</DispatchTimeMax>
+              <ListingDuration>GTC</ListingDuration>
+              <ListingType>FixedPriceItem</ListingType>
+              <ConditionID>4000</ConditionID>
+              <ConditionDescriptors>
+                <ConditionDescriptor>
+                  <Name>40001</Name>
+                  <Value>400010</Value>
+                </ConditionDescriptor>
+              </ConditionDescriptors>
+              <ItemSpecifics>
+                <NameValueList><Name>Franchise</Name><Value>Hot Wheels</Value></NameValueList>
+                <NameValueList><Name>Type</Name><Value>Non-Sport Trading Card</Value></NameValueList>
+                <NameValueList><Name>Manufacturer</Name><Value>Neon Llama Garage</Value></NameValueList>
+              </ItemSpecifics>
+              <ShippingDetails>
+                <ShippingType>Flat</ShippingType>
+                <ShippingServiceOptions>
+                  <ShippingServicePriority>1</ShippingServicePriority>
+                  <ShippingService>US_eBayStandardEnvelope</ShippingService>
+                  <ShippingServiceCost currencyID="USD">2.00</ShippingServiceCost>
+                </ShippingServiceOptions>
+              </ShippingDetails>
+              <ShippingPackageDetails>
+                <ShippingPackage>Letter</ShippingPackage>
+                <WeightMajor>0</WeightMajor>
+                <WeightMinor>2</WeightMinor>
+                <PackageLength>11</PackageLength>
+                <PackageWidth>6</PackageWidth>
+                <PackageDepth>0.25</PackageDepth>
+              </ShippingPackageDetails>
+              <ReturnPolicy>
+                <ReturnsAcceptedOption>ReturnsAccepted</ReturnsAcceptedOption>
+                <RefundOption>MoneyBack</RefundOption>
+                <ReturnsWithinOption>Days_30</ReturnsWithinOption>
+                <ShippingCostPaidByOption>Buyer</ShippingCostPaidByOption>
+              </ReturnPolicy>
+              <PictureDetails>${cardPhotos.map((u) => `<PictureURL>${xmlEscape(u)}</PictureURL>`).join("")}</PictureDetails>
+            </Item>`;
+
+            const isRevise = Boolean(!dryRun && batch.cardOnlyEbayItemId);
+            let callName = dryRun ? "VerifyAddFixedPriceItem" : (isRevise ? "ReviseFixedPriceItem" : "AddFixedPriceItem");
+            let resObj;
+            try {
+              resObj = await callEbayTradingApi(env, callName, buildCardItemXml(isRevise));
+            } catch (reviseErr) {
+              const msg = String(reviseErr?.message || "");
+              const isCategoryOrLockErr = isRevise && /category|condition|cannot be changed|not allowed|ended|not active|21916|21919|240\b|302\b/i.test(msg);
+              if (!isCategoryOrLockErr) throw reviseErr;
+              await callEbayTradingApi(
+                env,
+                "EndFixedPriceItem",
+                `<ItemID>${xmlEscape(batch.cardOnlyEbayItemId)}</ItemID><EndingReason>IncorrectCategory</EndingReason>`
+              ).catch(() => {});
+              results.warnings.push(`Recreated Card-Only listing in Category 183050 after ReviseFixedPriceItem error: ${msg}`);
+              callName = "AddFixedPriceItem";
+              resObj = await callEbayTradingApi(env, callName, buildCardItemXml(false));
+            }
+            const itemId = extractXmlTag(resObj.xml, "ItemID");
+            if (resObj.warnings?.length) results.warnings.push(...resObj.warnings);
+            if (itemId && itemId !== "0") {
+              results.itemId = itemId;
+              results.ebayUrl = `https://www.ebay.com/itm/${itemId}`;
+            }
+            results.categoryId = "183050";
+            results.shippingService = "US_eBayStandardEnvelope";
+            results.previousCardItemId = existingCardItemId || null;
+            results.previousCategoryId = liveItem?.categoryId || null;
+            results.migrated = Boolean(existingCardItemId && itemId && itemId !== existingCardItemId);
+            if (!dryRun && itemId && itemId !== "0") {
+              batch.cardOnlyEbayItemId = itemId;
+              batch.unitProgress.cardsListed = 3;
+              results.cardItemId = itemId;
+              results.cardsListed = 3;
+            }
           }
         }
 
