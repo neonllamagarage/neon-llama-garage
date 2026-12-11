@@ -1010,6 +1010,30 @@ export default {
             } catch (_) {}
           }
 
+          if (body.endSupersededItemId && !dryRun) {
+            const oldId = String(body.endSupersededItemId).trim();
+            if (oldId && oldId !== existingCardItemId) {
+              try {
+                const oldGi = await callEbayTradingApi(
+                  env,
+                  "GetItem",
+                  `<ItemID>${xmlEscape(oldId)}</ItemID><DetailLevel>ReturnAll</DetailLevel>`
+                );
+                const oldStatus = extractXmlTag(oldGi.xml, "ListingStatus");
+                const oldCat = extractXmlTag(extractXmlTag(oldGi.xml, "PrimaryCategory"), "CategoryID");
+                if (oldStatus === "Active" && oldCat && oldCat !== "183050") {
+                  await endEbayListing(env, oldId, "OtherListingError");
+                  results.endedSupersededItemId = oldId;
+                  results.endedSupersededCategoryId = oldCat;
+                } else {
+                  results.endedSupersededSkipped = `${oldStatus || "Unknown"}/Cat${oldCat || "?"}`;
+                }
+              } catch (endErr) {
+                results.warnings.push(`endSupersededItemId(${oldId}) warning: ${endErr?.message || endErr}`);
+              }
+            }
+          }
+
           if (
             body.skipIfAlready183050 &&
             liveItem &&
@@ -1060,11 +1084,7 @@ export default {
 
             if (body.forceRecreate || body.clearCardItemId || needsCategoryRecreate || isEndedOrMissing) {
               if (!dryRun && existingCardItemId && (!liveItem || liveItem.listingStatus === "Active")) {
-                await callEbayTradingApi(
-                  env,
-                  "EndFixedPriceItem",
-                  `<ItemID>${xmlEscape(existingCardItemId)}</ItemID><EndingReason>IncorrectCategory</EndingReason>`
-                ).catch((endErr) => {
+                await endEbayListing(env, existingCardItemId, "OtherListingError").catch((endErr) => {
                   results.warnings.push(`EndFixedPriceItem(${existingCardItemId}) warning: ${endErr?.message || endErr}`);
                 });
               }
@@ -1131,11 +1151,7 @@ export default {
               const msg = String(reviseErr?.message || "");
               const isCategoryOrLockErr = isRevise && /category|condition|cannot be changed|not allowed|ended|not active|21916|21919|240\b|302\b/i.test(msg);
               if (!isCategoryOrLockErr) throw reviseErr;
-              await callEbayTradingApi(
-                env,
-                "EndFixedPriceItem",
-                `<ItemID>${xmlEscape(batch.cardOnlyEbayItemId)}</ItemID><EndingReason>IncorrectCategory</EndingReason>`
-              ).catch(() => {});
+              await endEbayListing(env, batch.cardOnlyEbayItemId, "OtherListingError").catch(() => {});
               results.warnings.push(`Recreated Card-Only listing in Category 183050 after ReviseFixedPriceItem error: ${msg}`);
               callName = "AddFixedPriceItem";
               resObj = await callEbayTradingApi(env, callName, buildCardItemXml(false));
