@@ -764,8 +764,9 @@ export default {
         const resObj = await callEbayTradingApi(env, "ReviseFixedPriceItem", reviseXml);
 
         if (batch) {
-          batch.hero = r2Gallery[0];
-          batch.images = r2Gallery;
+          if (target === "car") batch.hero = r2Gallery[0];
+          const prevImages = Array.isArray(batch.images) ? batch.images : [];
+          batch.images = [...new Set([...r2Gallery, ...prevImages])];
           batch.epsImages = gallery;
           await env.NLG_DB.put("batches_v1", JSON.stringify(batches));
         }
@@ -1051,7 +1052,7 @@ export default {
             results.previousCategoryId = liveItem.categoryId;
             results.migrated = false;
           } else {
-            let candidateCardUrls = collectR2(["IMG_CARD_F", "IMG_CARD_R", "IMG_CTX_1", "IMG_CTX_2", "IMG_GROUP_SHOT"]);
+            let candidateCardUrls = Array.isArray(body.cardImages) && body.cardImages.length > 0 ? body.cardImages : collectR2(["IMG_CARD_F", "IMG_CARD_R", "IMG_CTX_1", "IMG_CTX_2", "IMG_GROUP_SHOT", "IMG_PKG_F_CARD_ONLY"]);
             if (candidateCardUrls.length === 0 && liveItem?.pictureUrls?.length) {
               candidateCardUrls = liveItem.pictureUrls;
             }
@@ -1182,7 +1183,7 @@ export default {
           if (rawCarPhotos.length === 0) return jsonResp({ ok: false, success: false, error: "Packaged Car listing requires at least 1 photo (IMG_PKG_F / IMG_GLORY)." }, 400);
           const carPhotos = await ensureEbayEpsUrls(env, rawCarPhotos);
           const carTitle = String(body.carTitle || batch.ebayTitle || `${batch.theme || "Custom"} ${batch.model || "Car"} Packaged 1/64`).slice(0, 80);
-          const carDesc = `${buildWithCarCrossLinkBanner(batch.cardOnlyEbayItemId)}\n${baseDesc}`;
+          const carDesc = buildCarDescriptionWithCardLink(baseDesc, batch.cardOnlyEbayItemId, cardPrice);
           const qty = Math.min(3, packagedQty);
           const isRevise = Boolean(!dryRun && batch.ebayItemId);
           const callName = dryRun ? "VerifyAddFixedPriceItem" : (isRevise ? "ReviseFixedPriceItem" : "AddFixedPriceItem");
@@ -1236,10 +1237,20 @@ export default {
             batch.unitProgress.packagedListed = qty;
             results.carItemId = itemId;
             results.packagedListed = qty;
-            // Inject live car cross-link into Card-Only listing if it exists
-            if (batch.cardOnlyEbayItemId) {
-              const updatedCardDesc = buildCardDescriptionWithCarLink(baseDesc, batch.ebayItemId);
-              await callEbayTradingApi(env, "ReviseFixedPriceItem", `<Item><ItemID>${xmlEscape(batch.cardOnlyEbayItemId)}</ItemID><Description><![CDATA[${updatedCardDesc}]]></Description></Item>`).catch(() => {});
+            // Inject live car cross-link into Card-Only listing if it exists (preserving Card-Only HTML!)
+            if (batch.cardOnlyEbayItemId && target !== "both") {
+              try {
+                const cardGi = await callEbayTradingApi(
+                  env,
+                  "GetItem",
+                  `<ItemID>${xmlEscape(batch.cardOnlyEbayItemId)}</ItemID><DetailLevel>ReturnAll</DetailLevel>`
+                );
+                const liveCardDesc = xmlUnescape(extractXmlTag(cardGi.xml, "Description"));
+                if (liveCardDesc) {
+                  const updatedCardDesc = buildCardDescriptionWithCarLink(liveCardDesc, batch.ebayItemId);
+                  await callEbayTradingApi(env, "ReviseFixedPriceItem", `<Item><ItemID>${xmlEscape(batch.cardOnlyEbayItemId)}</ItemID><Description><![CDATA[${updatedCardDesc}]]></Description></Item>`).catch(() => {});
+                }
+              } catch (_) {}
             }
           }
         }
@@ -1250,8 +1261,9 @@ export default {
           batch.totalStock = target === "car" ? packagedQty : Math.max(3, parseInt(batch.totalStock || 0, 10));
           batch.price = Number(target === "car" ? carPrice : cardPrice);
           if (Array.isArray(body.imageUrls) && body.imageUrls.length > 0) {
-            batch.hero = body.imageUrls[0];
-            batch.images = body.imageUrls;
+            if (target === "car") batch.hero = body.imageUrls[0];
+            const prevImages = Array.isArray(batch.images) ? batch.images : [];
+            batch.images = [...new Set([...body.imageUrls, ...prevImages])];
           }
           await env.NLG_DB.put("batches_v1", JSON.stringify(batches));
         }
@@ -3707,20 +3719,34 @@ export function buildCardOnlyCrossLinkBanner(storeLimitedCustomsUrl) {
 </div>`;
 }
 
-export function buildWithCarCrossLinkBanner(cardOnlyItemId) {
+function injectInsideMainDescBox(cleanedHtml, calloutHtml) {
+  const boxOpenRe = /(<div style="border:1px solid #cbd5e1;border-top:none;padding:20px;border-radius:0 0 10px 10px;background:#ffffff;">)/i;
+  if (boxOpenRe.test(cleanedHtml)) {
+    return cleanedHtml.replace(boxOpenRe, `$1\n          ${calloutHtml}`);
+  }
+  return `${calloutHtml}\n${cleanedHtml}`;
+}
+
+export function buildWithCarCrossLinkBanner(cardOnlyItemId, cardPrice = "13.99") {
   if (!cardOnlyItemId) return "";
-  return `<div style="max-width: 760px; margin: 0 auto 18px auto; box-sizing: border-box; border: 2px solid #00f0ff; background: #12121a; color: #ffffff; padding: 14px; border-radius: 8px; font-family: Arial, sans-serif;">
-  <strong>🛠️ Building your own custom?</strong><br/>
-  Get just the print-to-order custom card (no car included) for <strong>$13.99 + $2 Shipping</strong>:<br/>
-  <a href="https://www.ebay.com/itm/${xmlEscape(cardOnlyItemId)}" style="color: #ff2a85; font-weight: bold; text-decoration: underline;">👉 Click here to view the Card-Only Listing</a>
-</div>`;
+  return `<!-- NLG_CARD_CROSSLINK_START --><div style="border:2px solid #00f0ff;background:#0b132b;color:#ffffff;padding:14px 16px;border-radius:8px;margin-bottom:16px;font-family:Arial,Helvetica,sans-serif;font-size:14px;"><strong style="color:#22d3ee;">🛠️ Building your own custom?</strong><br/>Get just the print-to-order custom card (no car included) for <strong>$${xmlEscape(cardPrice)} + $2 Shipping</strong>:<br/><a href="https://www.ebay.com/itm/${xmlEscape(cardOnlyItemId)}" style="color:#ff2a85;font-weight:bold;text-decoration:underline;">👉 Click here to view the Card-Only Listing</a></div><!-- NLG_CARD_CROSSLINK_END -->`;
+}
+
+export function buildCarDescriptionWithCardLink(baseHtml, cardOnlyItemId, cardPrice = "13.99") {
+  const cleaned = String(baseHtml || "")
+    .replace(/<!--\s*NLG_CARD_CROSSLINK_START\s*-->[\s\S]*?<!--\s*NLG_CARD_CROSSLINK_END\s*-->/g, "")
+    .replace(/<div[^>]*>\s*<strong>🛠️ Building your own custom\?<\/strong>[\s\S]*?<\/div>/gi, "")
+    .trim();
+  if (!cardOnlyItemId) return cleaned;
+  const callout = buildWithCarCrossLinkBanner(cardOnlyItemId, cardPrice);
+  return injectInsideMainDescBox(cleaned, callout);
 }
 
 export function buildCardDescriptionWithCarLink(baseHtml, carItemId) {
   const cleaned = String(baseHtml || "").replace(/<!--\s*NLG_CAR_CROSSLINK_START\s*-->[\s\S]*?<!--\s*NLG_CAR_CROSSLINK_END\s*-->/g, "").trim();
   if (!carItemId) return cleaned;
-  const callout = `<!-- NLG_CAR_CROSSLINK_START --><div style="border:2px solid #00f0ff;background:#12121a;color:#ffffff;padding:14px;border-radius:8px;margin-bottom:18px;font-family:Arial,sans-serif;"><strong>🔥 Packaged Car In-Stock!</strong><br/>Want the complete sealed car + custom card? <a href="https://www.ebay.com/itm/${xmlEscape(carItemId)}" style="color:#00f0ff;font-weight:bold;text-decoration:underline;">👉 View the Packaged Car Listing on eBay</a></div><!-- NLG_CAR_CROSSLINK_END -->`;
-  return `${callout}\n${cleaned}`;
+  const callout = `<!-- NLG_CAR_CROSSLINK_START --><div style="border:2px solid #00f0ff;background:#0b132b;color:#ffffff;padding:14px 16px;border-radius:8px;margin-bottom:16px;font-family:Arial,Helvetica,sans-serif;font-size:14px;"><strong style="color:#22d3ee;">🔥 Packaged Car In-Stock!</strong><br/>Want the complete sealed 1:64 car + custom card? <a href="https://www.ebay.com/itm/${xmlEscape(carItemId)}" style="color:#ffe600;font-weight:bold;text-decoration:underline;">👉 View the Packaged Car Listing on eBay</a></div><!-- NLG_CAR_CROSSLINK_END -->`;
+  return injectInsideMainDescBox(cleaned, callout);
 }
 
 export function buildCardOnlyEbayHtml(design, settings = {}) {
