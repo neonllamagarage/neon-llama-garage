@@ -1179,7 +1179,7 @@ export default {
 
         // 2. Packaged Car Listing (CategoryID 222, Quantity Math.min(3, packagedQty))
         if ((target === "car" || target === "both") && packagedQty > 0) {
-          const rawCarPhotos = await ensureR2Urls(Array.isArray(body.carImages) && body.carImages.length > 0 ? body.carImages : collectR2(["IMG_PKG_F", "IMG_PKG_ANG2", "IMG_PKG_ANG3", "IMG_CTX_1", "IMG_CTX_2", "IMG_CARD_R", "IMG_GROUP_SHOT"]));
+          const rawCarPhotos = await ensureR2Urls(Array.isArray(body.carImages) && body.carImages.length > 0 ? body.carImages : collectR2(["IMG_PKG_F", "IMG_PKG_ANG2", "IMG_PKG_ANG3", "IMG_CTX_1_PKG", "IMG_CTX_2", "IMG_CARD_R", "IMG_GROUP_SHOT"]));
           if (rawCarPhotos.length === 0) return jsonResp({ ok: false, success: false, error: "Packaged Car listing requires at least 1 photo (IMG_PKG_F / IMG_GLORY)." }, 400);
           const carPhotos = await ensureEbayEpsUrls(env, rawCarPhotos);
           const carTitle = String(body.carTitle || batch.ebayTitle || `${batch.theme || "Custom"} ${batch.model || "Car"} Packaged 1/64`).slice(0, 80);

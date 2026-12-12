@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.25.6</title>
+  <title>Neon Llama Garage — Master Workshop v3.25.7</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -136,7 +136,7 @@
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.25.6 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.25.7 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -166,7 +166,7 @@
         <div>
           <div class="font-orbitron font-black text-white text-base tracking-wider flex items-center gap-2 flex-wrap">
             <span>NEON LLAMA</span> <span class="text-[var(--neon-cyan)] glow-cyan">WORKSHOP</span>
-            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.25.6 UNIVERSAL WIZARD</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.25.7 UNIVERSAL WIZARD</span>
             <button onclick="forceHardRefresh()" class="text-[10px] font-mono text-slate-400 hover:text-white underline cursor-pointer" title="Bypass browser cache">🔄 Clear Cache</button>
           </div>
           <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
@@ -6358,10 +6358,14 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           findImageMatches(['IMG_GROUP_SHOT', 'IMG_GROUP']);
           if (results.length === 0 && /mattel\s*brick\s*shop/i.test(`${b.theme || ''} ${b.series || ''}`)) {
             try {
-              const sharedGroupUrl = localStorage.getItem('nlg_mbs_group_shot_url');
+              const sharedGroupUrl = localStorage.getItem('nlg_mbs_group_shot_url') || 'https://media.neonllamagarage.com/drops/2612-002/[IMG_GROUP_SHOT]_2612-002.jpg?v=1797042431188';
               if (sharedGroupUrl) addUnique(sharedGroupUrl);
             } catch (_) {}
           }
+          break;
+        case 'IMG_CTX_1_PKG':
+          findImageMatches(['IMG_CTX_1_PKG']);
+          if (results.length === 0) findImageMatches(['IMG_CTX_1']);
           break;
         case 'IMG_PKG_R':
           findImageMatches(['IMG_PKG_R']);
@@ -14346,7 +14350,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       }
 
       const slotOrder = target === 'car'
-        ? ['IMG_PKG_F', 'IMG_PKG_ANG2', 'IMG_PKG_ANG3', 'IMG_CTX_1', 'IMG_CTX_2', 'IMG_CARD_R', 'IMG_GROUP_SHOT']
+        ? ['IMG_PKG_F', 'IMG_PKG_ANG2', 'IMG_PKG_ANG3', 'IMG_CTX_1_PKG', 'IMG_CTX_2', 'IMG_CARD_R', 'IMG_GROUP_SHOT']
         : ['IMG_CARD_F', 'IMG_CARD_R', 'IMG_CTX_1', 'IMG_CTX_2', 'IMG_GROUP_SHOT', 'IMG_PKG_F_CARD_ONLY'];
       const origHidden = new Set(Object.values((b.unitProgress && b.unitProgress.origMedia) || {}).filter(Boolean));
       const delHidden = new Set((b.unitProgress && Array.isArray(b.unitProgress.deletedMediaIds) ? b.unitProgress.deletedMediaIds : []));
