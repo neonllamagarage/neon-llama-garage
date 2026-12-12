@@ -1190,7 +1190,7 @@ export default {
             ${isRevise ? `<ItemID>${xmlEscape(batch.ebayItemId)}</ItemID>` : ""}
             <Title>${xmlEscape(carTitle)}</Title>
             <Description><![CDATA[${carDesc}]]></Description>
-            <PrimaryCategory><CategoryID>222</CategoryID></PrimaryCategory>
+            <PrimaryCategory><CategoryID>180506</CategoryID></PrimaryCategory>
             <StartPrice currencyID="USD">${carPrice}</StartPrice>
             <Quantity>${qty}</Quantity>
             <Country>US</Country>
