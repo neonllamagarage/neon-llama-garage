@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.25.3</title>
+  <title>Neon Llama Garage — Master Workshop v3.25.4</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -136,7 +136,7 @@
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.25.3 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.25.4 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -166,7 +166,7 @@
         <div>
           <div class="font-orbitron font-black text-white text-base tracking-wider flex items-center gap-2 flex-wrap">
             <span>NEON LLAMA</span> <span class="text-[var(--neon-cyan)] glow-cyan">WORKSHOP</span>
-            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.25.3 UNIVERSAL WIZARD</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.25.4 UNIVERSAL WIZARD</span>
             <button onclick="forceHardRefresh()" class="text-[10px] font-mono text-slate-400 hover:text-white underline cursor-pointer" title="Bypass browser cache">🔄 Clear Cache</button>
           </div>
           <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
@@ -6224,10 +6224,17 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       };
 
       // Helper: search b.images array and b.driveFiles for ALL bracket or token matches
+      const assignedElsewhere = new Set();
+      for (const [k, v] of Object.entries(b.pipelineAssets || {})) {
+        if (k === tag) continue;
+        if (Array.isArray(v)) v.forEach(u => u && assignedElsewhere.add(String(u).split('?')[0]));
+        else if (v) assignedElsewhere.add(String(v).split('?')[0]);
+      }
       const findImageMatches = (tokens) => {
         const list = Array.isArray(b.images) ? b.images : [];
         for (const url of list) {
           if (typeof url !== 'string') continue;
+          if (assignedElsewhere.has(url.split('?')[0])) continue;
           const upper = url.toUpperCase();
           for (const t of tokens) {
             const tu = t.toUpperCase();
@@ -6346,6 +6353,15 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
           break;
         case 'IMG_PKG_F':
           findImageMatches(['IMG_PKG_F']);
+          break;
+        case 'IMG_GROUP_SHOT':
+          findImageMatches(['IMG_GROUP_SHOT', 'IMG_GROUP']);
+          if (results.length === 0 && /mattel\s*brick\s*shop/i.test(`${b.theme || ''} ${b.series || ''}`)) {
+            try {
+              const sharedGroupUrl = localStorage.getItem('nlg_mbs_group_shot_url');
+              if (sharedGroupUrl) addUnique(sharedGroupUrl);
+            } catch (_) {}
+          }
           break;
         case 'IMG_PKG_R':
           findImageMatches(['IMG_PKG_R']);
@@ -6548,6 +6564,10 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         b.hero = finalUrl;
         const heroEl = document.getElementById('detailHeroImg');
         if (heroEl) heroEl.src = finalUrl;
+      }
+
+      if (newSlot === 'IMG_GROUP_SHOT' && /mattel\s*brick\s*shop/i.test(`${b.theme || ''} ${b.series || ''}`)) {
+        try { localStorage.setItem('nlg_mbs_group_shot_url', finalUrl); } catch (_) {}
       }
 
       if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
@@ -13581,10 +13601,13 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-[10px] font-mono bg-slate-900/80 border border-amber-500/30 rounded-lg px-2.5 py-1.5">
-        <label class="flex items-center gap-1.5 text-amber-300 font-bold cursor-pointer">
-          <input type="checkbox" id="nlgCropCardOnlyBadge" onchange="nlgDrawCropCanvas()" class="accent-amber-500" />
-          <span>🏷️ Add "CARD ONLY — NO CAR OR SET INCLUDED" Badge</span>
-        </label>
+        <span class="text-amber-300 font-bold">🏷️ Banner:</span>
+        <select id="nlgCropBannerType" onchange="nlgDrawCropCanvas()" class="bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-[10px] text-slate-200 font-bold">
+          <option value="none">No Banner</option>
+          <option value="card_only">a) CARD ONLY — NO CAR OR SET INCLUDED</option>
+          <option value="packaged_no_set">b) PACKAGED CAR ONLY — NO SET INCLUDED</option>
+          <option value="collect_all">c) COLLECT THEM ALL! — MATTEL BRICK SHOP</option>
+        </select>
         <select id="nlgCropBadgePos" onchange="nlgDrawCropCanvas()" class="ml-auto bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-[10px] text-slate-200">
           <option value="bottom">Bottom Bar</option>
           <option value="ribbon">Top-Left Corner Ribbon</option>
@@ -13816,7 +13839,14 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     }
 
     function nlgDrawCardOnlyBadge(ctx, rx, ry, rw, rh) {
-      if (!document.getElementById('nlgCropCardOnlyBadge')?.checked) return;
+      const bannerType = document.getElementById('nlgCropBannerType')?.value || 'none';
+      if (bannerType === 'none') return;
+      const bannerTextMap = {
+        card_only: { top: 'CARD ONLY', sub: 'NO CAR OR SET INCLUDED', full: 'CARD ONLY — NO CAR OR SET INCLUDED' },
+        packaged_no_set: { top: 'PACKAGED CAR ONLY', sub: 'NO SET INCLUDED', full: 'PACKAGED CAR ONLY — NO SET INCLUDED' },
+        collect_all: { top: 'COLLECT THEM ALL!', sub: 'MATTEL BRICK SHOP', full: 'COLLECT THEM ALL! — MATTEL BRICK SHOP' }
+      };
+      const bt = bannerTextMap[bannerType] || bannerTextMap.card_only;
       const pos = document.getElementById('nlgCropBadgePos')?.value || 'bottom';
       ctx.save();
       ctx.beginPath();
@@ -13840,10 +13870,10 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         ctx.textBaseline = 'middle';
         ctx.font = `900 ${f1}px Orbitron, Arial, sans-serif`;
         ctx.fillStyle = '#ffffff';
-        ctx.fillText('CARD ONLY', 0, -sashH * 0.16);
+        ctx.fillText(bt.top, 0, -sashH * 0.16);
         ctx.font = `800 ${f2}px Orbitron, Arial, sans-serif`;
         ctx.fillStyle = '#ffe600';
-        ctx.fillText('NO CAR OR SET INCLUDED', 0, sashH * 0.20);
+        ctx.fillText(bt.sub, 0, sashH * 0.20);
       } else {
         const bh = Math.max(22, Math.round(rh * 0.11));
         const by = ry + rh - bh;
@@ -13856,7 +13886,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         ctx.fillStyle = '#ffffff';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('CARD ONLY — NO CAR OR SET INCLUDED', rx + rw / 2, by + bh / 2, rw - 16);
+        ctx.fillText(bt.full, rx + rw / 2, by + bh / 2, rw - 16);
       }
       ctx.restore();
     }
