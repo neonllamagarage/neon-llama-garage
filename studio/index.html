@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.26.0</title>
+  <title>Neon Llama Garage — Master Workshop v3.26.1</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -136,7 +136,7 @@
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.26.0 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.26.1 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -166,7 +166,7 @@
         <div>
           <div class="font-orbitron font-black text-white text-base tracking-wider flex items-center gap-2 flex-wrap">
             <span>NEON LLAMA</span> <span class="text-[var(--neon-cyan)] glow-cyan">WORKSHOP</span>
-            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.26.0 UNIVERSAL WIZARD</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.26.1 UNIVERSAL WIZARD</span>
             <button onclick="forceHardRefresh()" class="text-[10px] font-mono text-slate-400 hover:text-white underline cursor-pointer" title="Bypass browser cache">🔄 Clear Cache</button>
           </div>
           <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
@@ -2009,8 +2009,10 @@
               </div>
               <div id="nlgLpImageBlock" class="hidden space-y-2 text-[11px] text-slate-400 border-t border-slate-800/80 pt-2">
                 <div class="flex items-center justify-between flex-wrap gap-1.5">
-                  <span class="text-[10px] font-orbitron font-bold text-cyan-300">✂️ CROP &amp; FIT (%)</span>
-                  <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] font-orbitron font-bold text-cyan-300">🖼️ PHOTO &amp; CROP (%)</span>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <button type="button" onclick="document.getElementById('nlgLpReplaceImgInput').click()" class="px-2.5 py-0.5 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-[10px] font-bold shadow">📤 Replace Photo</button>
+                    <input type="file" id="nlgLpReplaceImgInput" accept="image/*" class="hidden" onchange="nlgReplaceSelectedImageFile(this)" />
                     <button type="button" id="nlgLpFitBtn" onclick="nlgToggleImageFit()" class="hidden px-2 py-0.5 rounded bg-purple-900/70 border border-purple-500/50 text-[10px] text-purple-200 font-bold">Fit: Contain</button>
                     <button type="button" onclick="nlgResetImageCrop()" class="px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-[10px] text-slate-300 hover:text-white">↺ Reset Crop</button>
                   </div>
@@ -2106,11 +2108,13 @@
         <button type="button" onclick="toggleModal('nlgBackTilePickerModal')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white font-bold text-xs border border-slate-800">✕ Close</button>
       </div>
       <div class="px-5 py-2.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between flex-wrap gap-2">
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
           <span class="text-[10px] font-orbitron font-bold text-slate-400">TARGET SLOT:</span>
           <button type="button" id="nlgTileSlotBtn1" onclick="nlgSelectBackTileSlot(1)" class="px-3 py-1 rounded-lg bg-purple-600 text-white font-bold text-xs">Slot 1 (Left)</button>
           <button type="button" id="nlgTileSlotBtn2" onclick="nlgSelectBackTileSlot(2)" class="px-3 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs">Slot 2 (Center)</button>
           <button type="button" id="nlgTileSlotBtn3" onclick="nlgSelectBackTileSlot(3)" class="px-3 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs">Slot 3 (Right)</button>
+          <button type="button" onclick="document.getElementById('nlgBackTileUploadInput').click()" class="px-3 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs shadow">📤 Upload Photo</button>
+          <input type="file" id="nlgBackTileUploadInput" accept="image/*" class="hidden" onchange="nlgUploadBackTileFile(this)" />
         </div>
         <div class="inline-flex rounded-lg bg-slate-900 border border-slate-700 p-0.5 text-[10px] font-bold">
           <button type="button" id="nlgTileFilterCard" onclick="nlgSetBackTileFilter('card')" class="px-2.5 py-1 rounded-md bg-cyan-600 text-white transition">🎴 Card Shots</button>
@@ -12291,14 +12295,66 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         nlgCardSide = prev;
       }
       const lblL = arr.find(L => L.name === 'Slot label ' + slotNum);
-      if (lblL) lblL.text = String(label || '').slice(0, 18);
+      if (lblL && label !== null && label !== undefined) lblL.text = String(label || '').slice(0, 18);
       const subL = arr.find(L => L.name === 'Slot sub ' + slotNum);
-      if (subL) subL.text = String(sub || '').slice(0, 20);
+      if (subL && sub !== null && sub !== undefined) subL.text = String(sub || '').slice(0, 20);
       if (!quiet) {
         nlgRefreshLayerUI();
         nlgDrawCard();
         nlgSaveLayers();
       }
+    }
+
+    function nlgReplaceSelectedImageFile(input) {
+      const file = input && input.files && input.files[0];
+      if (!file) return;
+      const L = nlgSelLayer();
+      if (!L || L.type !== 'image') { input.value = ''; return; }
+      const fr = new FileReader();
+      fr.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const url = nlgShrinkDataUrl(img, fr.result);
+          const im2 = new Image();
+          im2.onload = () => {
+            L.src = url;
+            L._img = im2;
+            delete L.assetId;
+            nlgRefreshLayerUI();
+            nlgDrawCard();
+            nlgSaveLayers();
+            if (typeof showToast === 'function') showToast(`Replaced photo for ${L.name || 'Image'}`, '🖼️');
+          };
+          im2.src = url;
+        };
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+      input.value = '';
+    }
+
+    function nlgUploadBackTileFile(input) {
+      const file = input && input.files && input.files[0];
+      if (!file) return;
+      const targetSlot = _nlgTargetBackTileSlot;
+      const fr = new FileReader();
+      fr.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const url = nlgShrinkDataUrl(img, fr.result);
+          const im2 = new Image();
+          im2.onload = () => {
+            nlgUpdateBackTileSlotLayer(targetSlot, im2, null, null, false);
+            if (typeof showToast === 'function') showToast(`Uploaded photo to Slot ${targetSlot}`, '🖼️');
+            if (targetSlot < 3) nlgSelectBackTileSlot(targetSlot + 1);
+            else toggleModal('nlgBackTilePickerModal');
+          };
+          im2.src = url;
+        };
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+      input.value = '';
     }
 
     function nlgToggleImageFit() {
