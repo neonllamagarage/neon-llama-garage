@@ -7,7 +7,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Neon Llama Garage — Master Workshop v3.25.7</title>
+  <title>Neon Llama Garage — Master Workshop v3.26.0</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
@@ -136,7 +136,7 @@
       </div>
 
       <div class="pt-2 border-t border-slate-800/80 text-[10px] text-slate-500 flex justify-between items-center font-mono">
-        <span>Neon Llama Workshop v3.25.7 • Universal Wizard</span>
+        <span>Neon Llama Workshop v3.26.0 • Universal Wizard</span>
         <span class="text-slate-400">Encrypted Terminal</span>
       </div>
 
@@ -166,7 +166,7 @@
         <div>
           <div class="font-orbitron font-black text-white text-base tracking-wider flex items-center gap-2 flex-wrap">
             <span>NEON LLAMA</span> <span class="text-[var(--neon-cyan)] glow-cyan">WORKSHOP</span>
-            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.25.7 UNIVERSAL WIZARD</span>
+            <span class="px-2.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-400 font-black shadow-[0_0_12px_rgba(6,182,212,0.6)] animate-pulse">v3.26.0 UNIVERSAL WIZARD</span>
             <button onclick="forceHardRefresh()" class="text-[10px] font-mono text-slate-400 hover:text-white underline cursor-pointer" title="Bypass browser cache">🔄 Clear Cache</button>
           </div>
           <div class="text-[10px] text-slate-400 font-bold uppercase tracking-widest flex items-center gap-2">
@@ -8985,13 +8985,15 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     function nlgReflowLayersForFormat(oldFmt, newFmt) {
       const newW = NLG_FORMATS[newFmt]?.w;
       if (!newW) return;
+      if (nlgBaseStore && nlgBaseStore.coordFormat === newFmt) return;
       nlgEnsureLayersLoaded();
+      if (nlgBaseStore && nlgBaseStore.coordFormat === newFmt) return;
       let changed = false;
       ['front', 'back'].forEach(sd => {
         const arr = nlgLayers[sd] || [];
         if (!arr.length) return;
         const centerRef = arr.find(L => L.type === 'shape' && ['Divider', 'Spec panel', 'Footer rule', 'Footer bar', 'Footer accent'].includes(L.name));
-        const detectedW = centerRef && centerRef.x > 200 ? Math.round(centerRef.x * 2) : (NLG_FORMATS[oldFmt]?.w || newW);
+        const detectedW = centerRef && centerRef.x > 200 ? Math.round(centerRef.x * 2) : (NLG_FORMATS[nlgBaseStore?.coordFormat || oldFmt]?.w || newW);
         if (!detectedW || Math.abs(detectedW - newW) < 4) return;
         const rx = newW / detectedW;
         arr.forEach(L => {
@@ -9002,6 +9004,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         });
         changed = true;
       });
+      if (nlgBaseStore) nlgBaseStore.coordFormat = newFmt;
       if (changed) {
         nlgSyncLayerInputs();
         nlgRefreshLayerUI();
@@ -9013,6 +9016,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const oldFmt = nlgCardFormat;
       nlgCardFormat = fmt;
       nlgReflowLayersForFormat(oldFmt, fmt);
+      if (nlgBaseStore) nlgBaseStore.coordFormat = fmt;
       nlgUpdateBleedLabel();
       const p = document.getElementById('nlgBtnFmtPremium');
       const m = document.getElementById('nlgBtnFmtMainline');
@@ -9702,8 +9706,21 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       try {
         const raw = _nlgCardLayersCache[key] || JSON.parse(localStorage.getItem(key) || 'null');
         if (raw) _nlgCardLayersCache[key] = raw;
-        if (raw && raw.base) { nlgBaseStore = { front: raw.base.front || null, back: raw.base.back || null }; nlgWriteBaseUI(nlgBaseStore[nlgCardSide]); }
-        else { nlgBaseStore = { front: null, back: null }; nlgWriteBaseUI(null); }
+        if (raw && raw.base) {
+          nlgBaseStore = {
+            front: raw.base.front || null,
+            back: raw.base.back || null,
+            coordFormat: raw.coordFormat || raw.format || nlgBaseStore?.coordFormat || null
+          };
+          nlgWriteBaseUI(nlgBaseStore[nlgCardSide]);
+        } else {
+          nlgBaseStore = {
+            front: null,
+            back: null,
+            coordFormat: (raw && (raw.coordFormat || raw.format)) || nlgBaseStore?.coordFormat || null
+          };
+          nlgWriteBaseUI(null);
+        }
         if (raw) ['front', 'back'].forEach(sd => (raw[sd] || []).forEach(L => {
           if (L.type === 'image') {
             L._img = new Image();
@@ -9720,12 +9737,41 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
     let _nlgLayerSaveT = null;
     async function nlgPersistLayersNow() {
       const key = nlgLayersKey || nlgLayersStoreKey();
+      // Upload base64 card background image to Google Drive BEFORE building out payload
+      if (nlgCardArtImg?.src && String(nlgCardArtImg.src).startsWith('data:')) {
+        try {
+          const upRes = await fetch('/api/ssot/proxy', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'uploadAsset',
+              id: currentActiveBatchId || 'TPL-ASSETS',
+              tag: 'ART_CARD',
+              dataUrl: nlgCardArtImg.src
+            })
+          });
+          const upJson = await upRes.json();
+          if (upJson && upJson.success && upJson.asset && upJson.asset.url) {
+            const driveUrl = upJson.asset.url;
+            nlgCardArtImg.crossOrigin = 'anonymous';
+            nlgCardArtImg.src = driveUrl;
+            nlgHeroPhotoDataUrl = driveUrl;
+          }
+        } catch (_) {}
+      }
+
       const out = {};
       for (const sd of ['front', 'back']) {
         out[sd] = [];
         for (const L of (nlgLayers[sd] || [])) {
           const c = Object.assign({}, L);
           delete c._img;
+          if (c.type === 'image' && !c.src && c.assetId) {
+            try {
+              const a = await nlgAssetGet(c.assetId);
+              if (a && a.dataUrl) { L.src = a.dataUrl; c.src = a.dataUrl; }
+            } catch (_) {}
+          }
           if (c.type === 'image' && c.src && String(c.src).startsWith('data:')) {
             // Upload base64 image directly to Google Drive folder so URL is permanent in Card_Layout_JSON
             try {
@@ -9758,6 +9804,20 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       }
       out.base = { front: nlgBaseCfg('front'), back: nlgBaseCfg('back') };
       out.format = nlgCardFormat;
+      out.coordFormat = nlgBaseStore.coordFormat || nlgCardFormat;
+      out.cardArtSrc = (nlgCardArtImg?.src && !String(nlgCardArtImg.src).startsWith('data:')) ? nlgCardArtImg.src : '';
+      out.zoom = Number(document.getElementById('nlgArtZoom')?.value || 100);
+      out.offsetY = Number(document.getElementById('nlgArtOffsetY')?.value ?? -120);
+      out.titleOffsetY = Number(document.getElementById('nlgTitleOffsetY')?.value || 0);
+      out.color1 = document.getElementById('nlgInpColor1')?.value || '#ff0099';
+      out.color2 = document.getElementById('nlgInpColor2')?.value || '#00f0ff';
+      out.series = document.getElementById('nlgInpSeries')?.value || '';
+      out.serial = document.getElementById('nlgInpSerial')?.value || '01 / 10';
+      out.useAiLogo = !!document.getElementById('nlgChkAiLogo')?.checked;
+      out.showFrontLogo = !!document.getElementById('nlgChkFrontLogo')?.checked;
+      out.showSerial = !!document.getElementById('nlgChkShowSerial')?.checked;
+      out.lightBack = !!document.getElementById('nlgChkLightBack')?.checked;
+
       _nlgCardLayersCache[key] = out;
       try {
         await nlgAssetTx('readwrite', st => st.put({ id: '__layers__' + key, name: key, payload: out, ts: Date.now() }));
@@ -9771,6 +9831,8 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         if (active) {
           active.cardLayout = out;
           if (typeof saveBatchesToStorage === 'function') saveBatchesToStorage();
+          if (typeof _nlgSsotSyncTimer !== 'undefined') clearTimeout(_nlgSsotSyncTimer);
+          if (typeof nlgSsotUpsertDrop === 'function') await nlgSsotUpsertDrop(active);
         }
       }
     }
@@ -9841,7 +9903,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       const targetSide = side || nlgCardSide;
       const base = nlgBaseCfg(targetSide);
       const existing = nlgLayers[targetSide] || [];
-      if (base.blank && existing.length > 0) {
+      if (existing.length > 0) {
         nlgReflowLayersForFormat(nlgCardFormat, nlgCardFormat);
         return;
       }
@@ -10919,33 +10981,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       }
     }
 
-    // Hook into toggleModal so opening cardModal auto-loads logo, active car hero mock & random saved drops!
-    const _origToggleModalForCard = toggleModal;
-    toggleModal = function(id) {
-      _origToggleModalForCard(id);
-      if (id === 'cardModal') {
-        const modal = document.getElementById('cardModal');
-        if (modal && !modal.classList.contains('hidden')) {
-          nlgLoadBrandLogoOnce();
-          const activeBatch = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
-          const activeCasting = activeBatch?.model || document.getElementById('donorCastingInput')?.value?.trim();
-          const activeTheme = (currentWinningVariation?.title || activeBatch?.theme || '').split('//')[0].trim();
-          const activeHero = currentWinningVariation?.img || activeBatch?.hero || activeBatch?.conceptData?.img || null;
-
-          if (activeCasting && document.getElementById('nlgInpCasting')) {
-            document.getElementById('nlgInpCasting').value = nlgCleanCastingName(activeCasting).toUpperCase();
-          }
-          if (activeTheme && document.getElementById('nlgInpTheme')) {
-            document.getElementById('nlgInpTheme').value = activeTheme.toUpperCase();
-          }
-          if (!nlgHeroPhotoDataUrl && activeHero) {
-            nlgSetHeroReference(activeHero, `✓ Active Car Mock (${(activeTheme || activeCasting || '').slice(0, 14)})`);
-          }
-          nlgShuffleGarageDrops();
-          nlgDrawCard();
-        }
-      }
-    };
+    // (cardModal hydration is consolidated into the single async toggleModal wrapper below)
 
     // =========================================================================
     // v5.1.1 PER-CAR PERSISTENT MEMORY + SERIES WORDMARK LIBRARY + 5-STEP FLOW
@@ -11342,7 +11378,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
       };
     }
 
-    // Override toggleModal for cardModal to AUTO-RESTORE saved per-car Card Art + Wordmark + Settings (0¢ reload!)
+    // Consolidated async toggleModal handler for cardModal — deterministic Sheet SSoT + IndexedDB hydration
     const _prevToggleModalV5 = toggleModal;
     toggleModal = async function(id) {
       _prevToggleModalV5(id);
@@ -11350,26 +11386,68 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         const modal = document.getElementById('cardModal');
         if (modal && !modal.classList.contains('hidden')) {
           nlgLoadBrandLogoOnce();
+
+          // a. Look up activeBatch & populate casting/theme fields
+          const activeBatch = (typeof workshopBatches !== 'undefined') ? workshopBatches.find(x => x.id === currentActiveBatchId) : null;
+          const activeCasting = activeBatch?.model || document.getElementById('donorCastingInput')?.value?.trim();
+          const activeTheme = (currentWinningVariation?.title || activeBatch?.theme || '').split('//')[0].trim();
+          if (activeCasting && document.getElementById('nlgInpCasting')) {
+            document.getElementById('nlgInpCasting').value = nlgCleanCastingName(activeCasting).toUpperCase();
+          }
+          if (activeTheme && document.getElementById('nlgInpTheme')) {
+            document.getElementById('nlgInpTheme').value = activeTheme.toUpperCase();
+          }
+
           const st = await nlgLoadCarState(currentActiveBatchId);
           currentCarPipelineState = st;
 
-          // Restore saved settings
-          if (st) {
-            if (st.format) nlgSetCardFormat(st.format);
-            if (st.zoom && document.getElementById('nlgArtZoom')) document.getElementById('nlgArtZoom').value = st.zoom;
-            if (typeof st.offsetY === 'number' && document.getElementById('nlgArtOffsetY')) document.getElementById('nlgArtOffsetY').value = st.offsetY;
-            if (typeof st.titleOffsetY === 'number' && document.getElementById('nlgTitleOffsetY')) document.getElementById('nlgTitleOffsetY').value = st.titleOffsetY;
-            if (st.color1 && document.getElementById('nlgInpColor1')) document.getElementById('nlgInpColor1').value = st.color1;
-            if (st.color2 && document.getElementById('nlgInpColor2')) document.getElementById('nlgInpColor2').value = st.color2;
-            if (st.series && document.getElementById('nlgInpSeries')) document.getElementById('nlgInpSeries').value = st.series;
-            if (st.serial && document.getElementById('nlgInpSerial')) document.getElementById('nlgInpSerial').value = st.serial;
-            if (typeof st.useAiLogo === 'boolean' && document.getElementById('nlgChkAiLogo')) document.getElementById('nlgChkAiLogo').checked = st.useAiLogo;
-            if (typeof st.showFrontLogo === 'boolean' && document.getElementById('nlgChkFrontLogo')) document.getElementById('nlgChkFrontLogo').checked = st.showFrontLogo;
-            if (typeof st.showSerial === 'boolean' && document.getElementById('nlgChkShowSerial')) document.getElementById('nlgChkShowSerial').checked = st.showSerial;
-            if (typeof st.lightBack === 'boolean' && document.getElementById('nlgChkLightBack')) document.getElementById('nlgChkLightBack').checked = st.lightBack;
+          // b. Preload IndexedDB caches, then merge Sheet SSoT Card_Layout_JSON
+          await nlgPreloadDefaultLayoutsCache();
+          await nlgPreloadCardLayersCache(currentActiveBatchId);
+          const layoutKey = 'nlg_card_layers_v1_' + (currentActiveBatchId || 'default');
+          const sheetLayout = activeBatch?.cardLayout || null;
+          if (sheetLayout) {
+            _nlgCardLayersCache[layoutKey] = sheetLayout;
+            try { localStorage.setItem(layoutKey, JSON.stringify(sheetLayout)); } catch (_) {}
           }
+          nlgLayersKey = null;
 
-          // Restore saved Hero Photo, Card Art, and Wordmark (or auto-match Series Wordmark!)
+          // c. Apply saved format BEFORE loading layers & tag coordFormat to prevent double-scaling
+          const savedFmt = sheetLayout?.format || st?.format || 'premium';
+          nlgBaseStore.coordFormat = sheetLayout?.coordFormat || savedFmt;
+          nlgSetCardFormat(savedFmt);
+          nlgBaseStore.coordFormat = sheetLayout?.coordFormat || savedFmt;
+
+          // d. Restore sliders, colors, series, serial, and toggles from Sheet Card_Layout_JSON (fallback to st)
+          const pickNum = (a, b) => (typeof a === 'number' && !Number.isNaN(a)) ? a : ((typeof b === 'number' && !Number.isNaN(b)) ? b : undefined);
+          const pickStr = (a, b) => (a !== undefined && a !== null && a !== '') ? a : ((b !== undefined && b !== null && b !== '') ? b : undefined);
+          const pickBool = (a, b) => (typeof a === 'boolean') ? a : ((typeof b === 'boolean') ? b : undefined);
+
+          const rZoom = pickNum(sheetLayout?.zoom, st?.zoom);
+          const rOffsetY = pickNum(sheetLayout?.offsetY, st?.offsetY);
+          const rTitleOffsetY = pickNum(sheetLayout?.titleOffsetY, st?.titleOffsetY);
+          const rColor1 = pickStr(sheetLayout?.color1, st?.color1);
+          const rColor2 = pickStr(sheetLayout?.color2, st?.color2);
+          const rSeries = pickStr(sheetLayout?.series, st?.series);
+          const rSerial = pickStr(sheetLayout?.serial, st?.serial);
+          const rUseAiLogo = pickBool(sheetLayout?.useAiLogo, st?.useAiLogo);
+          const rShowFrontLogo = pickBool(sheetLayout?.showFrontLogo, st?.showFrontLogo);
+          const rShowSerial = pickBool(sheetLayout?.showSerial, st?.showSerial);
+          const rLightBack = pickBool(sheetLayout?.lightBack, st?.lightBack);
+
+          if (rZoom !== undefined && document.getElementById('nlgArtZoom')) document.getElementById('nlgArtZoom').value = rZoom;
+          if (rOffsetY !== undefined && document.getElementById('nlgArtOffsetY')) document.getElementById('nlgArtOffsetY').value = rOffsetY;
+          if (rTitleOffsetY !== undefined && document.getElementById('nlgTitleOffsetY')) document.getElementById('nlgTitleOffsetY').value = rTitleOffsetY;
+          if (rColor1 !== undefined && document.getElementById('nlgInpColor1')) document.getElementById('nlgInpColor1').value = rColor1;
+          if (rColor2 !== undefined && document.getElementById('nlgInpColor2')) document.getElementById('nlgInpColor2').value = rColor2;
+          if (rSeries !== undefined && document.getElementById('nlgInpSeries')) document.getElementById('nlgInpSeries').value = rSeries;
+          if (rSerial !== undefined && document.getElementById('nlgInpSerial')) document.getElementById('nlgInpSerial').value = rSerial;
+          if (rUseAiLogo !== undefined && document.getElementById('nlgChkAiLogo')) document.getElementById('nlgChkAiLogo').checked = rUseAiLogo;
+          if (rShowFrontLogo !== undefined && document.getElementById('nlgChkFrontLogo')) document.getElementById('nlgChkFrontLogo').checked = rShowFrontLogo;
+          if (rShowSerial !== undefined && document.getElementById('nlgChkShowSerial')) document.getElementById('nlgChkShowSerial').checked = rShowSerial;
+          if (rLightBack !== undefined && document.getElementById('nlgChkLightBack')) document.getElementById('nlgChkLightBack').checked = rLightBack;
+
+          // Restore Hero Photo thumbnail reference (without overwriting card background)
           if (st?.heroPhotoDataUrl) {
             nlgHeroPhotoDataUrl = st.heroPhotoDataUrl;
             const tb = document.getElementById('nlgHeroThumbBox');
@@ -11377,37 +11455,34 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             const hs = document.getElementById('nlgHeroStatus');
             if (hs) { hs.className = 'text-[10px] font-mono text-emerald-400'; hs.innerText = '✓ Saved Hero Restored'; }
           }
+
+          // e. Restore card background image strictly from dedicated card art sources
           const themeNow = (document.getElementById('nlgInpTheme')?.value || '').trim();
           const castingNow = nlgCleanCastingName(document.getElementById('nlgInpCasting')?.value || '');
-          let artToLoad = st?.cardArtDataUrl || null;
-          if (!artToLoad && typeof getAllAlbumItems === 'function') {
-            try {
-              const albumItems = await getAllAlbumItems();
-              const normT = themeNow.toLowerCase();
-              const normC = castingNow.toLowerCase();
-              const matchArt = albumItems.find(it => {
-                if (String(it.stage || '').toLowerCase() !== 'blister card art' || !it.image) return false;
-                const itT = String(it.title || '').toLowerCase();
-                const itC = nlgCleanCastingName(it.casting || '').toLowerCase();
-                return (normT && itT.includes(normT)) || (normC && itC.includes(normC));
-              });
-              if (matchArt) {
-                artToLoad = matchArt.image;
-                nlgSaveCarState({ cardArtDataUrl: artToLoad, steps: { heroVerified: true, cardArtLocked: true } });
-              }
-            } catch (e) {}
+          const frontBase = sheetLayout?.base?.front || _nlgCardLayersCache[layoutKey]?.base?.front || null;
+          let artToLoad = sheetLayout?.cardArtSrc || st?.cardArtDataUrl || activeBatch?.assets?.ART_CARD || activeBatch?.pipelineAssets?.ART_CARD || null;
+          if (!artToLoad && !frontBase?.blank) {
+            const activeHero = currentWinningVariation?.img || activeBatch?.hero || activeBatch?.conceptData?.img || null;
+            if (activeHero && !String(activeHero).startsWith('data:image/svg+xml')) {
+              artToLoad = activeHero;
+            }
           }
           if (artToLoad) {
             const im = new Image();
+            if (!String(artToLoad).startsWith('data:')) im.crossOrigin = 'anonymous';
             im.onload = () => { nlgCardArtImg = im; nlgDrawCard(); };
             im.src = artToLoad;
+          } else {
+            nlgCardArtImg = null;
           }
+
+          // Restore Wordmark (or auto-reuse Series Wordmark)
           if (st?.wordmarkDataUrl) {
             const wm = new Image();
+            if (!String(st.wordmarkDataUrl).startsWith('data:')) wm.crossOrigin = 'anonymous';
             wm.onload = () => { nlgTitleLogoImg = wm; nlgDrawCard(); };
             wm.src = st.wordmarkDataUrl;
           } else {
-            // Auto-reuse existing Series Wordmark (checks BOTH PipelineDB & prior Casting Albums!)
             const foundWm = await nlgTryAutoLoadSeriesWordmark(themeNow);
             if (foundWm && nlgTitleLogoImg?.src) {
               nlgSaveCarState({ wordmarkDataUrl: nlgTitleLogoImg.src, useAiLogo: true, steps: { cardArtLocked: Boolean(artToLoad) } });
@@ -11416,8 +11491,9 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
 
           nlgRenderSavedWordmarksShelf();
           nlgShuffleGarageDrops();
-          await nlgPreloadDefaultLayoutsCache();
-          await nlgPreloadCardLayersCache(currentActiveBatchId);
+
+          // f. Hydrate layers, ensure editable elements, sync background tabs, refresh UI & draw
+          nlgEnsureLayersLoaded();
           nlgEnsureEditableElements(nlgCardSide);
           nlgSyncBgTabsForSide(nlgCardSide);
           nlgRefreshLayerUI();
@@ -12043,7 +12119,7 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         cardArtDataUrl: nlgCardArtImg?.src || null,
         wordmarkDataUrl: nlgTitleLogoImg?.src || null,
         zoom: Number(document.getElementById('nlgArtZoom')?.value || 100),
-        offsetY: Number(document.getElementById('nlgArtOffsetY')?.value || -120),
+        offsetY: Number(document.getElementById('nlgArtOffsetY')?.value ?? -120),
         titleOffsetY: Number(document.getElementById('nlgTitleOffsetY')?.value || 0),
         color1: document.getElementById('nlgInpColor1')?.value || '#ff0099',
         color2: document.getElementById('nlgInpColor2')?.value || '#00f0ff',
@@ -12054,8 +12130,14 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
         showSerial: !!document.getElementById('nlgChkShowSerial')?.checked,
         lightBack: !!document.getElementById('nlgChkLightBack')?.checked
       });
-      nlgMarkAutoSaved('✓ Saved');
-      if (typeof showToast === 'function') showToast('Card saved!', '💾');
+      const activeBatch = (typeof workshopBatches !== 'undefined' && currentActiveBatchId)
+        ? workshopBatches.find(x => x.id === currentActiveBatchId)
+        : null;
+      if (activeBatch && typeof nlgSsotUpsertDrop === 'function') {
+        await nlgSsotUpsertDrop(activeBatch);
+      }
+      nlgMarkAutoSaved('✓ Saved to Sheet');
+      if (typeof showToast === 'function') showToast('✓ Saved to Sheet', '💾');
     }
 
     // Delete Car / Batch
@@ -13485,10 +13567,16 @@ MANDATORY PRODUCTION CONSTRAINTS (CRITICAL):
             const st = String(d.Status || 'Idea').trim();
             const stLow = st.toLowerCase();
             const sec = (stLow === 'ready' || stLow === 'active' || stLow === 'live') ? 'active' : ((stLow === 'sold' || stLow === 'sold out' || stLow === 'archived' || stLow === 'vault') ? 'vault' : (stLow === 'idea' || stLow === 'ideas' ? 'ideas' : 'wip'));
-            const cardLayout = (() => { try { return d.Card_Layout_JSON ? JSON.parse(d.Card_Layout_JSON) : undefined; } catch(_) { return undefined; } })();
+            const cardLayout = (() => {
+              try {
+                if (!d.Card_Layout_JSON) return undefined;
+                return typeof d.Card_Layout_JSON === 'string' ? JSON.parse(d.Card_Layout_JSON) : d.Card_Layout_JSON;
+              } catch (_) { return undefined; }
+            })();
             if (cardLayout) {
               const lKey = 'nlg_card_layers_v1_' + d.Drop_ID;
               _nlgCardLayersCache[lKey] = cardLayout;
+              if (typeof nlgLayersKey !== 'undefined' && nlgLayersKey === lKey) nlgLayersKey = null;
               try { localStorage.setItem(lKey, JSON.stringify(cardLayout)); } catch (_) {}
             }
             const _delMedia = (window._nlgDeletedMediaByBatch && window._nlgDeletedMediaByBatch[d.Drop_ID]) || null;
