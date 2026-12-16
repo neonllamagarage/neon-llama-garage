@@ -950,21 +950,78 @@ export default {
           return finalUrls.slice(0, 12);
         };
 
-        const collectR2 = (tags) => {
-          if (Array.isArray(body.imageUrls) && body.imageUrls.length > 0) {
-            return body.imageUrls;
-          }
-          const out = [];
+        const findUrlsForTag = (tag) => {
+          const found = [];
+          const tu = String(tag || "").toUpperCase();
           const pa = batch.pipelineAssets || {};
-          for (const t of tags) {
-            const v = pa[t];
-            if (Array.isArray(v)) v.forEach((u) => u && u.startsWith("https://") && !out.includes(u) && out.push(u));
-            else if (typeof v === "string" && v.startsWith("https://") && !out.includes(v)) out.push(v);
-          }
+          const v = pa[tag];
+          if (Array.isArray(v)) v.forEach((u) => typeof u === "string" && u.startsWith("https://") && !found.includes(u) && found.push(u));
+          else if (typeof v === "string" && v.startsWith("https://") && !found.includes(v)) found.push(v);
+
           if (Array.isArray(batch.images)) {
             for (const u of batch.images) {
-              if (typeof u === "string" && u.startsWith("https://") && tags.some((t) => u.toUpperCase().includes(t)) && !out.includes(u)) {
+              if (typeof u === "string" && u.startsWith("https://") && u.toUpperCase().includes(tu) && !found.includes(u)) {
+                found.push(u);
+              }
+            }
+          }
+          if (Array.isArray(batch.driveFiles)) {
+            for (const df of batch.driveFiles) {
+              if (!df) continue;
+              const dfTag = String(df.tag || "").toUpperCase();
+              const dfName = String(df.name || df.filename || "").toUpperCase();
+              if (dfTag === tu || dfName.includes(`[${tu}]`) || dfName.includes(tu)) {
+                const u = df.thumb || (df.id ? `https://lh3.googleusercontent.com/d/${df.id}=w2000` : df.url);
+                if (typeof u === "string" && u.startsWith("https://") && !found.includes(u)) found.push(u);
+              }
+            }
+          }
+          return found;
+        };
+
+        const collectR2 = (tags, { cardBackFallback = false } = {}) => {
+          const rearFallbackTags = ["PKG_PRINT_R", "IMG_PKG_R", "PKG_MASTER_R"];
+          if (Array.isArray(body.imageUrls) && body.imageUrls.length > 0) {
+            const explicit = body.imageUrls.filter((u) => typeof u === "string" && u.startsWith("https://"));
+            if (!cardBackFallback || explicit.length >= 2) {
+              return explicit.slice(0, 12);
+            }
+            // Only 1 explicit image provided for Card-Only: try to append card back fallback
+            const out = [...explicit];
+            for (const fbTag of ["IMG_CARD_R", ...rearFallbackTags]) {
+              const fbUrl = findUrlsForTag(fbTag).find((u) => !out.includes(u));
+              if (fbUrl) {
+                out.push(fbUrl);
+                break;
+              }
+            }
+            return out.slice(0, 12);
+          }
+
+          const out = [];
+          let hasCardFront = false;
+          let hasCardRear = false;
+          for (const t of tags) {
+            const matched = findUrlsForTag(t);
+            for (const u of matched) {
+              if (!out.includes(u)) {
                 out.push(u);
+                if (t === "IMG_CARD_F") hasCardFront = true;
+                if (t === "IMG_CARD_R") hasCardRear = true;
+              }
+            }
+            if (cardBackFallback && t === "IMG_CARD_R" && !hasCardRear) {
+              for (const fbTag of rearFallbackTags) {
+                const fbUrl = findUrlsForTag(fbTag).find((u) => !out.includes(u));
+                if (fbUrl) {
+                  if (hasCardFront && out.length >= 1) {
+                    out.splice(1, 0, fbUrl);
+                  } else {
+                    out.push(fbUrl);
+                  }
+                  hasCardRear = true;
+                  break;
+                }
               }
             }
           }
@@ -1052,7 +1109,9 @@ export default {
             results.previousCategoryId = liveItem.categoryId;
             results.migrated = false;
           } else {
-            let candidateCardUrls = Array.isArray(body.cardImages) && body.cardImages.length > 0 ? body.cardImages : collectR2(["IMG_CARD_F", "IMG_CARD_R", "IMG_CTX_1", "IMG_CTX_2", "IMG_GROUP_SHOT", "IMG_PKG_F_CARD_ONLY"]);
+            let candidateCardUrls = Array.isArray(body.cardImages) && body.cardImages.length > 0
+              ? body.cardImages
+              : collectR2(["IMG_CARD_F", "IMG_CARD_R", "IMG_CTX_1", "IMG_CTX_2", "IMG_GROUP_SHOT", "IMG_PKG_F_CARD_ONLY"], { cardBackFallback: true });
             if (candidateCardUrls.length === 0 && liveItem?.pictureUrls?.length) {
               candidateCardUrls = liveItem.pictureUrls;
             }
@@ -1062,6 +1121,8 @@ export default {
             const rawCardPhotos = await ensureR2Urls(candidateCardUrls);
             if (rawCardPhotos.length === 0) return jsonResp({ ok: false, success: false, error: "Card-Only listing requires at least 1 photo (IMG_CARD_F / IMG_CARD_R)." }, 400);
             const cardPhotos = await ensureEbayEpsUrls(env, rawCardPhotos);
+            results.pictureUrls = cardPhotos;
+            results.photoCount = cardPhotos.length;
             const effectiveCardPrice = Number(body.cardPrice || batch.cardOnlyPrice || liveItem?.price || batch.price || 14.99).toFixed(2);
             const cardTitle = String(body.cardTitle || batch.cardTitle || liveItem?.title || `${batch.theme || "Custom"} ${batch.model || "Car"} Collector Card Only`).slice(0, 80);
             const effectiveBaseDesc = body.descriptionHtml || batch.storyHtml || liveItem?.description || baseDesc;

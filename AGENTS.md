@@ -15,3 +15,12 @@
 - **Lifecycle Hooks**:
   - `initBatches()` calls `nlgSyncCastingCommandToStudio({ silent: true })` on startup after loading `workshopBatches`.
   - `openCardBuilderStandalone()` and `nlgSetStartMode('existing')` call `nlgSyncCastingCommandToStudio({ silent: true })` before populating `#cbExistingSelect`.
+
+## eBay Card-Only Card-Back Fallback & Guardrail (`v3.26.2`)
+- **Studio (`studio/index.html`)**:
+  - `nlgOpenPkgDeployModal(batchId, 'card')` prioritizes `['IMG_CARD_F', 'IMG_CARD_R', 'IMG_CTX_1', 'IMG_CTX_2', 'IMG_GROUP_SHOT', 'IMG_PKG_F_CARD_ONLY']`. When `IMG_CARD_R` is missing, it automatically falls back to `['PKG_PRINT_R', 'IMG_PKG_R', 'PKG_MASTER_R']` and inserts the first match (`checked: true`) immediately after `IMG_CARD_F`.
+  - The `#detailHeroFilmstrip` fallback scan auto-checks Card-Only assets matching `/(card\s*rear|card\s*back|img_card|img_pkg_r|pkg_print_r|pkg_master_r|img_ctx)/i`.
+  - `#pkgDeployCardBackWarning` dynamically displays an amber warning whenever `target === 'card'` has fewer than 2 photos checked or no rear/back slot checked.
+- **Worker (`worker/src/index.js`)**:
+  - `/api/deploy/publish-package-drop` enables `cardBackFallback: true` in `collectR2()` for `target === "card" || target === "both"`: when `body.imageUrls` is omitted or has only 1 image, it checks `IMG_CARD_R` and falls back to `['PKG_PRINT_R', 'IMG_PKG_R', 'PKG_MASTER_R']` before `ensureR2Urls()` / `ensureEbayEpsUrls()`.
+
