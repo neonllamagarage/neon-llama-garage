@@ -913,6 +913,8 @@ export default {
         if (!batch) {
           batch = { id: dropId, buildMode: "package", unitProgress: {} };
           batches.push(batch);
+        } else if (!batch.buildMode) {
+          batch.buildMode = "package";
         }
         batch.unitProgress = batch.unitProgress || {};
         const packagedQty = Math.max(0, parseInt(body.packagedQty ?? batch.unitProgress.fleetPackaged ?? 0, 10) || 0);
@@ -1154,7 +1156,7 @@ export default {
             }
 
             const buildCardItemXml = (withItemId) => `<Item>
-              ${withItemId ? `<ItemID>${xmlEscape(batch.cardOnlyEbayItemId)}</ItemID>` : ""}
+              ${withItemId ? `<ItemID>${xmlEscape(batch.cardOnlyEbayItemId)}</ItemID>` : `<SKU>${xmlEscape(`${dropId}-CARD`)}</SKU>`}
               <Title>${xmlEscape(cardTitle)}</Title>
               <Description><![CDATA[${cardDesc}]]></Description>
               <PrimaryCategory><CategoryID>183050</CategoryID></PrimaryCategory>
@@ -2330,7 +2332,7 @@ async function syncActiveEbayOrders(env, batches, now) {
   const fulfillmentQueue = Array.isArray(queueRaw) ? queueRaw : [];
 
   const hasAnyEbayHistory =
-    batches.some((b) => Boolean(b.ebayItemId)) ||
+    batches.some((b) => Boolean(b.ebayItemId || b.cardOnlyEbayItemId)) ||
     cardDesigns.some((d) => Boolean(d.card_only_ebay_item_id)) ||
     donorRuns.some((r) => Boolean(r.with_car_ebay_item_id));
   if (!hasAnyEbayHistory) return { ebaySalesProcessed: 0, batchesChanged: false };
@@ -2457,8 +2459,9 @@ async function syncActiveEbayOrders(env, batches, now) {
 
     const batch = batches.find(
       (b) =>
-        (sale.sku && b.id === sale.sku) ||
-        (sale.itemId && String(b.ebayItemId) === String(sale.itemId))
+        (sale.itemId && b.cardOnlyEbayItemId && String(b.cardOnlyEbayItemId) === String(sale.itemId)) ||
+        (sale.itemId && b.ebayItemId && String(b.ebayItemId) === String(sale.itemId)) ||
+        (sale.sku && (b.id === sale.sku || sale.sku === `${b.id}-CARD`))
     );
     if (!batch) continue;
 
@@ -2467,12 +2470,32 @@ async function syncActiveEbayOrders(env, batches, now) {
     ebaySalesProcessed++;
     batchesChanged = true;
 
-    // Package-Only Card-Only Sale (evergreen Qty 3 reset)
-    if (batch.buildMode === "package" && batch.cardOnlyEbayItemId && String(sale.itemId) === String(batch.cardOnlyEbayItemId)) {
+    // Package-Only Card-Only Sale (evergreen Qty 3 reset with relist fallback & alerts)
+    const isPackageCardSale =
+      isPackageBatch(batch) &&
+      Boolean(batch.cardOnlyEbayItemId) &&
+      ((sale.itemId && String(sale.itemId) === String(batch.cardOnlyEbayItemId)) ||
+        (sale.sku && sale.sku === `${batch.id}-CARD`));
+    if (isPackageCardSale) {
       batch.unitProgress = batch.unitProgress || {};
       batch.unitProgress.cardsSold = (parseInt(batch.unitProgress.cardsSold ?? 0, 10) || 0) + sale.qtyPurchased;
-      batch.unitProgress.cardsListed = 3;
-      await reviseEbayQuantity(env, batch.cardOnlyEbayItemId, 3).catch(() => {});
+      const refill = await ensurePackageCardListingQty(env, batch, 3);
+      if (refill.ok) {
+        batch.cardOnlyEbayItemId = refill.itemId;
+        batch.unitProgress.cardsListed = 3;
+        batch.unitProgress.cardsLastRefilledAt = new Date(now).toISOString();
+        const modeLabel = refill.action === "relisted" ? `Relisted fresh Qty 3 (${refill.previousItemId} → ${refill.itemId})` : "Refilled live listing to Qty 3";
+        await sendTelegramAlert(
+          env,
+          `🃏 *CARD-ONLY SALE & REFILL!* (${batch.id})\n*${batch.theme || ""} — ${batch.model || ""}*\n• Buyer: ${sale.buyerUserId} (${sale.shipTo || "US"})\n• Paid: $${sale.amountPaid || batch.cardOnlyPrice || "14.99"} (Qty: ${sale.qtyPurchased})\n• 🔄 ${modeLabel}\n• https://www.ebay.com/itm/${refill.itemId}`
+        );
+      } else {
+        batch.unitProgress.cardsListed = 0;
+        await sendTelegramAlert(
+          env,
+          `⚠️ *CARD-ONLY REFILL FAILED!* (${batch.id})\n*${batch.theme || ""} — ${batch.model || ""}*\n• ItemID: \`${batch.cardOnlyEbayItemId}\`\n• Error: ${refill.error}\n• Will retry on next 15-min Chronos check.`
+        );
+      }
       continue;
     }
 
@@ -2633,6 +2656,13 @@ async function processChronosQueue(env, { force = false } = {}) {
   // ---------------------------------------------------------------------------
   const ebaySync = await syncActiveEbayOrders(env, batches, now);
   if (ebaySync.batchesChanged) batchesChanged = true;
+
+  // ---------------------------------------------------------------------------
+  // 0A-CARDS. SELF-HEALING CUSTOM PACKAGE CARD-ONLY QTY=3 RECONCILE
+  //           Strictly Card-Only (cardOnlyEbayItemId) — never touches cars!
+  // ---------------------------------------------------------------------------
+  const cardReconcile = await reconcilePackageCardOnlyListings(env, batches, now, { force });
+  if (cardReconcile.batchesChanged) batchesChanged = true;
 
   // ---------------------------------------------------------------------------
   // 0B. SELF-HEALING +72h EBAY AUTO-LIST (CATCHES D-001, D-002, B-010 + FUTURE)
@@ -2954,7 +2984,16 @@ async function processChronosQueue(env, { force = false } = {}) {
 
   if (batchesChanged) await env.NLG_DB.put("batches_v1", JSON.stringify(batches));
   if (scheduleChanged) await env.NLG_DB.put("schedule_v1", JSON.stringify(schedule));
-  return { processed, ebaySalesProcessed: ebaySync.ebaySalesProcessed };
+  return {
+    processed,
+    ebaySalesProcessed: ebaySync.ebaySalesProcessed,
+    packageCardsReconciled: {
+      checked: cardReconcile.checked,
+      refilled: cardReconcile.refilled,
+      errors: cardReconcile.errors,
+      details: cardReconcile.details,
+    },
+  };
 }
 
 function nextWeekdayAt19(fromMs, allowedDays) {
@@ -3681,6 +3720,176 @@ export async function endEbayListing(env, itemId, reason = "NotAvailable") {
     }
     throw err;
   }
+}
+
+function isPackageBatch(batch) {
+  return Boolean(
+    batch &&
+    (batch.buildMode === "package" || String(batch.mode || "").toLowerCase().includes("package"))
+  );
+}
+
+// Strictly for Custom Package Card-Only listings (cardOnlyEbayItemId).
+// Tries ReviseInventoryStatus first (handles Active & Out-of-Stock GTC items),
+// then falls back to RelistFixedPriceItem when all 3 sold and eBay ended the listing.
+export async function ensurePackageCardListingQty(env, batch, targetQty = 3, { liveStatus = null } = {}) {
+  const oldItemId = String(batch?.cardOnlyEbayItemId || "").trim();
+  const qty = Math.max(1, parseInt(targetQty, 10) || 3);
+  if (!oldItemId) {
+    return { ok: false, action: "missing_id", itemId: "", previousItemId: "", error: "Missing cardOnlyEbayItemId" };
+  }
+
+  let reviseErrMsg = "";
+  const isKnownEnded = liveStatus === "Completed" || liveStatus === "Ended";
+  if (!isKnownEnded) {
+    try {
+      const res = await reviseEbayQuantity(env, oldItemId, qty);
+      return {
+        ok: true,
+        action: "revised",
+        itemId: oldItemId,
+        previousItemId: oldItemId,
+        warnings: res.warnings || [],
+      };
+    } catch (err) {
+      reviseErrMsg = err?.message || String(err);
+    }
+  }
+
+  try {
+    const relistRes = await callEbayTradingApi(
+      env,
+      "RelistFixedPriceItem",
+      `<Item><ItemID>${xmlEscape(oldItemId)}</ItemID><Quantity>${qty}</Quantity></Item>`
+    );
+    const newItemId = extractXmlTag(relistRes.xml, "ItemID");
+    if (newItemId && newItemId !== "0") {
+      return {
+        ok: true,
+        action: "relisted",
+        itemId: newItemId,
+        previousItemId: oldItemId,
+        warnings: relistRes.warnings || [],
+      };
+    }
+    return {
+      ok: false,
+      action: "error",
+      itemId: oldItemId,
+      previousItemId: oldItemId,
+      error: `RelistFixedPriceItem returned no valid ItemID${reviseErrMsg ? ` (revise err: ${reviseErrMsg})` : ""}`,
+    };
+  } catch (relistErr) {
+    const relistErrMsg = relistErr?.message || String(relistErr);
+    return {
+      ok: false,
+      action: "error",
+      itemId: oldItemId,
+      previousItemId: oldItemId,
+      error: reviseErrMsg ? `revise: ${reviseErrMsg} | relist: ${relistErrMsg}` : relistErrMsg,
+    };
+  }
+}
+
+async function reconcilePackageCardOnlyListings(env, batches, now, { force = false } = {}) {
+  const summary = { checked: 0, refilled: 0, errors: 0, batchesChanged: false, details: [] };
+  const ebay = await getEbayStatus(env);
+  if (!ebay.oauthReady) return summary;
+
+  if (!force) {
+    const lastCheck = parseInt((await env.NLG_DB.get("pkg_card_reconcile_last_ms")) || "0", 10) || 0;
+    if (now - lastCheck < 15 * 60 * 1000) return summary;
+  }
+  await env.NLG_DB.put("pkg_card_reconcile_last_ms", String(now));
+
+  const targets = batches.filter((b) => isPackageBatch(b) && Boolean(String(b.cardOnlyEbayItemId || "").trim()));
+  if (targets.length === 0) return summary;
+
+  for (const batch of targets) {
+    const itemId = String(batch.cardOnlyEbayItemId).trim();
+    summary.checked++;
+    try {
+      const gi = await callEbayTradingApi(
+        env,
+        "GetItem",
+        `<ItemID>${xmlEscape(itemId)}</ItemID>
+  <OutputSelector>Item.SellingStatus.ListingStatus</OutputSelector>
+  <OutputSelector>Item.SellingStatus.QuantitySold</OutputSelector>
+  <OutputSelector>Item.Quantity</OutputSelector>
+  <OutputSelector>Item.Title</OutputSelector>`
+      );
+      const listingStatus = extractXmlTag(gi.xml, "ListingStatus");
+      const totalQty = parseInt(extractXmlTag(gi.xml, "Quantity") || "0", 10) || 0;
+      const soldQty = parseInt(extractXmlTag(gi.xml, "QuantitySold") || "0", 10) || 0;
+      const available = Math.max(0, totalQty - soldQty);
+      const title = extractXmlTag(gi.xml, "Title") || `${batch.theme || ""} ${batch.model || ""}`.trim();
+
+      const needsRefill = listingStatus !== "Active" || available < 3;
+      if (!needsRefill) {
+        batch.unitProgress = batch.unitProgress || {};
+        if (batch.unitProgress.cardsListed !== 3) {
+          batch.unitProgress.cardsListed = 3;
+          summary.batchesChanged = true;
+        }
+        summary.details.push({ id: batch.id, title, itemId, status: listingStatus, available, action: "ok" });
+        continue;
+      }
+
+      const refill = await ensurePackageCardListingQty(env, batch, 3, { liveStatus: listingStatus });
+      batch.unitProgress = batch.unitProgress || {};
+      if (refill.ok) {
+        batch.cardOnlyEbayItemId = refill.itemId;
+        batch.unitProgress.cardsListed = 3;
+        batch.unitProgress.cardsLastRefilledAt = new Date(now).toISOString();
+        summary.batchesChanged = true;
+        summary.refilled++;
+        summary.details.push({
+          id: batch.id,
+          title,
+          previousItemId: itemId,
+          itemId: refill.itemId,
+          previousStatus: listingStatus,
+          previousAvailable: available,
+          action: refill.action,
+        });
+        const modeLabel =
+          refill.action === "relisted"
+            ? `Relisted fresh Qty 3 (${itemId} → ${refill.itemId})`
+            : `Revised live listing (${available} → 3)`;
+        await sendTelegramAlert(
+          env,
+          `🃏 *CARD-ONLY AUTO-REFILL!* (${batch.id})\n*${title}*\n• Previous: \`${listingStatus || "Unknown"}\`, Available: *${available}*\n• 🔄 ${modeLabel}\n• https://www.ebay.com/itm/${refill.itemId}`
+        );
+      } else {
+        batch.unitProgress.cardsListed = listingStatus === "Active" ? available : 0;
+        summary.batchesChanged = true;
+        summary.errors++;
+        summary.details.push({
+          id: batch.id,
+          title,
+          itemId,
+          previousStatus: listingStatus,
+          previousAvailable: available,
+          action: "error",
+          error: refill.error,
+        });
+        await sendTelegramAlert(
+          env,
+          `⚠️ *CARD-ONLY AUTO-REFILL FAILED!* (${batch.id})\n*${title}*\n• ItemID: \`${itemId}\` (${listingStatus || "Unknown"}, Avail: ${available})\n• Error: ${refill.error}`
+        );
+      }
+    } catch (err) {
+      summary.errors++;
+      summary.details.push({
+        id: batch.id,
+        itemId,
+        action: "get_item_error",
+        error: err?.message || String(err),
+      });
+    }
+  }
+
+  return summary;
 }
 
 // -----------------------------------------------------------------------------
