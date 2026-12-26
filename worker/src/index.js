@@ -52,8 +52,41 @@ export default {
     }
 
     // -------------------------------------------------------------------------
-    // 0A. ADMIN: LINK / AUTO-DISCOVER R2 REELS FOR A BATCH (3-REEL WORKFLOW)
+    // 0A. ADMIN: LINK / AUTO-DISCOVER R2 REELS & INSPECT BATCH (3-REEL WORKFLOW)
     // -------------------------------------------------------------------------
+    if (url.pathname === "/api/admin/inspect-batch" && request.method === "GET") {
+      try {
+        const expectedSecret = env.EBAY_ADMIN_KEY || env.EBAY_CLIENT_SECRET;
+        const provided = request.headers.get("x-admin-secret") || url.searchParams.get("key") || "";
+        if (!expectedSecret || provided !== expectedSecret) {
+          return jsonResp({ success: false, error: "Unauthorized. Provide X-Admin-Secret header or ?key=." }, 401);
+        }
+        const batchId = String(url.searchParams.get("batchId") || "").trim().toUpperCase();
+        if (!batchId) return jsonResp({ success: false, error: "Missing ?batchId=" }, 400);
+
+        const batches = (await env.NLG_DB.get("batches_v1", "json")) || [];
+        const batch = batches.find((b) => String(b.id || "").toUpperCase() === batchId) || null;
+        const compactId = batchId.replace(/[^A-Z0-9]/g, "");
+        const themeToken = String(batch?.theme || "").toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+        const tokens = [batchId, compactId, themeToken, themeToken.replace(/_/g, "-")].filter((t) => t && t.length >= 3);
+
+        const matchingR2Keys = [];
+        if (env.MEDIA_BUCKET) {
+          const listed = await env.MEDIA_BUCKET.list({ prefix: "" });
+          for (const obj of listed?.objects || []) {
+            const key = String(obj.key || "");
+            const uk = key.toUpperCase();
+            if (tokens.some((t) => uk.includes(t))) {
+              matchingR2Keys.push({ key, size: obj.size, url: `https://media.neonllamagarage.com/${key}` });
+            }
+          }
+        }
+        return jsonResp({ success: true, batchId, tokens, batch, matchingR2Keys });
+      } catch (err) {
+        return jsonResp({ success: false, error: err.message }, 500);
+      }
+    }
+
     if (url.pathname === "/api/admin/link-reels" && request.method === "POST") {
       try {
         const expectedSecret = env.EBAY_ADMIN_KEY || env.EBAY_CLIENT_SECRET;
@@ -71,20 +104,31 @@ export default {
           return jsonResp({ success: false, error: "Missing required batchId." }, 400);
         }
 
+        const batches = (await env.NLG_DB.get("batches_v1", "json")) || [];
+        const idx = batches.findIndex((b) => String(b.id || "").toUpperCase() === batchId);
+        if (idx === -1) {
+          return jsonResp({ success: false, error: `Batch ${batchId} not found in batches_v1.` }, 404);
+        }
+        const b = batches[idx];
+
         let teaserVideoUrl = String(body.teaserVideoUrl || "").trim();
         let revealVideoUrl = String(body.revealVideoUrl || "").trim();
         let launchVideoUrl = String(body.launchVideoUrl || "").trim();
         const discoveredKeys = [];
 
-        // Auto-discover matching R2 keys for batchId when any URL is omitted (VID_PROCESS ignored)
+        // Broaden R2 key discovery for batchId / theme (VID_PROCESS ignored)
         if ((!teaserVideoUrl || !revealVideoUrl || !launchVideoUrl) && env.MEDIA_BUCKET) {
+          const compactId = batchId.replace(/[^A-Z0-9]/g, "");
+          const themeToken = String(b.theme || "").toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+          const tokens = [batchId, compactId, themeToken, themeToken.replace(/_/g, "-")].filter((t) => t && t.length >= 3);
+
           const listed = await env.MEDIA_BUCKET.list({ prefix: "" });
           const objects = listed?.objects || [];
-          const upperId = batchId.toUpperCase();
           for (const obj of objects) {
             const key = String(obj.key || "");
             const uk = key.toUpperCase();
-            if (!uk.endsWith(".MP4") || !uk.includes(upperId) || uk.includes("VID_PROCESS")) continue;
+            if (!uk.endsWith(".MP4") || uk.includes("VID_PROCESS")) continue;
+            if (!tokens.some((t) => uk.includes(t))) continue;
             discoveredKeys.push(key);
             const pubUrl = `https://media.neonllamagarage.com/${key}`;
             if (!teaserVideoUrl && uk.includes("VID_TEASER")) teaserVideoUrl = pubUrl;
@@ -93,13 +137,6 @@ export default {
           }
         }
 
-        const batches = (await env.NLG_DB.get("batches_v1", "json")) || [];
-        const idx = batches.findIndex((b) => String(b.id || "").toUpperCase() === batchId);
-        if (idx === -1) {
-          return jsonResp({ success: false, error: `Batch ${batchId} not found in batches_v1.` }, 404);
-        }
-
-        const b = batches[idx];
         const pa = { ...(b.pipelineAssets || {}) };
         if (teaserVideoUrl) {
           b.teaserVideoUrl = teaserVideoUrl;
@@ -114,13 +151,27 @@ export default {
           pa.VID_LAUNCH = [launchVideoUrl];
         }
         b.pipelineAssets = pa;
-        batches[idx] = b;
 
+        // Optional repair fields for stuck counters
+        if (body.unitProgress && typeof body.unitProgress === "object") {
+          b.unitProgress = { ...(b.unitProgress || {}), ...body.unitProgress };
+        }
+        if (body.finishedQty !== undefined && Number.isFinite(Number(body.finishedQty))) {
+          b.finishedQty = Number(body.finishedQty);
+        }
+        if (body.totalStock !== undefined && Number.isFinite(Number(body.totalStock))) {
+          b.totalStock = Number(body.totalStock);
+        }
+
+        batches[idx] = b;
         await env.NLG_DB.put("batches_v1", JSON.stringify(batches));
         return jsonResp({
           success: true,
           batchId,
           linked: { teaserVideoUrl, revealVideoUrl, launchVideoUrl },
+          unitProgress: b.unitProgress || null,
+          finishedQty: b.finishedQty ?? null,
+          totalStock: b.totalStock ?? null,
           discoveredKeys,
         });
       } catch (err) {
