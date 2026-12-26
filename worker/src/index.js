@@ -160,6 +160,8 @@ export default {
           b.launchVideoUrl = launchVideoUrl;
           pa.VID_LAUNCH = [launchVideoUrl];
         }
+        delete pa.VID_PROCESS;
+        delete b.processVideoUrl;
         b.pipelineAssets = pa;
 
         // Optional repair fields for stuck counters
@@ -168,6 +170,15 @@ export default {
         }
         if (body.finishedQty !== undefined && Number.isFinite(Number(body.finishedQty))) {
           b.finishedQty = Number(body.finishedQty);
+        }
+        if (body.soldQty !== undefined && Number.isFinite(Number(body.soldQty))) {
+          b.soldQty = Number(body.soldQty);
+        }
+        if (body.plannedTotal !== undefined && Number.isFinite(Number(body.plannedTotal))) {
+          b.plannedTotal = Number(body.plannedTotal);
+        }
+        if (body.plannedChase !== undefined && Number.isFinite(Number(body.plannedChase))) {
+          b.plannedChase = Number(body.plannedChase);
         }
         if (body.totalStock !== undefined && Number.isFinite(Number(body.totalStock))) {
           b.totalStock = Number(body.totalStock);
@@ -181,6 +192,9 @@ export default {
           linked: { teaserVideoUrl, revealVideoUrl, launchVideoUrl },
           unitProgress: b.unitProgress || null,
           finishedQty: b.finishedQty ?? null,
+          soldQty: b.soldQty ?? null,
+          plannedTotal: b.plannedTotal ?? null,
+          plannedChase: b.plannedChase ?? null,
           totalStock: b.totalStock ?? null,
           discoveredKeys,
         });
