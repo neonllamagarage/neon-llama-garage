@@ -52,6 +52,83 @@ export default {
     }
 
     // -------------------------------------------------------------------------
+    // 0A. ADMIN: LINK / AUTO-DISCOVER R2 REELS FOR A BATCH (3-REEL WORKFLOW)
+    // -------------------------------------------------------------------------
+    if (url.pathname === "/api/admin/link-reels" && request.method === "POST") {
+      try {
+        const expectedSecret = env.EBAY_ADMIN_KEY || env.EBAY_CLIENT_SECRET;
+        const provided = request.headers.get("x-admin-secret") || url.searchParams.get("key") || "";
+        if (!expectedSecret || provided !== expectedSecret) {
+          return jsonResp({ success: false, error: "Unauthorized. Provide X-Admin-Secret header or ?key=." }, 401);
+        }
+        if (!env.NLG_DB) {
+          return jsonResp({ success: false, error: "NLG_DB KV binding missing." }, 500);
+        }
+
+        const body = await request.json().catch(() => ({}));
+        const batchId = String(body.batchId || "").trim().toUpperCase();
+        if (!batchId) {
+          return jsonResp({ success: false, error: "Missing required batchId." }, 400);
+        }
+
+        let teaserVideoUrl = String(body.teaserVideoUrl || "").trim();
+        let revealVideoUrl = String(body.revealVideoUrl || "").trim();
+        let launchVideoUrl = String(body.launchVideoUrl || "").trim();
+        const discoveredKeys = [];
+
+        // Auto-discover matching R2 keys for batchId when any URL is omitted (VID_PROCESS ignored)
+        if ((!teaserVideoUrl || !revealVideoUrl || !launchVideoUrl) && env.MEDIA_BUCKET) {
+          const listed = await env.MEDIA_BUCKET.list({ prefix: "" });
+          const objects = listed?.objects || [];
+          const upperId = batchId.toUpperCase();
+          for (const obj of objects) {
+            const key = String(obj.key || "");
+            const uk = key.toUpperCase();
+            if (!uk.endsWith(".MP4") || !uk.includes(upperId) || uk.includes("VID_PROCESS")) continue;
+            discoveredKeys.push(key);
+            const pubUrl = `https://media.neonllamagarage.com/${key}`;
+            if (!teaserVideoUrl && uk.includes("VID_TEASER")) teaserVideoUrl = pubUrl;
+            if (!revealVideoUrl && uk.includes("VID_REVEAL")) revealVideoUrl = pubUrl;
+            if (!launchVideoUrl && uk.includes("VID_LAUNCH")) launchVideoUrl = pubUrl;
+          }
+        }
+
+        const batches = (await env.NLG_DB.get("batches_v1", "json")) || [];
+        const idx = batches.findIndex((b) => String(b.id || "").toUpperCase() === batchId);
+        if (idx === -1) {
+          return jsonResp({ success: false, error: `Batch ${batchId} not found in batches_v1.` }, 404);
+        }
+
+        const b = batches[idx];
+        const pa = { ...(b.pipelineAssets || {}) };
+        if (teaserVideoUrl) {
+          b.teaserVideoUrl = teaserVideoUrl;
+          pa.VID_TEASER = [teaserVideoUrl];
+        }
+        if (revealVideoUrl) {
+          b.revealVideoUrl = revealVideoUrl;
+          pa.VID_REVEAL = [revealVideoUrl];
+        }
+        if (launchVideoUrl) {
+          b.launchVideoUrl = launchVideoUrl;
+          pa.VID_LAUNCH = [launchVideoUrl];
+        }
+        b.pipelineAssets = pa;
+        batches[idx] = b;
+
+        await env.NLG_DB.put("batches_v1", JSON.stringify(batches));
+        return jsonResp({
+          success: true,
+          batchId,
+          linked: { teaserVideoUrl, revealVideoUrl, launchVideoUrl },
+          discoveredKeys,
+        });
+      } catch (err) {
+        return jsonResp({ success: false, error: err.message }, 500);
+      }
+    }
+
+    // -------------------------------------------------------------------------
     // 0B. EBAY OAUTH 2.0 SETUP, ACCOUNT GUARD & CLEANUP
     // -------------------------------------------------------------------------
     if (url.pathname === "/api/ebay/auth-url" && request.method === "GET") {
