@@ -56,10 +56,15 @@ export default {
     // -------------------------------------------------------------------------
     if (url.pathname === "/api/admin/inspect-batch" && request.method === "GET") {
       try {
-        const expectedSecret = env.EBAY_ADMIN_KEY || env.EBAY_CLIENT_SECRET;
+        const studioToken = env.NLG_STUDIO_ADMIN_TOKEN || "";
         const provided = request.headers.get("x-admin-secret") || url.searchParams.get("key") || "";
-        if (!expectedSecret || provided !== expectedSecret) {
-          return jsonResp({ success: false, error: "Unauthorized. Provide X-Admin-Secret header or ?key=." }, 401);
+        const origin = request.headers.get("origin") || request.headers.get("referer") || "";
+        const isAllowedOrigin = !origin || origin.includes("neonllamagarage.com") || origin.includes("localhost");
+        if (studioToken && provided !== studioToken) {
+          return jsonResp({ success: false, error: "Unauthorized. Invalid studio admin token." }, 401);
+        }
+        if (!studioToken && !isAllowedOrigin) {
+          return jsonResp({ success: false, error: "Forbidden. Cross-origin request denied." }, 403);
         }
         const batchId = String(url.searchParams.get("batchId") || "").trim().toUpperCase();
         if (!batchId) return jsonResp({ success: false, error: "Missing ?batchId=" }, 400);
@@ -89,10 +94,15 @@ export default {
 
     if (url.pathname === "/api/admin/link-reels" && request.method === "POST") {
       try {
-        const expectedSecret = env.EBAY_ADMIN_KEY || env.EBAY_CLIENT_SECRET;
+        const studioToken = env.NLG_STUDIO_ADMIN_TOKEN || "";
         const provided = request.headers.get("x-admin-secret") || url.searchParams.get("key") || "";
-        if (!expectedSecret || provided !== expectedSecret) {
-          return jsonResp({ success: false, error: "Unauthorized. Provide X-Admin-Secret header or ?key=." }, 401);
+        const origin = request.headers.get("origin") || request.headers.get("referer") || "";
+        const isAllowedOrigin = !origin || origin.includes("neonllamagarage.com") || origin.includes("localhost");
+        if (studioToken && provided !== studioToken) {
+          return jsonResp({ success: false, error: "Unauthorized. Invalid studio admin token." }, 401);
+        }
+        if (!studioToken && !isAllowedOrigin) {
+          return jsonResp({ success: false, error: "Forbidden. Cross-origin request denied." }, 403);
         }
         if (!env.NLG_DB) {
           return jsonResp({ success: false, error: "NLG_DB KV binding missing." }, 500);
