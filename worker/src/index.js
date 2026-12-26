@@ -1687,7 +1687,7 @@ export default {
         ctx.waitUntil(
           sendTelegramAlert(
             env,
-            `🚀 *DROP ARMED IN CHRONOS*\n*${batchId}: ${savedRecord.theme} (${savedRecord.model})*\n• Stock: ${totalStock} (${plannedChase} Chase) @ $${priceUsd}\n• Launch: ${new Date(launchMs).toUTCString()}\n• Stripe: ${stripeLink || "Manual"}\n• 7 Lifecycle & Social Events Queued`
+            `🚀 *DROP ARMED IN CHRONOS*\n*${batchId}: ${savedRecord.theme} (${savedRecord.model})*\n• Stock: ${totalStock} (${plannedChase} Chase) @ $${priceUsd}\n• Launch: ${new Date(launchMs).toUTCString()}\n• Stripe: ${stripeLink || "Manual"}\n• 6 Lifecycle & Social Events Queued`
           )
         );
 
@@ -2856,6 +2856,13 @@ async function processChronosQueue(env, { force = false } = {}) {
     const currentStock = batch ? parseInt(batch.totalStock ?? 0, 10) || 0 : 0;
 
     try {
+      // Defensively skip deprecated PROCESS phase events
+      if (ev.phase === "PROCESS") {
+        ev.status = "SKIPPED_DEPRECATED";
+        ev.executedAt = new Date().toISOString();
+        continue;
+      }
+
       // Skip +72h eBay auto-listing if batch ALREADY sold out!
       if (ev.phase === "MARKETPLACE_SYNC" && currentStock <= 0) {
         ev.status = "SKIPPED_SOLDOUT";
